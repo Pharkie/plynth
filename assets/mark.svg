@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 28 156 132" width="156" height="132">
+  <!-- A cube on a plinth, true isometric. The slab is the stand, the cube is any model. -->
+  <g stroke-linejoin="round">
+    <!-- the slab -->
+    <path d="M100 58 L169.28 98 L100 138 L30.72 98 Z" fill="#c9ced6"/>
+    <path d="M30.72 98 L100 138 L100 150 L30.72 110 Z" fill="#8a94a3"/>
+    <path d="M100 138 L169.28 98 L169.28 110 L100 150 Z" fill="#5f6b7a"/>
+    <!-- the cube -->
+    <path d="M100 38 L134.64 58 L100 78 L65.36 58 Z" fill="#8fb3ff"/>
+    <path d="M65.36 58 L100 78 L100 118 L65.36 98 Z" fill="#4f7fe0"/>
+    <path d="M100 78 L134.64 58 L134.64 98 L100 118 Z" fill="#2f57b0"/>
+  </g>
+</svg>
