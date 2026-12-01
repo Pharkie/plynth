@@ -1,6 +1,6 @@
 {
   "name": "plynth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A browser viewer for 3D models built in code (build123d and others): Fusion-style navigation, view cube, section, measure, render and simple animation.",
   "bin": {
     "plynth": "bin/plynth"
@@ -29,6 +29,10 @@
   },
   "bugs": {
     "url": "https://github.com/Pharkie/plynth/issues"
+  },
+  "funding": {
+    "type": "ko-fi",
+    "url": "https://ko-fi.com/X8X01NIXRB"
   },
   "engines": {
     "node": ">=18"
