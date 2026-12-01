@@ -1042,7 +1042,7 @@ new MutationObserver(paint).observe(document.documentElement, { attributes: true
 let builtAt;                                    // undefined until the folder is chosen; "" when it was empty
 async function builtStamp() {
   for (const f of ["viewer.json", "assembly.glb"]) {
-    try { const r = await fetch(OUT + f, { method: "HEAD", cache: "no-store" }); if (r.ok) return f + " " + r.headers.get("Last-Modified"); }
+    try { const r = await fetch(OUT + f, { method: "HEAD", cache: "no-store" }); if (r.ok) return f + " " + (r.headers.get("ETag") || r.headers.get("Last-Modified")); }
     catch { return null; }                        // the server is down: change nothing
   }
   return "";

@@ -19,8 +19,14 @@ mode with soft shadows, and a Play button for moving parts.
 
 ## Run it
 
-You need Python 3.9 or later and a browser. The page loads three.js from
+You need Node 18 or later and a browser. The page loads three.js from
 jsDelivr.
+
+```sh
+npx plynth ./out
+```
+
+Or clone it, put the command on your PATH and try the example:
 
 ```sh
 git clone https://github.com/Pharkie/plynth.git
@@ -29,7 +35,8 @@ plynth plynth/example/out
 ```
 
 `plynth` serves the page on http://localhost:8740 and opens it. If a viewer
-there already serves that folder, it just opens the page. More options:
+there already serves that folder, it just opens the page; if something else
+holds the port, it names a free one. More options:
 
 ```sh
 plynth V1=out V2=out/v2       # several folders, with a menu to switch

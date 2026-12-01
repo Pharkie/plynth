@@ -1,0 +1,36 @@
+{
+  "name": "plynth",
+  "version": "0.1.0",
+  "description": "A browser viewer for 3D models built in code (build123d and others): Fusion-style navigation, view cube, section, measure, render and simple animation.",
+  "bin": {
+    "plynth": "bin/plynth"
+  },
+  "files": [
+    "bin/",
+    "viewer/",
+    "assets/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "build123d",
+    "cad",
+    "threejs",
+    "gltf",
+    "3d-printing",
+    "viewer"
+  ],
+  "license": "MIT",
+  "author": "Pharkie",
+  "homepage": "https://github.com/Pharkie/plynth#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pharkie/plynth.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Pharkie/plynth/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
