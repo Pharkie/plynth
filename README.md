@@ -20,8 +20,7 @@ measure it, watch the moving parts move, and see it change every time the
 agent rebuilds. Plynth is that viewer. It is built for working alongside an
 agent, and offered as an alternative to the viewers compared below.
 
-<!-- TODO: add docs/claude-sidebar.png, a real screenshot of Plynth open in the Claude desktop app's browser pane beside the chat -->
-![Plynth in the Claude desktop app's browser pane, beside the chat](docs/claude-sidebar.png)
+![Plynth in the Claude desktop app's browser pane, beside the chat](docs/claude-sidebar.jpg)
 
 ## Beside the chat
 
