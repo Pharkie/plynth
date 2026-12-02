@@ -200,7 +200,7 @@ Every key is optional.
 
 | Key | Default | What it does |
 |---|---|---|
-| `title` | "Plynth" | The page's title |
+| `title` | none | The model's name: the tab reads "Plynth · your title" |
 | `labels` | none | `{"part_name": "Shown as"}` for the tree |
 | `hidden` | none | Parts hidden when the page opens |
 | `finishes` | plastic | `[["pattern", "finish"], ...]`: the first regular expression to match a part's name sets its finish |

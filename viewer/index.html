@@ -230,7 +230,7 @@ async function chooseFolder() {
 // viewer.json's options; every one is optional and its absence gives the plain default
 function applyOptions(o) {
   opts = o || {};
-  document.title = opts.title || NAME;
+  document.title = opts.title ? `${NAME} · ${opts.title}` : NAME;   // "Plynth · Sofa console"
   if (opts.play_hint) $("t-play").title = opts.play_hint;
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
