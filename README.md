@@ -54,17 +54,21 @@ laid the way it prints.
 Your agent decides the grouping, because it knows the project: which parts
 are black, which need support, which is only a test. It says so in the files
 the build writes, and Plynth lays each plate out and shows it. Where the
-project says nothing, Plynth groups the parts itself.
+project says nothing, Plynth groups the parts itself, and a part with no
+filament colour prints in the colour the model shows it in. At the top of
+the list, the totals for every plate: how long, how many grams and how
+much of a spool, with the print tests counted apart.
 
 At the bottom right, a card gives the plate's print time, its filament in
 grams, metres and share of a 1 kg spool, the filament it is meant for, and
-any special slicer settings, such as supports on one part only. Click a part
-on the plate, or its row in the list, for that part's own figures. The time
-and filament appear at once, as a rough figure from the mesh, and with Bambu
-Studio installed Plynth slices each plate in the background, out of sight,
-and the card swaps to Bambu Studio's own figures when they arrive. The
-rough figures are scaled to what Bambu Studio has said about your project
-before, so they get closer the more you print.
+any special slicer settings, such as supports on one part only, each group
+saying where it came from. Click a part on the plate, or its row in the
+list, for that part's own figures. The time and filament appear at once, as
+a rough figure from the mesh, and with Bambu Studio installed Plynth slices
+each plate in the background, out of sight, and the card swaps to Bambu
+Studio's own figures when they arrive. The rough figures are scaled to what
+Bambu Studio has said about your project before, so they get closer the
+more you print.
 
 When the plate looks right, the green **Open in Bambu Studio** opens it
 there with its parts in place and its printer, process, filament and support
@@ -438,7 +442,7 @@ point on the bed. Every other key is optional:
 | Key | What it does |
 |---|---|
 | `label` | Its name in the panel, if not its `name` tidied up |
-| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb`. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
+| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb` (or both, as `"hex"`). Without a colour, the part's colour in `assembly.glb`. `{"agreed": false}` marks a part whose filament is still to be decided: the card says "Filament not agreed yet", and it is sliced as its plate's meanwhile. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
 | `settings` | Its own slicer settings, in Bambu Studio's names. Supports, brims and the like are set for that part alone; anything else, such as `layer_height`, is the whole plate's, so a part that needs it gets a plate of its own |
 | `test` | A quick test print: it gets a plate of its own |
 | `plate` | The plate it goes on, by name, or `false` for a file that is not printed |

@@ -5,9 +5,12 @@
 //     node scripts/check-plates.mjs
 //
 // It fails, naming the check, when:
-//   1. two parts on a plate overlap, a part is off the bed or in its no-go corner, or a test shares a plate;
+//   1. two parts on a plate overlap, a part is off the bed or in its no-go corner, a test shares a plate, or five
+//      parts that fit one plate (the sofa's V3 panel plate) are spread over two;
 //   2. prints of different filaments share a plate the project did not declare, or a declared plate loses a part;
-//   3. a part on a declared plate whose filament is not recorded does not take the plate's;
+//   3. a part on a declared plate whose filament is not recorded does not take the plate's, or a part with no colour
+//      does not take its colour in the model, named in words, or a part whose filament is not agreed is not said so
+//      (and sliced as its plate's meanwhile);
 //   4. the rough estimate of a plain box is not the box's walls, tops and bottoms and infill;
 //   5. a plate's 3MF does not carry each part's own settings, the printer, process and filament, and the moves
 //      the plan gives (read back from the ZIP, not from what was meant to go in);
@@ -75,6 +78,29 @@ plan = P.planPlates({ prints, declared: [{ name: "Placed", parts: [{ print: "big
 const big = plan.plates.find((pl) => pl.name === "Placed").parts[0];
 check(big.x === 128 && big.y === 100 && big.rot === 90 && big.w === 120 && big.d === 200, "2: a part placed by the project moved, or did not turn");
 
+// what is seen is what prints: no colour of its own, the model's, in words; nothing at all, said so
+plan = P.planPlates({ prints: [{ name: "a", file: "a.stl", filament: { material: "PETG" } }, { name: "b", file: "b.stl" }, { name: "c", file: "c.stl" }],
+  settings, footprint: (n) => P.footprintOf(box(30, 30, 5)), modelColour: (n) => ({ a: "#292B2E", b: "#38459E" })[n] || null });
+const fa = plan.plates.find((pl) => pl.parts.some((x) => x.name === "a")).parts.find((x) => x.name === "a").filaments[0];
+const fb = plan.plates.find((pl) => pl.parts.some((x) => x.name === "b")).parts.find((x) => x.name === "b").filaments[0];
+const fc = plan.plates.find((pl) => pl.parts.some((x) => x.name === "c")).parts.find((x) => x.name === "c").filaments[0];
+check(fa.label === "black PETG" && fa.hex === "#292B2E" && fa.fromModel, `3: a PETG part drawn #292B2E is "${fa.label}", not black PETG in the model's shade`);
+check(fb.label === "blue, material not set", `3: a part with nothing recorded, drawn blue, is "${fb.label}"`);
+check(fc.label === "Filament not set", `3: a part with nothing recorded or drawn is "${fc.label}"`);
+// a filament not agreed yet is said so, takes no colour from the model, and is sliced as its plate's meanwhile
+plan = P.planPlates({ prints: [{ name: "q", file: "q.stl", filament: { agreed: false }, plate: "Black" }, { name: "r", file: "r.stl", filament: { agreed: false } }],
+  declared: [{ name: "Black", filament: { material: "PETG", colour: "black" } }], settings, footprint: () => P.footprintOf(box(30, 30, 5)), modelColour: () => "#C8282D" });
+const q = plan.plates.find((pl) => pl.name === "Black").parts[0], r = plan.plates.find((pl) => pl.parts.some((x) => x.name === "r")).parts[0];
+check(q.filaments[0].label === "Filament not agreed yet" && q.sliceAs && q.sliceAs[0].label === "black PETG" && plan.plates.find((pl) => pl.name === "Black").filaments[0].label === "black PETG",
+  `3: a part whose filament is not agreed, on a black PETG plate, is "${q.filaments[0].label}", sliced as ${q.sliceAs && q.sliceAs[0].label}`);
+check(r.filaments[0].label === "Filament not agreed yet" && !r.filaments[0].fromModel, `3: a part not agreed took the model's colour: "${r.filaments[0].label}"`);
+// the sofa's V3 panel plate: the halves, the backpack, the VU pod and the cable key fit one X1C plate, 5 apart
+const v3 = { pr: [243, 141.8, 29.5], pl: [55, 141.8, 17], bp: [75.4, 67.2, 8.9], vu: [50, 43, 36], ck: [10.4, 23.4, 4] };
+plan = P.planPlates({ prints: Object.keys(v3).map((k) => ({ name: k, file: k + ".stl", plate: "Panel" })), declared: [{ name: "Panel" }],
+  settings, footprint: (n) => P.footprintOf(box(...v3[n])) });
+check(plan.plates.length === 1 && plan.plates[0].parts.length === 5 && !plan.plates[0].warnings.length,
+  `1: the V3 panel plate's five parts went on ${plan.plates.length} plates: ${plan.plates.map((p) => p.name + ": " + p.parts.map((x) => x.name).join(" ")).join("; ")}`);
+
 // ---------- 4: the rough estimate of a 20 x 20 x 10 box ----------
 // at the defaults: walls 80 mm round x 2 x 0.45 x 0.2 on 50 layers, 8 layers of the rest solid, 15% of the rest infill
 const e = P.roughEstimate([{ stats: P.meshStats(box(20, 20, 10)), profile: {} }]);
@@ -132,4 +158,4 @@ try {
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
 if (fails.length) { console.error("check-plates: " + fails.length + " failed\n  " + fails.join("\n  ")); process.exit(1); }
-console.log(`check-plates: ok (${plan.plates.length} plates planned, the 3MF read back${bambu.locate() ? ", and sliced by Bambu Studio" : ""})`);
+console.log(`check-plates: ok (the plans, the 3MF read back${bambu.locate() ? ", and sliced by Bambu Studio" : ""})`);

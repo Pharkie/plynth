@@ -91,11 +91,29 @@ green says only "this is the next step".
   part's name, in `--fg` and 600 weight, or a hint in `--muted` while nothing
   is picked, and the plate card's is the plate's name, or the part picked on
   it, the same way.
-- **A figure says where it came from.** The plate card's time and filament
-  are Bambu Studio's when it has sliced the plate, and until then a rough
-  figure from the mesh, written "about 1 h 40 min", with a line in `--muted`
-  under them saying which, and why the slicer's are not there yet. In a list
-  a rough figure has a `~`.
+- **Labels are plain noun phrases**, as a person would write them on a form:
+  "Printer bed size", "Gap between parts (mm)", "Spool share", "Print
+  tests", "Not allocated to a plate". Never inverted ("Bed, the
+  printer's"), possessive ("The printer's bed") or a clause ("What it
+  prints in"). A qualifier goes in the value or a hint beside it ("mm
+  (printer default)"), not in the label. Headings, list sections, card
+  rows, settings and buttons all follow it; a button may be a verb phrase
+  ("Slice all plates again").
+- **A figure says where it came from, by its group.** The plate card puts
+  its figures in groups under small-capital headings, each ending with a
+  line in `--muted` naming its source. "Bambu Studio slice" (time, weight,
+  filament length, spool share) names the Bambu Studio version and the
+  process; "Rough estimate" holds the same rows, written "about 1 h 40 min",
+  until the slice is in, and says why it is not yet; "Project" (plate,
+  filament, slicer settings, note) names the files they come from. A figure
+  never sits outside its group, so nothing reads as the slicer's that is
+  not. In a list a rough figure has a `~`.
+- **What is seen is what prints.** A part's filament colour is the project's;
+  where the project gives none, the part's colour in the model, named in
+  plain words ("black PETG") with "Colour from the model" beside it. A part
+  the project marks as not agreed reads "Filament not agreed yet", a
+  question for the person rather than a fault, with what it is sliced as
+  meanwhile. Only where there is truly nothing does the card say "not set".
 
 ## Spacing and corners
 
@@ -118,7 +136,7 @@ list stays short.
 | Kind | Looks | Where |
 |---|---|---|
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice every plate again |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
 | Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings and Help, under the view cube |
@@ -133,6 +151,12 @@ card a chip before a filament's name shows its colour.
 **Settings** are a label in `--muted` over its control, full width, since a
 printer's or a process's name is long and the column narrow. A change is
 saved as it is made, with a line under them saying so; there is no Save.
+
+**The Plates panel** totals its plates at the top, under the printer, a
+row each for the plates and for the print tests (which are not counted in
+the plates' row): how many, then the time and grams, with the spool share
+in brackets, all with a `~` while any is still a rough figure. Its list's
+sections are the plates, "Print tests" and "Not allocated to a plate".
 
 **The toolbar holds at most seven tools, and Plates** when the build lists
 print files. A new tool goes in the Display menu, or replaces one.
@@ -154,14 +178,15 @@ The model fills the window. Panels float over it in three places, and
 nothing that stays open overlaps anything else that stays open:
 
 - **The left column:** the Browser, or Plates in its place, then Clashes.
-- **The right column:** the view cube and its buttons, then Help and the
-  project settings, then the readout. In Plates, the plate card sits at its
-  foot in the readout's place: the plate showing, or the part picked on it,
-  its time, filament and settings, and Open in slicer. It takes the height
-  it needs and the panels above give way; in a column too short for all,
-  its facts scroll and its title and button stay. The page reads left to
-  right and down: pick a plate in the list, look at it in the middle, open
-  it at the bottom right.
+- **The right column:** the view cube and its buttons, then Help, then the
+  readout. In Plates, the plate card sits at its foot in the readout's
+  place: the plate showing, or the part picked on it, its time, filament and
+  settings, and Open in slicer. It takes the height it needs and Help gives
+  way. **The project settings and the plate card take turns at the foot:**
+  whichever was asked for last shows. The cog opens the settings in the
+  card's place; picking a plate or a part, or closing the settings, brings
+  the card back. The page reads left to right and down: pick a plate in the
+  list, look at it in the middle, open it at the bottom right.
 - **The bottom stack:** the note after a rebuild, the clash line, the explode
   bar, the section bar, then the toolbar.
 
@@ -170,6 +195,30 @@ panel never moves another. The columns end above the bottom stack, or run
 to the bottom beside it when the window is wide enough for the toolbar to
 fit between them. Panels in a column share its height and each scrolls
 inside itself.
+
+### When a panel's content is longer than its room
+
+Every panel is planned for too much content, from a short window (1280 x
+700) to a project of thirty plates and more:
+
+- **The title row is pinned, and so is what belongs with it**: the
+  Plates panel's printer and its totals, the settings' file line. Only the
+  body under them scrolls.
+- **The body shows that it scrolls.** A thin scrollbar in `--line`
+  (`--muted` on hover) is always drawn, not only while scrolling, and the
+  edge where more content continues fades into the panel: the bottom while
+  there is more below, the top once scrolled. A body that fits shows
+  neither. Give a scrolling body the class `scroll`; the page sets the
+  fades as it scrolls, grows and is resized.
+- **The next step is never scrolled away.** The plate card's Open button
+  is pinned under its scrolling figures, and the card keeps room for its
+  title, a line and the button before anything above it gets any.
+- **Two panels in one column share it** and scroll each in itself; one
+  never covers another. Where two would fight for the same place, the
+  layout above says which shows (the settings and the plate card take
+  turns).
+- **Totals sit above the list they total**, pinned, so the sum of thirty
+  plates is in view however far the list is scrolled.
 
 - **Every panel has a ×** at its top right, and Esc closes the one opened
   last. The Browser is always there, so it has a **fold** instead, at its top
@@ -271,4 +320,7 @@ The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
 and both bars open, then again with the Display menu open, then in Plates
 with a plate showing, a part picked on it and the project settings open,
 with Help open and without a slicer server behind the page, and read every
-one.
+one. Then at 1280 x 700 with Help and the settings open together, and with
+a project of thirty plates or more, scrolled part way: the totals and
+titles stay, every scrolling body shows its bar and its fade, and Open is
+on screen.

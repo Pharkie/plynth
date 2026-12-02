@@ -83,6 +83,21 @@ body { background: var(--stage); color: var(--fg); font: var(--fs) var(--font); 
 #bars { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; max-width: 100%; }
 #toolrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; flex: none; max-width: 100%; }
 
+/* overflow: a panel's title, and what is pinned with it, stay; its body scrolls, with a thin bar that is always there
+   and a fade at the edge where there is more (more-up, more-down: set by the script as it scrolls and grows) */
+#colL > .panel, #colR > .panel { display: flex; flex-direction: column; }
+#colL > .panel > *, #colR > .panel > * { flex: none; }
+#colL > .panel > .scroll, #colR > .panel > .scroll, .pop.scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.scroll::before, .scroll::after { content: ""; display: block; position: sticky; height: 18px; pointer-events: none; opacity: 0; z-index: 1; transition: opacity .12s; }
+.scroll::before { top: 0; margin-bottom: -18px; background: linear-gradient(var(--panel), transparent); }
+.scroll::after { bottom: 0; margin-top: -18px; background: linear-gradient(transparent, var(--panel)); }
+.scroll.more-up::before, .scroll.more-down::after { opacity: 1; }
+.scroll::-webkit-scrollbar { width: 8px; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+.scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; border: 2px solid var(--panel); }
+.scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+@supports not selector(::-webkit-scrollbar) { .scroll { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }
+
 /* type: panel titles and section heads are small capitals, everything else is --fs */
 .panel h2 { font: 600 var(--fs-s)/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 6px; }
 /* a panel's title row: the title, and its × at the right (the Browser: its fold at the left) */
@@ -118,10 +133,11 @@ input[type="number"], select { box-sizing: border-box; height: var(--hit); font:
 input[type="number"] { font-family: var(--mono); }
 
 /* the Browser, which folds to its title */
-#items { padding: 8px; display: flex; flex-direction: column; }
+#items { padding: 8px; }
 #items.folded .ph { margin-bottom: 0; }
 #items.folded #tree { display: none; }
-#tree { overflow: auto; margin: 0 -8px -8px; padding: 4px 4px 8px; border-top: 1px solid var(--line); }
+#tree { margin: 0 -8px -8px; padding: 4px 4px 8px; border-top: 1px solid var(--line); }
+#items > #tree { overflow: auto; }
 /* a tree row: 26 px, with 24 px buttons, the floor WCAG 2.2 AA sets for targets, so a long tree fits */
 .row { display: flex; align-items: center; gap: 2px; height: 26px; border-radius: var(--r-sm); padding-right: 6px; }
 .row:hover { background: var(--panel-2); }
@@ -167,7 +183,7 @@ input[type="number"] { font-family: var(--mono); }
 .sl span { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 46px; text-align: right; }
 
 /* Help */
-#helpPop { padding: 8px; overflow-y: auto; line-height: 1.6; }
+#helpPop { padding: 8px; line-height: 1.6; }
 #helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0 6px; }
 #helpPop dt { color: var(--muted); white-space: nowrap; }
 #helpPop dd { margin: 0; }
@@ -206,8 +222,7 @@ input[type="number"] { font-family: var(--mono); }
 #secbar input { width: 78px; }
 
 /* Clashes and Plates: the title stays, the list scrolls */
-#clashPanel, #platePanel { display: flex; flex-direction: column; padding: 8px; }
-.list { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+#clashPanel, #platePanel { padding: 8px; }
 .list h2 { margin: 12px 6px 6px; }
 .list p { margin: 2px 6px 4px; color: var(--muted); }
 .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
@@ -224,14 +239,25 @@ input[type="number"] { font-family: var(--mono); }
 #clashPanel .ok .pair[aria-pressed="true"], #clashPanel .ok .pair[aria-pressed="true"] span:last-child { color: var(--on-accent); }
 /* Plates: the printer under the title, a plate a row, the parts of the one showing under it, then the tests and
    what is not on a plate */
-#p-printer { margin: -2px 6px 6px; color: var(--muted); overflow-wrap: anywhere; }
+/* pinned under the title: the printer, then the total for the plates and for the print tests */
+#p-head { margin: -2px 6px 6px; overflow-wrap: anywhere; }
+#p-head > div { line-height: 1.5; }
+#p-printer { color: var(--muted); margin-bottom: 4px; }
+/* a total a row, as the list's rows: what left, how long and how much right, in the numbers' font */
+#p-sum, #p-tests { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }
+#p-sum > span:first-child, #p-tests > span:first-child { white-space: nowrap; }
+#p-head .n { margin-left: auto; }
+#p-sum:empty, #p-tests:empty { display: none; }
+#p-sum > span:first-child { font-weight: 600; }
+#p-head .n { font: var(--fs-s) var(--mono); white-space: nowrap; align-self: center; }
+#p-tests { color: var(--muted); }
 #platePanel .list button.part { padding-left: 22px; }
 #platePanel .list .off { padding: 4px 6px; }
 #platePanel .list .off span { display: block; }
 #platePanel .list .off span:last-child { color: var(--muted); }
 
 /* the readout: the picked part, or what Measure picked */
-#readout { padding: 8px; font-family: var(--mono); overflow-y: auto; scrollbar-gutter: stable; }
+#readout { padding: 8px; font-family: var(--mono); }
 #readout .h { font-family: var(--font); color: var(--muted); margin: 0 6px; }
 #readout .h.part { color: var(--fg); font-weight: 600; }
 #readout dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; margin: 4px 6px 0; }
@@ -241,21 +267,25 @@ input[type="number"] { font-family: var(--mono); }
 /* the plate card: the plate showing, or the part picked on it, with its time, filament and settings, and the next
    step, at the foot of the right column. It takes the height it needs and Help, above it, gives way; in a column too
    short for both, its facts scroll and its title and button stay */
-#colR > #plateCard { flex: 0 1 auto; margin-top: auto; padding: 8px; display: flex; flex-direction: column; overflow-y: auto; }
-#plateCard > * { flex: none; }
+/* the card takes the height it needs at the foot of the column; short of room, its figures scroll between its title
+   and Open, which stay. It needs room for those two and a line: below that the column gives it the space first */
+#colR > #plateCard { flex: 0 1 auto; margin-top: auto; padding: 8px; min-height: 150px; }
 #plateCard .h { color: var(--fg); font-weight: 600; margin: 0 6px; overflow-wrap: anywhere; }
-#plateCard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 4px 6px 0; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#plateCard h3 { font: 600 var(--fs-s)/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 6px 2px; }
+#plateCard h3:first-child { margin-top: 4px; }
+#plateCard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 4px 6px 0; }
 #plateCard dt { color: var(--muted); }
 #plateCard dd { margin: 0; overflow-wrap: anywhere; }
 #plateCard dd.num { font-family: var(--mono); }
 #plateCard dd.warn { color: var(--warn); }
-#plateCard dd.muted, #pc-src { color: var(--muted); }
+#plateCard dd.muted, #plateCard .src, #plateCard .hint { color: var(--muted); }
 #plateCard .sw { display: inline-block; width: 10px; height: 10px; border-radius: var(--r-chip); border: 1px solid var(--line); margin-right: 6px; vertical-align: -1px; }
 #plateCard dd > div + div { margin-top: 2px; }
-#pc-src { margin: 8px 6px 0; font-size: var(--fs-s); line-height: 1.4; }
+#plateCard .src { margin: 6px 6px 0; font-size: var(--fs-s); line-height: 1.4; }
+#plateCard .hint { font-size: var(--fs-s); }
 #s-reslice { justify-self: start; margin-top: 12px; }
 /* the project settings: a label and its control a row; changes are saved as they are made */
-#setPanel { padding: 8px; overflow-y: auto; }
+#setPanel { padding: 8px; }
 /* a label over its control: the printers' and processes' names are long, and the column is narrow */
 #setPanel .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 4px 6px 0; }
 #setPanel label { color: var(--muted); margin-top: 6px; }
@@ -267,7 +297,9 @@ input[type="number"] { font-family: var(--mono); }
 #setPanel .pair input { width: 70px; }
 #setPanel .h2 { grid-column: 1 / -1; margin: 8px 0 0; }
 #s-file, #s-said { margin: 2px 6px 4px; color: var(--muted); overflow-wrap: anywhere; }
-#s-said { margin-top: 10px; min-height: 1.4em; }
+#s-said { margin-top: 8px; }
+#s-said:empty { display: none; }
+#setPanel > .scroll { padding-bottom: 4px; }
 /* the primary button: the next step, in the go green. One on the page, and only there */
 button.go { flex-direction: row; gap: 8px; min-height: 40px; margin: 12px 6px 6px; padding: 6px 12px; line-height: 1.3; text-align: center; text-wrap: balance;
   background: var(--go); color: var(--on-go); border-color: transparent; font-weight: 600; }
@@ -280,7 +312,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 @media (max-width: 760px) { #units { display: none; } }
 /* in a narrow column, the readout, Help, the plate card and the settings put each value under its name */
-#readout, #helpPop, #plateCard, #setPanel { container-type: inline-size; }
+#readout, #helpPop, #plateCard { container-type: inline-size; }
 @container (max-width: 270px) {
   #readout dl, #helpPop dl, #plateCard dl { grid-template-columns: auto; gap: 0; }
   #readout dt, #helpPop dt, #plateCard dt { margin-top: 4px; }
@@ -310,13 +342,14 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
   <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
-  <div id="tree" role="tree"></div>
+  <div id="tree" class="scroll" role="tree"></div>
 </section>
 <section id="platePanel" class="panel" aria-label="Plates" hidden>
-  <div class="ph"><h2 id="p-title">Plates</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="p-printer"></div><div class="list"></div>
+  <div class="ph"><h2 id="p-title">Plates</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="p-head"><div id="p-printer"></div><div id="p-sum"></div><div id="p-tests"></div></div><div class="list scroll"></div>
 </section>
 <section id="clashPanel" class="panel" aria-label="Clashes" hidden>
-  <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list"></div>
+  <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list scroll"></div>
 </section>
 </div>
 
@@ -324,7 +357,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 <div id="cubeRoom"></div>
 <section id="helpPop" class="panel" aria-label="Mouse and keys" hidden>
   <div class="ph"><h2>Mouse and keys</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <dl>
+  <div class="scroll"><dl>
     <dt>Right-drag</dt><dd>rotate</dd>
     <dt>Middle-drag</dt><dd>pan</dd>
     <dt>Scroll</dt><dd>zoom to the cursor</dd>
@@ -338,19 +371,19 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
     <dt>E</dt><dd>explode</dd>
     <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
-  </dl>
+  </dl></div>
 </section>
 <section id="readout" class="panel" aria-live="polite" hidden>
-  <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><dl id="rlist"></dl>
+  <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="scroll"><dl id="rlist"></dl></div>
   <button id="r-copy" class="sm" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
 </section>
 <section id="setPanel" class="panel" aria-label="Project settings" hidden>
   <div class="ph"><h2>Project settings</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="s-file"></div><div class="grid" id="s-grid"></div><div id="s-said" role="status"></div>
+  <div id="s-file"></div><div class="scroll"><div class="grid" id="s-grid"></div></div><div id="s-said" role="status"></div>
 </section>
-<section id="plateCard" class="panel" aria-label="The plate showing" aria-live="polite" hidden>
+<section id="plateCard" class="panel" aria-label="Plate details" aria-live="polite" hidden>
   <div class="ph"><div class="h" id="pc-name"></div><button class="x" type="button" aria-label="Close" title="Back to the assembly (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <dl id="pc-facts"></dl><div id="pc-src"></div>
+  <div class="scroll" id="pc-facts"></div>
   <button id="pc-open" class="go" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M10 8h4v3l-2 2-2-2zM7 18h10M10 18v-2h4v2"/></svg><span id="pc-open-lb">Open in slicer</span></button>
 </section>
 </div>
@@ -382,7 +415,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </div>
 </div>
 <div id="toolrow">
-<div id="dispPop" class="panel pop" aria-label="Display" hidden>
+<div id="dispPop" class="panel pop scroll" aria-label="Display" hidden>
   <div class="ph"><h2>Display</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <button id="t-render" type="button" aria-pressed="false"><span class="dot"></span>Render: soft shadows and finished materials</button>
   <h2>Visual style</h2>
@@ -982,7 +1015,7 @@ function pick(rec, at = null) {
 }
 // a click on the model picks its part and the spot clicked: a face, an edge or a corner; the same spot again lets go
 function pickAt(e) {
-  if (plating) { pickPart(partAt(e), true); return; }
+  if (plating) { cardFirst(); pickPart(partAt(e), true); return; }
   const s = measurePick(e);
   if (!s) { if (picked) pick(picked); return; }
   if (s.rec !== picked) { pick(s.rec, s); return; }
@@ -2437,6 +2470,8 @@ function printGeom(x) {
     const g = await new STLLoader().loadAsync(OUT + encodeURI(file) + "?" + Date.now());
     g.computeBoundingBox(); const bb = g.boundingBox;
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z);   // as the plan places it: its footprint's centre
+    const nrm = g.attributes.normal;                // an STL written with no normals (all zero) is lit from its faces instead
+    if (!nrm || nrm.array.every((v) => v === 0)) g.computeVertexNormals();
     return { g, e: new THREE.EdgesGeometry(g, 30) };
   })().catch((err) => { geoms.delete(x.name); throw err; }));
   return geoms.get(x.name);
@@ -2452,11 +2487,13 @@ async function fetchPlates(slice = true) {
   served = false;
   const prints = (opts.prints || []).filter((p) => p && typeof p.name === "string" && typeof p.file === "string"), fps = new Map(), st = new Map();
   await Promise.all(prints.map(async (p) => { try { const { g } = await printGeom(p); const a = g.attributes.position.array; fps.set(p.name, PL.footprintOf(a)); st.set(p.name, PL.meshStats(a)); } catch {} }));
-  const pl = PL.planPlates({ prints, declared: opts.plates || [], footprint: (n) => fps.get(n) || null });
-  const fil = (f) => ({ label: f.label, colour: f.colour });
+  const pl = PL.planPlates({ prints, declared: opts.plates || [], footprint: (n) => fps.get(n) || null,
+    modelColour: (n) => { const r = nodes.get(n); return r && r.color ? r.color.toUpperCase() : null; } });
+  const fil = (f) => ({ label: f.label, colour: f.hex || f.colour, from_model: f.fromModel || undefined, agreed: f.agreed === false ? false : undefined });
   const est = (xs) => PL.roughEstimate(xs.filter((x) => st.has(x.name)).map((x) => ({ stats: st.get(x.name), profile: x.filaments[0] && x.filaments[0].material === "PLA" ? { density: 1.24 } : {} })));
   return { bed: pl.bed, exclude: pl.exclude, printer: null, slicer: { error: "plynth is not running" }, busy: false, errors: [], unplaced: pl.unplaced, calibration: { slices: 0 },
     plates: pl.plates.map((p) => ({ ...p, file: null, slice: null, estimate: est(p.parts), filaments: p.filaments.map(fil),
+      not_agreed: p.parts.filter((x) => x.filaments.some((f) => f.agreed === false)).map((x) => x.label),
       parts: p.parts.map((x) => ({ ...x, filaments: x.filaments.map(fil), slice: null, estimate: est([x]) })) })) };
 }
 const planSig = (r) => JSON.stringify(r && [r.bed, r.exclude, r.plates.map((p) => [p.id, p.parts.map((x) => [x.name, x.x, x.y, x.rot, x.filaments])])]);
@@ -2501,7 +2538,7 @@ function drawBed() {
   bedG.add(rim);
 }
 const partColour = (x) => {
-  const f = x.filaments && x.filaments[0], hx = f && PL.colourHex(f.colour);
+  const f = x.filaments && x.filaments[0], hx = f && PL.colourHex(f.colour);   // a filament's colour, from the project or the model
   if (hx) return hx;
   const rec = nodes.get(x.name); return (rec && rec.color) || "#9aa3ad";
 };
@@ -2569,34 +2606,56 @@ function showPlates(on) {                      // the list, in the Browser's pla
 }
 // Bambu Studio's time where it has sliced it, else the rough one, with a ~
 const plateTime = (p) => (p.slice && !p.slice.error ? PL.duration(p.slice.seconds) : p.estimate ? "~" + PL.aboutDuration(p.estimate.seconds).replace(/^about /, "") : "");
+// the plate card and the project settings take turns at the foot of the right column: whichever was asked for last.
+// Picking a plate or a part asks for the card
+const cardFirst = () => { if (!setPanel.hidden) { setPanel.hidden = true; setBtn.setAttribute("aria-pressed", "false"); } };
+// the totals: every plate, then the print tests apart from them; with a ~ while any of it is a rough figure
+function totals(list) {
+  let t = 0, g = 0, rough = false;
+  for (const p of list) {
+    const sl = p.slice && !p.slice.error ? p.slice : null, e = p.estimate;
+    if (sl) { t += sl.seconds; g += sl.filaments.reduce((a, f) => a + f.grams, 0); }
+    else if (e) { t += e.seconds; g += e.grams; rough = true; }
+  }
+  const share = num((g / 1000) * 100, g < 100 ? 1 : 0) + "%";
+  return { t, g, rough, text: `${rough ? "~" : ""}${PL.duration(t)} · ${rough ? "~" : ""}${grams(g)} (${share})`, share };
+}
 function listPlates() {
   const body = platePanel.querySelector(".list"); body.textContent = "";
-  if (!rep) { const p = document.createElement("p"); p.textContent = "Laying out the plates…"; body.append(p); $("p-printer").textContent = ""; return; }
-  const n = rep.plates.length;
-  $("p-title").textContent = `Plates · ${n}`;
+  for (const id of ["p-printer", "p-sum", "p-tests"]) $(id).textContent = "";
+  if (!rep) { const p = document.createElement("p"); p.textContent = "Laying out the plates…"; body.append(p); return; }
+  const real = rep.plates.filter((p) => !p.test), tests = rep.plates.filter((p) => p.test);
+  $("p-title").textContent = `Plates · ${real.length}`;
   $("p-printer").textContent = [rep.printer || (served ? "No printer set" : null), `${rep.bed[0]} × ${rep.bed[1]} mm bed`].filter(Boolean).join(" · ");
+  const sum = (el, list, what) => {
+    if (!list.length) return;
+    const t = totals(list), a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = `${list.length} ${what}${list.length === 1 ? "" : "s"}`; b.className = "n"; b.textContent = t.text;
+    el.append(a, b);
+    el.title = `${a.textContent}: ${PL.duration(t.t)} of printing, ${grams(t.g)} of filament, ${t.share} of a 1 kg spool` + (t.rough ? ". ~: rough, until Bambu Studio has sliced them all" : "");
+  };
+  sum($("p-sum"), real, "plate"); sum($("p-tests"), tests, "print test");
   const head = (t) => { const h = document.createElement("h2"); h.textContent = t; body.append(h); };
   const row = (pl) => {
     const b = document.createElement("button"), nm = document.createElement("span"), t = document.createElement("span"), on = plating && plating.id === pl.id;
     b.type = "button"; b.setAttribute("aria-pressed", on && !partOn);
     b.title = `${pl.parts.length} part${pl.parts.length === 1 ? "" : "s"}: ${pl.parts.map((x) => x.label).join(", ")}` + (on ? ". Click to go back to the assembly" : "");
     nm.textContent = pl.name + (pl.warnings.length ? " ⚠" : ""); t.textContent = plateTime(pl);
-    b.append(nm, t); b.onclick = () => showPlate(pl); body.append(b);
+    b.append(nm, t); b.onclick = () => { cardFirst(); showPlate(pl); }; body.append(b);
     if (on) for (const x of pl.parts) {           // its parts, to pick one
       const c = document.createElement("button"), a = document.createElement("span"), g = document.createElement("span");
       c.type = "button"; c.className = "part"; c.setAttribute("aria-pressed", partOn === x.name); c.title = x.file;
       a.textContent = x.label; g.textContent = plateTime(x);
-      c.append(a, g); c.onclick = () => pickPart(x.name, true); body.append(c);
+      c.append(a, g); c.onclick = () => { cardFirst(); pickPart(x.name, true); }; body.append(c);
     }
   };
-  const real = rep.plates.filter((p) => !p.test), tests = rep.plates.filter((p) => p.test);
   real.forEach(row);
-  if (tests.length) { head("Tests"); tests.forEach(row); }
+  if (tests.length) { head("Print tests"); tests.forEach(row); }
   if (rep.unplaced.length) {
-    head("Not on a plate");
+    head("Not allocated to a plate");
     for (const u of rep.unplaced) { const d = document.createElement("div"), a = document.createElement("span"), w = document.createElement("span"); d.className = "off"; a.textContent = u.label; w.textContent = u.why; d.append(a, w); body.append(d); }
   }
-  if (!n && !rep.unplaced.length) { const p = document.createElement("p"); p.textContent = "No print files to lay out."; body.append(p); }
+  if (!rep.plates.length && !rep.unplaced.length) { const p = document.createElement("p"); p.textContent = "No print files to lay out."; body.append(p); }
 }
 plateBtn.onclick = () => { closePops(); showPlates(platePanel.hidden); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !platePanel.hidden) refreshPlates(); });   // as it was, on coming back
@@ -2605,59 +2664,69 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !p
 const grams = (g) => num(g, g < 10 ? 1 : 0) + " g";
 function showCard() {
   const pl = plating;
-  plateCard.hidden = !pl;
+  plateCard.hidden = !pl || !setPanel.hidden;       // the card and the project settings take turns at the column's foot
   if (!pl) return;
   const x = partOn && pl.parts.find((p) => p.name === partOn);
   $("pc-name").textContent = x ? x.label : pl.name; $("pc-name").title = x ? x.file : pl.file || "";
   plateCard.querySelector(".x").title = x ? "Back to the plate (Esc)" : "Back to the assembly (Esc)";
-  const facts = $("pc-facts"); facts.textContent = "";
-  const fact = (k, v, cls = "") => {
+  const body = $("pc-facts"); body.textContent = "";
+  // the figures in two groups, each saying where it came from: the slicer's (or the rough estimate) and the project's
+  const group = (title) => { const h = document.createElement("h3"), dl = document.createElement("dl"); h.textContent = title; body.append(h, dl); return dl; };
+  const fact = (dl, k, v, cls = "") => {
     const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = k; d.className = cls;
     for (const line of [].concat(v)) { const l = document.createElement("div"); if (line instanceof Node) l.append(line); else l.textContent = line; d.append(l); }
-    facts.append(t, d);
+    dl.append(t, d);
   };
-  if (x) fact("On", pl.name);
-  // the filament: each with a swatch of its colour, where it has one
+  const note = (text) => { if (!text) return; const p = document.createElement("p"); p.className = "src"; p.textContent = text; body.append(p); };
+  const sl = x ? x.slice : pl.slice, e = x ? x.estimate : pl.estimate, sliced = sl && !sl.error;
+  const spool = (g) => num((g / 1000) * 100, g < 100 ? 1 : 0) + "% of 1 kg";
+  const bv = (v) => String(v || "").replace(/^0?(\d+)\.(\d+).*/, "$1.$2");
+  if (sliced || e) {
+    const dl = group(sliced ? "Bambu Studio slice" : "Rough estimate");
+    if (sliced) {
+      // with two filaments, each figure is named by its colour
+      const tag = (slot) => { const f = (pl.filaments || []).find((q) => q.slot === slot); const c = f && f.label.replace(/\s*\b(PLA|PETG|PET|ABS|ASA|TPU|PC|PA)\b.*$/i, ""); return c || `filament ${slot}`; };
+      const many = sl.filaments.length > 1, each = (fn) => sl.filaments.map((f) => (many ? `${tag(f.slot)}: ${fn(f)}` : fn(f)));
+      fact(dl, x ? "Print time (part alone)" : "Print time", PL.duration(sl.seconds), "num");
+      fact(dl, "Weight", each((f) => grams(f.grams)), "num");
+      if (sl.filaments.every((f) => f.metres != null)) fact(dl, "Filament length", each((f) => num(f.metres, 2) + " m"), "num");
+      fact(dl, "Spool share", each((f) => spool(f.grams)), "num");
+      if (sl.warnings && sl.warnings.length) fact(dl, "Warnings", sl.warnings, "warn");
+      note(`Bambu Studio ${bv(sl.bambu)}` + (rep.process ? `, ${rep.process}` : ""));
+    } else {
+      fact(dl, x ? "Print time (part alone)" : "Print time", PL.aboutDuration(e.seconds), "num");
+      fact(dl, "Weight", "about " + grams(e.grams), "num");
+      fact(dl, "Filament length", `about ${num(e.metres, e.metres < 10 ? 1 : 0)} m`, "num");
+      fact(dl, "Spool share", "about " + spool(e.grams), "num");
+      const w = x ? x.waiting : pl.waiting, cal = rep.calibration && rep.calibration.slices;
+      note("Measured from the mesh" + (cal ? `, scaled to ${cal} earlier slice${cal === 1 ? "" : "s"} of this project` : "") + ". "
+        + (sl && sl.error ? `Bambu Studio could not slice it: ${sl.error}`
+          : w === "slicing" ? "Bambu Studio is slicing it now."
+          : w ? `Bambu Studio slices it next${/^0 /.test(w) ? "" : `, after ${w.replace(" ahead", "")} more`}.`
+          : served && rep.slicer && rep.slicer.error ? `No slicer: ${rep.slicer.error}.`
+          : !served ? "Bambu Studio's figures need plynth running." : ""));
+    }
+  }
+  // what the project says: the plate, the filament and the slicer settings
+  const dl = group("Project");
+  if (x) fact(dl, "Plate", pl.name);
   const fil = (f) => { const s = document.createElement("span"), w = document.createElement("span"); const hx = PL.colourHex(f.colour); if (hx) { w.className = "sw"; w.style.background = hx; s.append(w); } s.append(f.label); return s; };
   const fs = x ? x.filaments : pl.filaments;
-  fact(fs.length > 1 ? "Filaments" : "Filament", fs.map(fil).concat(x && x.inherits ? ["as the plate's: its own is not recorded"] : []));
-  // the time and filament: Bambu Studio's once it has sliced it, and until then a rough figure from the mesh, at once
-  const sl = x ? x.slice : pl.slice, e = x ? x.estimate : pl.estimate, alone = x ? " printed alone" : "";
-  const spool = (g) => num((g / 1000) * 100, g < 100 ? 1 : 0) + "% of 1 kg";
-  if (sl && !sl.error) {
-    fact("Time", PL.duration(sl.seconds) + alone, "num");
-    const many = sl.filaments.length > 1, each = (fn) => sl.filaments.map((f) => (many ? `${fn(f)} (${f.slot})` : fn(f)));
-    fact("Weight", each((f) => grams(f.grams)), "num");
-    if (sl.filaments.every((f) => f.metres != null)) fact("Length", each((f) => num(f.metres, 2) + " m"), "num");
-    fact("Spool", each((f) => spool(f.grams)), "num");
-  } else if (e) {
-    fact("Time", PL.aboutDuration(e.seconds) + alone, "num");
-    fact("Weight", "about " + grams(e.grams), "num");
-    fact("Length", `about ${num(e.metres, e.metres < 10 ? 1 : 0)} m`, "num");
-    fact("Spool", "about " + spool(e.grams), "num");
-  }
-  // the special settings: the plate's own, and each part's
+  const hint = (t) => { const h = document.createElement("span"); h.className = "hint"; h.textContent = t; return h; };
+  const fromModel = fs.some((f) => f.from_model) || (x && x.filaments.some((f) => f.from_model));
+  const inherited = x && x.inherits ? [hint("Plate filament. Recorded for this part: " + ((x.recorded || []).join(", ") || "nothing"))] : [];
+  const slicedAs = x && (x.sliced_as || (x.sliceAs && x.sliceAs.map((f) => f.label)));
+  const asked = slicedAs ? [hint(`Sliced as ${slicedAs.join(" and ")} (plate filament) meanwhile`)] : [];
+  const open = !x && pl.not_agreed && pl.not_agreed.length ? [hint("Not agreed yet: " + pl.not_agreed.join(", "))] : [];
+  fact(dl, fs.length > 1 ? "Filaments" : "Filament", fs.map(fil).concat(asked.length ? asked : inherited.length ? inherited : fromModel ? [hint("Colour from the model")] : [], open));
   const words = [];
   for (const [k, v] of PL.settingWords(pl.settings)) words.push(`${k}: ${v}`);
-  for (const p of x ? [x] : pl.parts) for (const [k, v] of PL.settingWords(p.settings)) words.push(x ? `${k}: ${v}` : `${k}: ${v}, on ${p.label}`);
+  for (const p of x ? [x] : pl.parts) for (const [k, v] of PL.settingWords(p.settings)) words.push(x ? `${k}: ${v}` : `${p.label}: ${k.toLowerCase()} ${v}`);
   if (x && !Object.keys(x.settings || {}).length && x.support && x.support !== "none") words.push("Support: " + x.support);
-  fact("Settings", words.length ? words : ["the process's own, nothing special"], words.length ? "" : "muted");
-  const warn = [...(x ? [] : pl.warnings), ...((sl && sl.warnings) || [])];
-  if (warn.length) fact("Check", warn, "warn");
-  if (x ? x.note : pl.note) fact("Note", x ? x.note : pl.note, "muted");
-  facts.hidden = !facts.childElementCount;
-  // where the figures come from, said plainly: Bambu Studio's slice, or a rough figure and why
-  const bv = (v) => String(v || "").replace(/^0?(\d+)\.(\d+).*/, "$1.$2");
-  const w = x ? x.waiting : pl.waiting, cal = rep.calibration && rep.calibration.slices;
-  const rough = "Rough figures from the mesh" + (cal ? `, scaled to this project's ${cal} slice${cal === 1 ? "" : "s"}` : "");
-  const src = sl && !sl.error && sl.bambu ? `From Bambu Studio ${bv(sl.bambu)}'s slice` + (rep.process ? `, at ${rep.process}` : "")
-    : !e ? ""
-    : sl && sl.error ? `${rough}. Bambu Studio could not slice it: ${sl.error}`
-    : w === "slicing" ? `${rough}. Bambu Studio is slicing it now.`
-    : w ? `${rough}. Bambu Studio slices it next, after ${w.replace(" ahead", "")} more.`.replace("after 0 more", "")
-    : served && rep.slicer && rep.slicer.error ? `${rough}: no slicer, as ${rep.slicer.error}.`
-    : !served ? `${rough}: run plynth for Bambu Studio's.` : `${rough}.`;
-  $("pc-src").textContent = src; $("pc-src").hidden = !src;
+  fact(dl, "Slicer settings", words.length ? words : ["Process defaults"], words.length ? "" : "muted");
+  if (!x && pl.warnings.length) fact(dl, "Warnings", pl.warnings, "warn");
+  if (x ? x.note : pl.note) fact(dl, "Note", x ? x.note : pl.note, "muted");
+  note(rep.settings_file ? "From viewer.json and plynth.json" : "From viewer.json");
   const name = slicer && slicer.label;
   openBtn.hidden = !slicer || !pl.file;
   $("pc-open-lb").textContent = name ? "Open in " + name : "Open in slicer";
@@ -2686,15 +2755,16 @@ async function openInSlicer(pl, b) {
 let setInfo = null;
 async function showSettings(on) {
   setPanel.hidden = !on; setBtn.setAttribute("aria-pressed", on);
+  showCard();                                  // the plate card waits while the project settings are open
   if (!on) return;
   const grid = $("s-grid"); grid.textContent = "";
   $("s-file").textContent = "Reading the settings…";
   try { const r = await fetch("settings?f=" + encodeURIComponent(FOLDER), { cache: "no-store" }); setInfo = r.ok ? await r.json() : null; } catch { setInfo = null; }
   if (setPanel.hidden) return;
-  if (!setInfo) { $("s-file").textContent = "Only plynth can change these: run plynth on the folder, then open the page it gives."; return; }
+  if (!setInfo) { $("s-file").textContent = "Read-only without plynth. Run plynth on the folder to change these."; return; }
   const s = setInfo, u = s.used, ch = s.choices || {};
   const home = /^\/(Users|home)\/[^/]+/;
-  $("s-file").textContent = (s.exists ? "Saved in " : "Will be saved in ") + s.file.replace(home, "~");
+  $("s-file").textContent = "Settings file: " + s.file.replace(home, "~") + (s.exists ? "" : " (not yet written)");
   $("s-file").title = s.file;
   let id = 0;
   const row = (label, el) => { const l = document.createElement("label"); el.id = el.id || "s-" + ++id; l.htmlFor = el.id; l.textContent = label; grid.append(l, el); return el; };
@@ -2710,40 +2780,40 @@ async function showSettings(on) {
     const i = document.createElement("input"); i.type = "text"; i.value = value || ""; i.placeholder = hint || "";
     i.onchange = () => save({ [key]: i.value.trim() || null }); return row(label, i);
   };
-  if (ch.bambu) select("Printer", ch.printers, u.printer, "printer", "None");
+  if (ch.bambu) select("Printer", ch.printers, u.printer, "printer", "Not set");
   else text("Printer", u.printer, "printer", "Bambu Studio is not installed");
   const bed = document.createElement("div"); bed.className = "pair"; bed.id = "s-bed";
   const dim = (i) => { const n = document.createElement("input"); n.type = "number"; n.min = 20; n.max = 2000; n.step = 1; n.value = u.bed[i]; n.setAttribute("aria-label", i ? "Bed depth, mm" : "Bed width, mm");
     n.onchange = () => { const b = [...u.bed]; b[i] = +n.value; save({ bed: b }); }; return n; };
   const by = document.createElement("span"); by.textContent = "×";
-  const mm = document.createElement("span"); mm.textContent = "mm"; mm.className = "hint";
+  const mm = document.createElement("span"); mm.textContent = "mm" + ("bed" in s.own ? "" : u.printer ? " (printer default)" : " (default)"); mm.className = "hint";
   bed.append(dim(0), by, dim(1), mm);
-  row("Bed" + ("bed" in s.own ? "" : u.printer ? ", the printer's" : ", the default"), bed);
-  if (ch.bambu && u.printer) select("Process", ch.processes, u.process, "process", "Choose one");
-  if (ch.bambu) select("Plate", ch.plate_types, u.plate_type, "plate_type", "The printer's own");
+  row("Printer bed size", bed);
+  if (ch.bambu && u.printer) select("Process", ch.processes, u.process, "process", "Not set");
+  if (ch.bambu) select("Build plate type", ch.plate_types, u.plate_type, "plate_type", "Printer default");
   const sp = document.createElement("input"); sp.type = "number"; sp.min = 0; sp.max = 50; sp.step = 1; sp.value = u.spacing;
-  sp.onchange = () => save({ spacing: +sp.value }); row("Spacing, mm", sp);
+  sp.onchange = () => save({ spacing: +sp.value }); row("Gap between parts (mm)", sp);
   text("Slicer app", u.slicer, "slicer", "BambuStudio");
   // a filament profile for each material the prints are in: the project's choice, or the printer's generic one
   const mats = [...(ch.materials || [])];
   for (const m of Object.keys(u.filaments || {})) if (!mats.some((x) => x.material === m)) mats.push({ material: m, profile: u.filaments[m] });
   for (const { material, profile, default: dflt } of mats) {
-    const i = document.createElement("input"); i.type = "text"; i.value = profile || ""; i.placeholder = dflt ? dflt + ", the printer's" : "Bambu Studio's generic one";
+    const i = document.createElement("input"); i.type = "text"; i.value = profile || ""; i.placeholder = dflt ? dflt + " (printer default)" : "Generic profile";
     i.onchange = () => { const f = { ...(u.filaments || {}) }; if (i.value.trim()) f[material] = i.value.trim(); else delete f[material]; save({ filaments: f }); };
-    row(material + " filament profile", i);
+    row(material === "default" ? "Default filament profile" : material + " filament profile", i);
   }
   if (ch.bambu) {                              // Bambu Studio slices by itself; this asks it again, from scratch
-    const b = document.createElement("button"); b.type = "button"; b.className = "sm"; b.id = "s-reslice"; b.textContent = "Slice every plate again";
+    const b = document.createElement("button"); b.type = "button"; b.className = "sm"; b.id = "s-reslice"; b.textContent = "Slice all plates again";
     b.title = "Ask Bambu Studio for every plate's time again, not from what it worked out before (plynth plates --reslice)";
     b.onclick = async () => {
-      b.disabled = true; $("s-said").textContent = "Slicing again in the background…";
+      b.disabled = true; $("s-said").textContent = "Slicing in the background";
       try { const r = await fetch("plates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ f: FOLDER, reslice: true }) }); if (!r.ok) throw 0; }
-      catch { $("s-said").textContent = "Could not: plynth is not running"; }
+      catch { $("s-said").textContent = "Not sliced: plynth is not running"; }
       b.disabled = false; if (!platePanel.hidden) refreshPlates();
     };
     grid.append(b);
   }
-  $("s-said").textContent = ch.bambu ? `Bambu Studio ${ch.bambu.replace(/^0?(\d+)\.(\d+).*/, "$1.$2")} has the profiles. An agent can change these with plynth settings.` : "";
+  $("s-said").textContent = "";
 }
 async function save(set) {
   $("s-said").textContent = "Saving…";
@@ -2752,10 +2822,22 @@ async function save(set) {
   catch { r = { error: "plynth is not running" }; }
   if (r.error) { $("s-said").textContent = "Not saved: " + r.error; return; }
   await showSettings(true);
-  $("s-said").textContent = "Saved. The plates follow it.";
+  $("s-said").textContent = "Saved";
   if (!platePanel.hidden) refreshPlates();
 }
 setBtn.onclick = () => showSettings(setPanel.hidden);
+
+// ---------- overflow: a scrolling body fades at the edge where there is more, as it scrolls, grows or is resized ----------
+function cue(el) {
+  el.classList.toggle("more-up", el.scrollTop > 1);
+  el.classList.toggle("more-down", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+}
+const cueSize = new ResizeObserver((es) => { for (const e of es) cue(e.target); });
+for (const el of document.querySelectorAll(".scroll")) {
+  el.addEventListener("scroll", () => cue(el), { passive: true });
+  cueSize.observe(el);
+  new MutationObserver(() => requestAnimationFrame(() => cue(el))).observe(el, { childList: true, subtree: true, characterData: true });
+}
 
 // ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
 // a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts
