@@ -2599,6 +2599,7 @@ function listPlates() {
   if (!n && !rep.unplaced.length) { const p = document.createElement("p"); p.textContent = "No print files to lay out."; body.append(p); }
 }
 plateBtn.onclick = () => { closePops(); showPlates(platePanel.hidden); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !platePanel.hidden) refreshPlates(); });   // as it was, on coming back
 // the plate card, at the foot of the right column: the plate showing, or the part picked on it, its time, filament
 // and special settings, and the next step, Open in the slicer: so the page reads left to right and down
 const grams = (g) => num(g, g < 10 ? 1 : 0) + " g";
