@@ -5,44 +5,64 @@
 <title>Plynth</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%2222 28 156 132%22 width=%22156%22 height=%22132%22%3E%3Cg stroke-linejoin=%22round%22%3E%3Cpath d=%22M100 58 L169.28 98 L100 138 L30.72 98 Z%22 fill=%22%23c9ced6%22/%3E%3Cpath d=%22M30.72 98 L100 138 L100 150 L30.72 110 Z%22 fill=%22%238a94a3%22/%3E%3Cpath d=%22M100 138 L169.28 98 L169.28 110 L100 150 Z%22 fill=%22%235f6b7a%22/%3E%3Cpath d=%22M100 38 L134.64 58 L100 78 L65.36 58 Z%22 fill=%22%238fb3ff%22/%3E%3Cpath d=%22M65.36 58 L100 78 L100 118 L65.36 98 Z%22 fill=%22%234f7fe0%22/%3E%3Cpath d=%22M100 78 L134.64 58 L134.64 98 L100 118 Z%22 fill=%22%232f57b0%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
-/* Layout: the model fills the window, and the panels float over it in three places that never overlap:
+/* docs/design-system.md is the authority for everything in this block: the tokens, what each colour means, the
+   sizes and the layout. scripts/check-design.mjs checks the page against it before each release.
+   Layout: the model fills the window, and the panels float over it in three places that never overlap:
    a left column (Browser or Prints, then Clashes), a right column (the view cube and its buttons, then Help,
-   then the readout) and a bottom stack (the bars, the Display menu, the toolbar). The columns end above the
-   bottom stack, or run beside it where the window is wide enough, and the panels in a column share its
-   height, each scrolling inside itself. */
+   then the readout) and a bottom stack (the bars and the toolbar). The columns end above the bottom stack, or run
+   beside it where the window is wide enough, and the panels in a column share its height, each scrolling inside
+   itself. The Display menu is a popover: it may cover the panels while it is open. */
 :root {
-  --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571;
-  --line: #cdd3da; --accent: #2f6fe0; --on-accent: #ffffff; --measure: #b93a09; --pick: #b8860b; --plane: #7c3aed;
-  --warn: #a14a00; --warn-bg: #fff3e0; --warn-line: #f0b46b;
+  /* surfaces and lines */
+  --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571; --line: #cdd3da;
+  --shadow: 0 6px 24px rgba(0,0,0,.18);
+  /* meanings, as ink on the panels: each colour means one thing */
+  --accent: #2f6fe0; --on-accent: #ffffff;                       /* what you act on: pressed, focus, the pick */
+  --warn: #a14a00; --warn-bg: #fff3e0; --warn-line: #f0b46b;     /* needs checking: clashes */
+  --measure: #b93a09;                                            /* measured numbers */
+  --changed: #0c7a90;                                            /* changed by the last build */
+  /* marks drawn in the model, the same in both themes */
+  --x: #e5484d; --y: #30a46c; --z: #3e63dd;                      /* the axes */
+  --plane: #8e4ec6;                                              /* the section plane at an angle */
+  --accent-mark: #3d8bff; --warn-mark: #ffc53d; --measure-mark: #ff8a1f; --changed-mark: #00a2c7;
+  --cut: #e7a3b1; --cut-line: #a24a5f;                           /* the hatched faces of a section */
+  /* scene lines that follow the theme */
   --wire: #2a3038; --grid: #c3c9d0; --grid-2: #a9b1ba;
+  /* type, sizes and corners */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-s: 11px; --fs: 12.5px;                                    /* 11 px is the minimum */
+  --hit: 32px;                                                   /* the smallest target */
+  --r: 10px; --r-btn: 8px; --r-sm: 6px; --r-chip: 3px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
-    --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
+    --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6; --line: #3b424b;
+    --accent: #4f8ff7; --on-accent: #0b1220;
     --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
+    --measure: #ff9a5c; --changed: #4ccce6;
     --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
   }
 }
 :root[data-theme="dark"] {
-  --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
-  --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
+  --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6; --line: #3b424b;
+  --accent: #4f8ff7; --on-accent: #0b1220;
   --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
+  --measure: #ff9a5c; --changed: #4ccce6;
   --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
 }
 html, body { height: 100%; margin: 0; }
-body { background: var(--stage); color: var(--fg); font-family: var(--font); overflow: hidden; }
+body { background: var(--stage); color: var(--fg); font: var(--fs) var(--font); overflow: hidden; }
 #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-.panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
 [hidden] { display: none !important; }
-/* the three places. The top row keeps room for the view cube and the title of a panel or two under it however tall
-   the bottom stack gets; past that the Display menu, the one tall thing in the stack, shrinks and scrolls */
+/* the three places. Both columns are one width, whatever is open in them, so opening a panel never moves the bottom
+   stack. The top row keeps room for the view cube and the title of a panel or two under it however tall the bottom
+   stack gets */
 #hud { position: fixed; inset: 12px; display: grid; gap: 12px; pointer-events: none;
-  --colw: clamp(220px, 28vw, 300px);
-  grid-template-columns: var(--colw) minmax(0, 1fr) auto;
+  --colw: clamp(min(220px, 50vw - 40px), 28vw, 300px);
+  grid-template-columns: var(--colw) minmax(0, 1fr) var(--colw);
   grid-template-rows: minmax(290px, 1fr) minmax(0, auto);
   grid-template-areas: "left . right" "dock dock dock"; }
 /* wide, the bottom stack fits between the columns, and they run to the bottom */
@@ -51,147 +71,178 @@ body { background: var(--stage); color: var(--fg); font-family: var(--font); ove
 #hud .panel { position: relative; pointer-events: auto; box-sizing: border-box; max-width: 100%; }
 #colL, #colR { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 #colL { grid-area: left; }
-#colR { grid-area: right; align-items: flex-end; gap: 8px; }
+#colR { grid-area: right; align-items: flex-end; }
 /* the panels in a column share it: each gets an equal part, and one that needs less gives the rest to the others */
-#colL > .panel, #colR > .panel { flex: 1 1 0; min-height: 40px; max-height: max-content; }
-#colL > .panel { width: 100%; }
+#colL > .panel, #colR > .panel { flex: 1 1 0; min-height: 40px; max-height: max-content; width: 100%; }
 #cubeRoom { flex: none; width: 152px; height: 186px; }       /* the view cube and its buttons, which stay where they are */
 #dock { grid-area: dock; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 0; min-width: 0; }
 #bars { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; max-width: 100%; }
-#toolrow { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 0 1 auto; min-height: 0; max-width: 100%; }
-/* a panel's title and its close button */
-.ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ph h2 { margin: 2px 6px; }
-#hud button.x { padding: 3px; border-radius: 6px; color: var(--muted); align-self: flex-start; }
-#hud button.x:hover { color: var(--fg); }
-#hud button.x svg.i { width: 14px; height: 14px; stroke-width: 2; }
-button { font: 12px var(--font); color: var(--fg); background: transparent; border: 1px solid transparent; border-radius: 8px;
-  padding: 6px 8px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.1; flex: none; }
-button:hover { background: var(--panel-2); border-color: var(--line); }
-button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-button:disabled { opacity: .35; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#toolrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; flex: none; max-width: 100%; }
 
-#items { display: flex; flex-direction: column; }
-#items header { padding: 10px 12px 6px; display: flex; justify-content: space-between; align-items: baseline; }
-#items h1 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--muted); }
-#ver { font: 11px var(--mono); color: var(--muted); }
-#ver select { font: 11px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
-#items .quick { display: flex; gap: 4px; padding: 0 8px 8px; }
-#items .quick button { flex-direction: row; border-color: var(--line); padding: 4px 8px; }
-#tree { overflow: auto; padding: 4px 4px 10px; border-top: 1px solid var(--line); }
-.row { display: flex; align-items: center; gap: 2px; height: 26px; border-radius: 6px; font-size: 12.5px; padding-right: 6px; }
+/* type: panel titles and section heads are small capitals, everything else is --fs */
+.panel h2 { font: 600 var(--fs-s)/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 6px; }
+/* a panel's title row: the title, and its × at the right (the Browser: its fold at the left) */
+.ph { display: flex; align-items: center; gap: 4px; min-height: 24px; margin-bottom: 4px; }
+.ph > h2, .ph > .h { flex: 1; min-width: 0; }
+.ph > button, .ph select { margin-block: -4px; }               /* a 32 px target in a 24 px row */
+
+/* buttons: every one is at least --hit square; a pressed one is filled with the accent */
+button { font: var(--fs) var(--font); color: var(--fg); background: transparent; border: 1px solid transparent; border-radius: var(--r-btn);
+  min-width: var(--hit); min-height: var(--hit); padding: 6px 8px; cursor: pointer; box-sizing: border-box;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; line-height: 1.1; flex: none; }
+button:hover { background: var(--panel-2); border-color: var(--line); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+button:disabled { opacity: .35; cursor: default; pointer-events: none; }
+/* small buttons: an action with words, in a bar or a panel */
+button.sm { flex-direction: row; border-color: var(--line); padding: 0 10px; gap: 6px; }
+button.sm svg.i { width: 14px; height: 14px; }
+/* close and fold: a 14 px icon in a 32 px target */
+button.x, button.fold { padding: 0; color: var(--muted); }
+button.x:hover, button.fold:hover { color: var(--fg); }
+button.x svg.i, button.fold svg.i { width: 14px; height: 14px; stroke-width: 2; }
+/* the chevron: pointing right when folded, down when open */
+.car svg, .fold svg { transition: transform .12s; }
+.car[aria-expanded="true"] svg, .fold[aria-expanded="true"] svg { transform: rotate(90deg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* inside a scrolling box the ring goes inside the button, where the box cannot clip it */
+#tree :focus-visible, .list :focus-visible, .pop :focus-visible { outline-offset: -2px; }
+#tree [aria-pressed="true"]:focus-visible, .list [aria-pressed="true"]:focus-visible, .pop [aria-pressed="true"]:focus-visible { outline-color: var(--on-accent); }
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+input[type="range"] { accent-color: var(--accent); height: var(--hit); margin: 0; }
+input[type="number"], select { box-sizing: border-box; height: var(--hit); font: var(--fs) var(--font); color: var(--fg); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: var(--r-btn); padding: 0 6px; }
+input[type="number"] { font-family: var(--mono); }
+
+/* the Browser, which folds to its title */
+#items { padding: 8px; display: flex; flex-direction: column; }
+#items.folded .ph { margin-bottom: 0; }
+#items.folded #tree { display: none; }
+#tree { overflow: auto; margin: 0 -8px -8px; padding: 4px 4px 8px; border-top: 1px solid var(--line); }
+/* a tree row: 26 px, with 24 px buttons, the floor WCAG 2.2 AA sets for targets, so a long tree fits */
+.row { display: flex; align-items: center; gap: 2px; height: 26px; border-radius: var(--r-sm); padding-right: 6px; }
 .row:hover { background: var(--panel-2); }
-.row.picked { background: color-mix(in srgb, var(--pick) 24%, transparent); }
-.row button { padding: 2px; border-radius: 5px; }
+.row.picked { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.row button { min-width: 24px; min-height: 24px; width: 24px; height: 24px; padding: 0; border-radius: var(--r-sm); }
+.row button:hover { border-color: transparent; }
 .row svg.i { width: 15px; height: 15px; }
-.row .car { width: 18px; }
-.row .car svg { transition: transform .12s; }
-.row .car[aria-expanded="true"] svg { transform: rotate(90deg); }
+.row .car { width: 24px; flex: none; }
 .row .ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; margin: 0 4px 0 2px; color: var(--muted); }
-.row .sw { width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line); }
-.row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.row.off .nm, .row.off .ico { opacity: .45; }
+.row .sw { width: 11px; height: 11px; border-radius: var(--r-chip); border: 1px solid var(--line); }
+.row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.row button.nm { display: block; width: auto; padding: 0 4px; margin-left: -4px; color: inherit; }
+.row button.nm:hover { background: none; }
+.row.off .nm, .row.off .ico { color: var(--muted); }           /* hidden: muted ink, never faded below AA */
 
 #cubewrap { position: fixed; top: 4px; right: 4px; width: 160px; height: 160px; }
 #cube { width: 160px; height: 160px; cursor: pointer; display: block; }
-#home { position: absolute; top: 6px; left: 4px; padding: 4px; }
+#home { position: absolute; top: 2px; left: 0; padding: 0; }
 #side { position: fixed; top: 166px; right: 14px; display: flex; gap: 6px; }
 #side button { position: static; padding: 6px; }
+
+/* the toolbar: at most seven tools and Prints, an icon over a label; the labels go below 560 px */
 #tools { display: flex; align-items: stretch; gap: 2px; padding: 4px; flex: none; overflow-x: auto; }
 #tools .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
-/* 5 to 7 big buttons, icon over label; the labels go below 560 px */
-#tools button { min-width: 58px; padding: 8px 6px 7px; gap: 4px; font-size: 12.5px; }
+#tools button { min-width: 58px; padding: 8px 6px 7px; }
 #tools svg.i { width: 22px; height: 22px; }
-#t-display .lb::after { content: "\a0▴"; font-size: 11px; color: var(--muted); }
+#t-display .lb::after { content: "\a0▴"; font-size: var(--fs-s); color: var(--muted); }
+#t-display[aria-pressed="true"] .lb::after { color: inherit; }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
-.pop { padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: min(220px, 100%); overflow-y: auto; }
-#dispPop { flex: 0 1 auto; min-height: 0; }
-.pop .seg { display: flex; gap: 2px; padding: 0 4px; }
+
+/* the Display menu: a popover above the toolbar, over the panels while it is open */
+#hud #dispPop { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(320px, calc(100vw - 24px)); }
+.pop { padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.pop .seg { display: flex; gap: 2px; }
 .pop .seg button { flex: 1; justify-content: center; }
-.pop h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 6px 4px; }
-.pop button { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 6px 8px; font-size: 12.5px; }
-.pop button .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.pop > h2 { margin: 8px 6px 2px; }
+.pop button { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 0 6px; }
+.pop button.sm { align-self: flex-start; margin: 2px 6px; }
+.pop button .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
 .pop button[aria-pressed="true"] .dot { background: currentColor; }
-.sl { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 8px; padding: 3px 8px; font-size: 12.5px; }
-.sl input { accent-color: var(--accent); width: 100%; }
-.sl span { font: 11px var(--mono); color: var(--muted); min-width: 46px; text-align: right; }
-#readout dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; margin: 6px 0 0; }
-#readout dt { font-family: var(--font); color: var(--muted); }
-#readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
-#helpPop { font-size: 12.5px; line-height: 1.6; padding: 8px 8px 10px 14px; min-width: 0; }
-#helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0 6px 0 0; }
+.sl { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 8px; padding: 0 6px; }
+.sl input { width: 100%; }
+.sl span { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 46px; text-align: right; }
+
+/* Help */
+#helpPop { padding: 8px; overflow-y: auto; line-height: 1.6; }
+#helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0 6px; }
 #helpPop dt { color: var(--muted); white-space: nowrap; }
 #helpPop dd { margin: 0; }
-#helpPop .ph h2, #dispPop .ph h2 { margin: 2px 0 4px; }
-#helpPop .ph { margin-bottom: 2px; }
-#dispPop .ph { padding-left: 8px; }
-.note { padding: 6px 12px; font-size: 12px; line-height: 1.5; cursor: pointer; text-align: center; }
-.note b { color: var(--accent); font-weight: 600; }
+
+/* the notes in the bottom stack: what changed, and the clash line */
+.note { padding: 6px 12px; line-height: 1.5; cursor: pointer; text-align: center; }
+#changes b { color: var(--changed); font-weight: 600; }
+/* the clash line is a warning, and a switch for the clash list: pressed while the list is open, with a stronger
+   border in the same hue, since amber is its message. With nothing to check it is plain */
+#clashNote { flex-direction: row; gap: 6px; padding: 0 12px; }
+#clashNote svg.i { width: 15px; height: 15px; flex: none; }
+#clashNote b { font-weight: 600; }
+#clashNote[aria-pressed="true"] { background: var(--panel); color: var(--fg); border-color: var(--muted); }
+#clashNote:not(.warn) b { color: var(--muted); }
+#clashNote.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+#clashNote.warn:hover { border-color: var(--warn); }
+#clashNote.warn[aria-pressed="true"] { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn), var(--shadow); }
+
 /* the section and explode bars: their controls wrap, the close button stays top right */
-#secbar, #expbar { display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 10px; font-size: 12px; }
+#secbar, #expbar { display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 14px; }
 #secbar > .body, #expbar > .body { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
-#secbar > button.x, #expbar > button.x { margin-top: 3px; }
-#expbar input { accent-color: var(--accent); width: 120px; }
-#x-kv, #x-lvv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
+#expbar input { width: 120px; }
+#x-kv, #x-lvv { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
 #expbar .grp { display: flex; align-items: center; gap: 6px; }
 #expbar .grp + .grp { margin-right: 8px; }
 #expbar .body { column-gap: 14px; }
-#secbar .body button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
-#secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
+#secbar .chip { width: 10px; height: 10px; border-radius: var(--r-chip); }
+#secbar .chip.x { background: var(--x); } #secbar .chip.y { background: var(--y); } #secbar .chip.z { background: var(--z); }
 #secbar .chip.face { background: var(--plane); transform: skewX(-24deg); }
 /* the face the plane is set from, or the hint while picking one: a line of its own */
 #s-face, #s-hint { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 2px 0; }
+#s-hint { min-height: var(--hit); }
 #s-where { overflow-wrap: anywhere; }
 #s-where b { font-weight: 600; }
 #s-curved, #s-hint { color: var(--muted); }
-#secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+#secbar input { width: 78px; }
+
 /* Clashes and Prints: the title stays, the list scrolls */
 #clashPanel, #printPanel { display: flex; flex-direction: column; padding: 8px; }
-#clashPanel > .list, #printPanel > .list { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
-#clashPanel h2, #printPanel h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; }
-#clashPanel .ph h2, #printPanel .ph h2 { margin: 2px 6px; }
-#clashPanel .ph, #printPanel .ph { margin-bottom: 4px; }
-#clashPanel p, #printPanel p { margin: 2px 6px 4px; font-size: 12.5px; color: var(--muted); }
-#clashPanel .list button, #printPanel .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
-#clashPanel .list button span:last-child, #printPanel .list button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
-#clashPanel .list button[aria-pressed="true"] span:last-child, #printPanel .list button[aria-pressed="true"] span:last-child { color: inherit; }
-#clashPanel .list h2 { margin-top: 12px; }
+.list { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+.list h2 { margin: 12px 6px 6px; }
+.list p { margin: 2px 6px 4px; color: var(--muted); }
+.list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
+.list button span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
+.list .pair span:last-child { color: var(--measure); }        /* how deep: a measured number */
+.list button[aria-pressed="true"] span:last-child { color: inherit; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
-#clashPanel .crow .pair:not(:last-child) { padding-bottom: 1px; }
-#clashPanel button.mark { width: auto; align-self: flex-end; padding: 0 8px 3px; font-size: 11.5px; color: var(--muted); }
+/* Mark as expected: a link-like button under its pair, 24 px tall, the WCAG 2.2 AA floor, so the list stays short */
+#clashPanel button.mark { width: auto; min-height: 24px; align-self: flex-end; padding: 0 8px; font-size: var(--fs-s); color: var(--muted); }
 #clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
 #clashPanel .ok .pair { color: var(--muted); }
 #clashPanel .ok .pair span:last-child { font-family: var(--font); color: var(--muted); }
-/* the clash line is a warning, and a switch for the clash list: pressed while the list is open, with a stronger
-   border in the same hue. With nothing to check it is plain */
-#clashNote { display: inline-flex; align-items: center; gap: 6px; }
-#clashNote svg.i { width: 15px; height: 15px; flex: none; }
-#clashNote.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
-#clashNote.warn b { color: var(--warn); }
-#clashNote.warn[aria-pressed="true"] { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 6px 24px rgba(0,0,0,.18); }
-#clashNote:not(.warn) b { color: var(--muted); }
-#clashNote:not(.warn)[aria-pressed="true"] { border-color: var(--muted); }
-#readout { padding: 8px 8px 10px 14px; font: 12.5px var(--mono); min-width: min(230px, 100%); overflow-y: auto; scrollbar-gutter: stable; }
-#readout .ph { align-items: flex-start; }
-#readout .h { font-family: var(--font); color: var(--muted); padding-top: 3px; }
-#readout dl { margin-right: 6px; }
-#r-copy { flex-direction: row; gap: 6px; border-color: var(--line); margin-top: 8px; padding: 4px 8px; }
-#r-copy svg.i { width: 14px; height: 14px; }
-#units { position: fixed; right: 14px; bottom: 18px; font: 11px var(--mono); color: var(--muted); }
-#tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
-  font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
+#clashPanel .ok .pair[aria-pressed="true"], #clashPanel .ok .pair[aria-pressed="true"] span:last-child { color: var(--on-accent); }
+
+/* the readout: the picked part, or what Measure picked */
+#readout { padding: 8px; font-family: var(--mono); overflow-y: auto; scrollbar-gutter: stable; }
+#readout .h { font-family: var(--font); color: var(--muted); margin: 0 6px; }
+#readout .h.part { color: var(--fg); font-weight: 600; }
+#readout dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; margin: 4px 6px 0; }
+#readout dt { font-family: var(--font); color: var(--muted); }
+#readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
+#r-copy { margin: 8px 6px 0; }
+#units { position: fixed; right: 14px; bottom: 18px; font: var(--fs-s) var(--font); color: var(--muted); }
+#tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
+  transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
 /* plynth shot: the model and the view cube, nothing else */
 .shot #hud, .shot #side, .shot #home, .shot #units, .shot #tag { display: none !important; }
-#loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
-@media (max-width: 760px) {
-  #units { display: none; }
-  /* a narrow readout: each value under its name */
-  #readout dl { grid-template-columns: auto; gap: 0; }
-  #readout dt { margin-top: 4px; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+@media (max-width: 760px) { #units { display: none; } }
+/* in a narrow column, the readout and Help put each value under its name */
+#readout, #helpPop { container-type: inline-size; }
+@container (max-width: 270px) {
+  #readout dl, #helpPop dl { grid-template-columns: auto; gap: 0; }
+  #readout dt, #helpPop dt { margin-top: 4px; }
   #readout dd { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 </style>
 
@@ -212,7 +263,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="hud">
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
-  <header><h1>Browser</h1><span id="ver"></span></header>
+  <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
   <div id="tree" role="tree"></div>
 </section>
 <section id="printPanel" class="panel" aria-label="Prints" hidden>
@@ -225,7 +276,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 
 <div id="colR">
 <div id="cubeRoom"></div>
-<div id="helpPop" class="panel pop" aria-label="Mouse and keys" hidden>
+<section id="helpPop" class="panel" aria-label="Mouse and keys" hidden>
   <div class="ph"><h2>Mouse and keys</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <dl>
     <dt>Right-drag</dt><dd>rotate</dd>
@@ -242,17 +293,17 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
   </dl>
-</div>
+</section>
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><dl id="rlist"></dl>
-  <button id="r-copy" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
+  <button id="r-copy" class="sm" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
 </section>
 </div>
 
 <div id="dock">
 <div id="bars">
-<div id="changes" class="panel note" role="status" title="Click to close" hidden></div>
-<div id="clashNote" class="panel note" role="button" aria-pressed="false" hidden></div>
+<div id="changes" class="panel note" role="status" title="Click to close" data-no-close="a note: it closes itself after nine seconds, or on a click" hidden></div>
+<button id="clashNote" class="panel note" type="button" aria-pressed="false" hidden></button>
 <div id="expbar" class="panel" hidden>
   <div class="body">
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
@@ -263,13 +314,13 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="secbar" class="panel" hidden>
   <div class="body">
   <span>Plane</span>
-  <button type="button" data-ax="z" aria-pressed="false"><span class="chip" style="background:#3e63dd"></span>Flat</button>
-  <button type="button" data-ax="y" aria-pressed="true"><span class="chip" style="background:#30a46c"></span>Front</button>
-  <button type="button" data-ax="x" aria-pressed="false"><span class="chip" style="background:#e5484d"></span>Side</button>
-  <button type="button" data-ax="face" aria-pressed="false" title="Click a face of the model: the plane takes its angle"><span class="chip face"></span>Face</button>
-  <button id="s-flip" type="button" title="Keep the other side">Flip</button>
+  <button class="sm" type="button" data-ax="z" aria-pressed="false"><span class="chip z"></span>Flat</button>
+  <button class="sm" type="button" data-ax="y" aria-pressed="true"><span class="chip y"></span>Front</button>
+  <button class="sm" type="button" data-ax="x" aria-pressed="false"><span class="chip x"></span>Side</button>
+  <button class="sm" type="button" data-ax="face" aria-pressed="false" title="Click a face of the model: the plane takes its angle"><span class="chip face"></span>Face</button>
+  <button id="s-flip" class="sm" type="button" title="Keep the other side">Flip</button>
   <label><span id="s-at">at</span> <input id="s-off" type="number" step="0.5"> mm</label>
-  <div id="s-face" hidden><span id="s-where"></span><button id="s-pick" type="button" title="Click another face of the model">Pick another</button><span id="s-curved" hidden>Curved: the plane touches it where you clicked</span></div>
+  <div id="s-face" hidden><span id="s-where"></span><button id="s-pick" class="sm" type="button" title="Click another face of the model">Pick another</button><span id="s-curved" hidden>Curved: the plane touches it where you clicked</span></div>
   <div id="s-hint" hidden>Click a face of the model · Esc cancels</div>
   </div>
   <button class="x" type="button" aria-label="Close" title="Stop cutting (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -297,13 +348,13 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
   <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
   <label class="sl">Colour <input id="l-temp" type="range" min="2700" max="8000" step="100"><span id="l-tv"></span></label>
-  <button type="button" id="l-reset">Reset lights</button>
+  <button type="button" id="l-reset" class="sm">Reset lights</button>
   <h2>Theme</h2>
   <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
 </div>
-<nav id="tools" class="panel" aria-label="Tools">
+<nav id="tools" class="panel" aria-label="Tools" data-no-close="the toolbar is always there">
   <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
-  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
+  <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span></button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
@@ -372,7 +423,9 @@ function applyOptions(o) {
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
 }
-const AXC = { x: 0xe5484d, y: 0x30a46c, z: 0x3e63dd };
+// the colours with a meaning come from the page's tokens, in docs/design-system.md; the axes are X red, Y green, Z blue
+const AXC = { x: css("--x"), y: css("--y"), z: css("--z") };
+const mark = (v, k = 1) => new THREE.Color(css(v)).multiplyScalar(k).getHex();   // a token as a colour for the model
 
 // ---------- stage ----------
 const stage = $("stage");
@@ -520,7 +573,7 @@ function stencilMat(side, op) {
 const stBack = stencilMat(THREE.BackSide, THREE.IncrementWrapStencilOp), stFront = stencilMat(THREE.FrontSide, THREE.DecrementWrapStencilOp);
 const hatch = (() => {
   const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
-  g.fillStyle = "#e7a3b1"; g.fillRect(0, 0, 32, 32); g.strokeStyle = "#a24a5f"; g.lineWidth = 2.5;
+  g.fillStyle = css("--cut"); g.fillRect(0, 0, 32, 32); g.strokeStyle = css("--cut-line"); g.lineWidth = 2.5;
   g.beginPath(); for (let k = -32; k <= 64; k += 16) { g.moveTo(k, 32); g.lineTo(k + 32, 0); } g.stroke();
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
@@ -709,7 +762,7 @@ function renderTree() {
     const group = rec.kids.length > 0, on = shownRec(rec);
     const d = row(rec.depth, `${group ? `<button class="car" type="button" aria-expanded="${expanded.has(rec.name)}" aria-label="Expand">${ICON.car}</button>` : '<span class="car"></span>'}`
       + `<button class="eye" type="button" aria-label="Show or hide">${rec.obj.visible ? ICON.eye : ICON.off}</button>`
-      + `<span class="ico">${group ? ICON.comp : `<span class="sw" style="background:${rec.color}"></span>`}</span><span class="nm"></span>`,
+      + `<span class="ico">${group ? ICON.comp : `<span class="sw" style="background:${rec.color}"></span>`}</span><button class="nm" type="button"></button>`,
       (on ? "" : "off") + (rec === picked ? " picked" : ""));
     d.querySelector(".nm").textContent = label(rec);
     d.querySelector(".nm").onclick = () => pick(rec);
@@ -720,15 +773,25 @@ function renderTree() {
   };
   roots.forEach(add);
 }
+// the Browser folds to its title, for a narrow pane; remembered on this computer, for every model, as the theme is
+const itemsEl = $("items"), foldBtn = $("b-fold");
+function foldBrowser(on) {
+  itemsEl.classList.toggle("folded", on); foldBtn.setAttribute("aria-expanded", !on);
+  foldBtn.title = on ? "Unfold the Browser" : "Fold the Browser to its title"; foldBtn.setAttribute("aria-label", on ? "Unfold the Browser" : "Fold the Browser");
+  try { localStorage.setItem("plynth-browser-folded", on ? "1" : ""); } catch {}
+}
+foldBtn.onclick = () => foldBrowser(!itemsEl.classList.contains("folded"));
+try { if (localStorage.getItem("plynth-browser-folded") === "1") foldBrowser(true); } catch {}
 function setOff(list) { for (const r of nodes.values()) r.obj.visible = !list.includes(r.name); }
 function changed() { renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow(); }
 
 // ---------- picking, isolate ----------
 let picked = null, isolated = null, preIso = null, isoArmed = false;   // armed: Isolate pressed, waiting for a pick
+const PICK_TINT = mark("--accent-mark", 0.4);                         // the picked part is tinted in the accent
 const tag = $("tag"), isoBtn = $("t-isolate");
 function highlight(rec, on) {
   const seen = new Set();
-  rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? 0x5a4500 : restTint(o.material)); } });
+  rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? PICK_TINT : restTint(o.material)); } });
 }
 function pick(rec, at = null) {
   if (picked) highlight(picked, false);
@@ -785,7 +848,7 @@ function showProps() {
   readout.hidden = !picked;
   if (!picked) return;
   const p = partProps(picked); rlist.textContent = "";
-  rhint.textContent = label(picked) + (p.bodies > 1 ? " · " + p.bodies + " parts" : "");
+  rhint.textContent = label(picked) + (p.bodies > 1 ? " · " + p.bodies + " parts" : ""); rhint.classList.add("part");
   addRow("Size x / y / z", `${p.size.x.toFixed(2)} / ${p.size.y.toFixed(2)} / ${p.size.z.toFixed(2)}`);
   addRow("Surface area", num(p.area) + " mm²");
   addRow("Volume", p.vol == null ? "not a closed solid" : num(p.vol) + " mm³");
@@ -978,18 +1041,20 @@ function setMode(m) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// the menus: Display above the toolbar, and help under the cube; each has its place in the layout
-const MENUS = [["t-display", "dispPop"], ["b-help", "helpPop"]];
-function closePops() {
-  for (const p of document.querySelectorAll(".pop")) p.hidden = true;
-  for (const [b] of MENUS) $(b).setAttribute("aria-pressed", "false");
+// Display is a popover: it opens over the toolbar and may cover the panels while it is open, so it closes on a click
+// anywhere else, on Esc, or on Display again. Help is a panel under the view cube, open until its ×, Esc or ? again
+const dispBtn = $("t-display"), dispPop = $("dispPop"), helpBtn = $("b-help"), helpPop = $("helpPop");
+function showDisplay(on) {
+  dispPop.hidden = !on; dispBtn.setAttribute("aria-pressed", on); dispBtn.setAttribute("aria-expanded", on);
+  if (on) fitDisplay();
 }
-function popToggle(btn, pop) {
-  const on = pop.hidden; closePops();
-  if (!on) return;
-  pop.hidden = false; btn.setAttribute("aria-pressed", "true");
-}
-for (const [b, p] of MENUS) $(b).onclick = () => popToggle($(b), $(p));
+function fitDisplay() { dispPop.style.maxHeight = Math.max(160, $("tools").getBoundingClientRect().top - 18) + "px"; }   // up to the top of the window
+const closePops = () => showDisplay(false);
+dispBtn.onclick = () => showDisplay(dispPop.hidden);
+addEventListener("pointerdown", (e) => { if (!dispPop.hidden && !dispPop.contains(e.target) && !dispBtn.contains(e.target)) closePops(); }, true);
+addEventListener("resize", () => { if (!dispPop.hidden) fitDisplay(); });
+function showHelp(on) { helpPop.hidden = !on; helpBtn.setAttribute("aria-pressed", on); }
+helpBtn.onclick = () => showHelp(helpPop.hidden);
 
 // ---------- render: soft shadows on the ground, tone mapping, no edge lines ----------
 let rendering = false;
@@ -1097,7 +1162,7 @@ function applySection() {
   // the arrow: on the face picked, or in the middle of what shows; in the colour of its axis, or violet at an angle
   const ax = axisOf(a);
   giz.position.copy(sec.axis === "face" ? o.clone().addScaledVector(a, sec.off) : c); giz.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
-  gizMat.color.set(ax ? AXC[ax] : css("--plane"));   // violet at an angle: the accent blue read as Z
+  const tint = ax ? AXC[ax] : css("--plane"); gizMat.color.set(tint);   // violet at an angle: the accent blue read as Z
   // the sheet covers the box's shadow on the plane, and a margin
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   const w = new THREE.Vector3();
@@ -1109,7 +1174,7 @@ function applySection() {
   sheet.scale.set(u1 - u0 + margin, v1 - v0 + margin, SHEET_T); sheet.quaternion.copy(turn);
   sheet.position.copy(c).addScaledVector(u, (u0 + u1) / 2).addScaledVector(v, (v0 + v1) / 2)
     .addScaledVector(a, (sec.flip ? -SHEET_T : SHEET_T) / 2);                                    // on the side cut away
-  const tint = css("--accent"); sheet.material.color.set(tint); sheetEdge.material.color.set(tint);
+  sheet.material.color.set(tint); sheetEdge.material.color.set(tint);   // the sheet in its arrow's colour
   if (document.activeElement !== offIn) offIn.value = sec.off.toFixed(1);
 }
 function sectionAt(axis) { sec.axis = axis; sec.off = +visibleBox().getCenter(new THREE.Vector3()).getComponent(AI[axis]).toFixed(1); applySection(); }
@@ -1172,7 +1237,7 @@ offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (
 // glTF keeps one primitive per CAD face, so a mesh here IS a face; edges are rebuilt from where faces end
 const mBtn = $("t-measure"), readout = $("readout"), rhint = $("rhint"), rlist = $("rlist");
 const mGroup = new THREE.Group(), selGroup = new THREE.Group(); scene.add(mGroup, selGroup);
-const HOV = 0x3d8bff, SEL = 0xff8a1f;
+const HOV = mark("--accent-mark"), SEL = mark("--measure-mark");    // what a click would take; what it took
 let msel = [], mhov = null;
 const measuring = () => mBtn.getAttribute("aria-pressed") === "true";
 const mm = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2) + " mm";
@@ -1493,7 +1558,7 @@ function measureClick(e) {
   mhov = null; mGroup.clear(); drawSel(); report();
 }
 function report() {
-  rlist.textContent = "";
+  rlist.textContent = ""; rhint.classList.remove("part");
   const row = addRow;
   copyBtn.hidden = !msel.length;
   if (!msel.length) { rhint.textContent = "Pick a face, an edge or a vertex"; return; }
@@ -1763,7 +1828,7 @@ controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeo
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   if (e.key === "Escape") {                   // picking a face: stop; else close the panel opened last
-    if (facePicking) facePick(false); else closeLast();
+    if (!dispPop.hidden) closePops(); else if (facePicking) facePick(false); else closeLast();   // a popover first
     return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1792,12 +1857,12 @@ const faces = FACES.map(([text, n, u]) => {
   m.position.copy(N).multiplyScalar(0.8); cubeScene.add(m); return m;
 });
 cubeScene.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)), new THREE.LineBasicMaterial({ color: 0x8a939d })));
-const hover = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x4f8ff7, transparent: true, opacity: 0.45, depthTest: false }));
+const hover = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: css("--accent-mark"), transparent: true, opacity: 0.45, depthTest: false }));
 hover.visible = false; cubeScene.add(hover);
 // on the face in front, the hover carries a turning arrow: a click there turns the model over
 const turnTex = (() => {
   const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
-  g.fillStyle = "rgba(79,143,247,.5)"; g.fillRect(0, 0, 128, 128);
+  g.globalAlpha = 0.5; g.fillStyle = css("--accent-mark"); g.fillRect(0, 0, 128, 128); g.globalAlpha = 1;
   g.strokeStyle = g.fillStyle = "#123a8a"; g.lineWidth = 10; g.lineCap = "round";
   g.beginPath(); g.arc(64, 64, 34, -0.35 * Math.PI, 1.25 * Math.PI); g.stroke();
   const a = -0.35 * Math.PI, x = 64 + 34 * Math.cos(a), y = 64 + 34 * Math.sin(a);   // the arrowhead, at the start of the arc
@@ -1811,7 +1876,7 @@ const hoverMat = hover.material, turnMat = new THREE.MeshBasicMaterial({ map: tu
     const d = new THREE.Vector3(...dir);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 8), new THREE.MeshBasicMaterial({ color: AXC[k] }));
     bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); bar.position.copy(o).addScaledVector(d, L / 2); cubeScene.add(bar);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(k.toUpperCase(), 64, 64, "#" + AXC[k].toString(16).padStart(6, "0"), null, "700 44px Inter, system-ui, sans-serif"), depthTest: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(k.toUpperCase(), 64, 64, AXC[k], null, "700 44px Inter, system-ui, sans-serif"), depthTest: false }));
     s.scale.setScalar(0.42); s.position.copy(o).addScaledVector(d, L + 0.22); cubeScene.add(s);
   }
 }
@@ -1898,7 +1963,7 @@ function restoreAfterRebuild() {
 const CLASH_TOL = 0.05;
 const clashPanel = $("clashPanel"), clashNote = $("clashNote");
 const clash = { pairs: null, mats: new Set(), iso: -1, running: null };
-const CLASH_TINT = 0x6e1a00;
+const CLASH_TINT = mark("--warn-mark", 0.4);       // clashing parts, in the warning amber
 const WARN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>';
 const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
 function bodyTris(rec) {                       // 9 numbers a triangle, in world mm as assembled
@@ -2134,7 +2199,7 @@ const clashMark = new THREE.Group(); scene.add(clashMark);
 function markClash() {                         // a dot where the isolated pair overlaps deepest, as assembled
   clashMark.clear();
   const c = clash.iso >= 0 && clash.pairs && clash.pairs[clash.iso];
-  if (c && c.at && !ex.cur) clashMark.add(entityObj({ type: "vertex", p: new THREE.Vector3(...c.at) }, 0xff3b30));
+  if (c && c.at && !ex.cur) clashMark.add(entityObj({ type: "vertex", p: new THREE.Vector3(...c.at) }, mark("--warn-mark")));
 }
 async function runClashes() {                  // one check at a time; later callers wait for the one running
   if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
@@ -2229,8 +2294,8 @@ const CLOSE = new Map([
   [printPanel, () => showPrints(false)],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
-  [$("helpPop"), closePops],
-  [$("dispPop"), closePops],
+  [helpPop, () => showHelp(false)],
+  [dispPop, closePops],
   [$("changes"), () => { $("changes").hidden = true; }],
 ]);
 new MutationObserver((ms) => { for (const m of ms) if (!m.target.hidden) markOpen(m.target); })
@@ -2242,15 +2307,15 @@ function closeLast() {
 }
 for (const [el, close] of CLOSE) { const x = el.querySelector("button.x"); if (x) x.onclick = () => close(false); }
 
-// the bottom stack goes between the columns when the toolbar fits there, so on a wide screen they run to the bottom
+// the bottom stack goes between the columns when the toolbar fits there, so on a wide screen they run to the bottom.
+// Both columns are --colw wide whatever is open in them, so opening a panel, Help say, never moves the stack
 const hud = $("hud");
 function placeDock() {
-  const free = innerWidth - 24 - $("colL").offsetWidth - $("colR").offsetWidth - 24;
+  const free = innerWidth - 24 - 2 * $("colL").offsetWidth - 24;
   hud.classList.toggle("wide", free >= $("tools").scrollWidth);
 }
 const dockWatch = new ResizeObserver(placeDock);
-for (const id of ["hud", "colL", "colR", "tools"]) dockWatch.observe($(id));
-new MutationObserver(placeDock).observe(hud, { subtree: true, childList: true, attributeFilter: ["hidden"] });   // as panels open and fill
+for (const id of ["hud", "colL", "tools"]) dockWatch.observe($(id));   // the window, the column width and the toolbar decide it, nothing else
 
 // ---------- what changed since the last build: tint those parts for a few seconds and name them ----------
 // each body's fingerprint, in the model's own frame: vertex and triangle counts, its box and the sum of its vertices, to 0.01 mm
@@ -2285,7 +2350,7 @@ function compareBuild(now) {
   if (!changed.length && !added.length && !removed.length) return;
   const mats = new Set();
   for (const n of [...changed, ...added]) for (const m of solids) if (m.userData.rec === nodes.get(n)) mats.add(m.material);
-  glow = { mats: [...mats], base: [...mats].map((m) => m.color.clone()), t0: performance.now(), col: new THREE.Color(css("--accent")) };
+  glow = { mats: [...mats], base: [...mats].map((m) => m.color.clone()), t0: performance.now(), col: new THREE.Color(css("--changed-mark")) };
   const names = (list) => (list.length > 6 ? list.slice(0, 5).join(", ") + ` and ${list.length - 5} more` : list.join(", "));
   const el = $("changes"), parts = [];
   if (changed.length) parts.push(["Changed", names(changed.map((n) => label(nodes.get(n))))]);
@@ -2296,7 +2361,7 @@ function compareBuild(now) {
   el.hidden = false; el.onclick = () => { el.hidden = true; };
   setTimeout(() => { el.hidden = true; }, 9000);
 }
-function tickGlow(now) {                         // the accent, full for two seconds and then fading out over three
+function tickGlow(now) {                         // full for two seconds, then fading out over three
   const t = (now - glow.t0) / 1000, k = t < 2 ? 1 : Math.max(0, 1 - (t - 2) / 3);
   const own = new Set(); if (picked) picked.obj.traverse((o) => { if (o.isMesh) own.add(o.material); });
   glow.mats.forEach((m, i) => {
