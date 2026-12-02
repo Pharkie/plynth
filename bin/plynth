@@ -595,12 +595,15 @@ async function platesCli(args) {
   const pm = await import(require("url").pathToFileURL(path.join(__dirname, "..", "viewer", "plates.mjs")).href);
   const line = (sl, e) => sl && !sl.error ? `  ${pm.duration(sl.seconds)}, ${sl.filaments.map((f) => `${f.grams.toFixed(f.grams < 10 ? 1 : 0)} g, ${f.metres} m`).join(" + ")} (Bambu Studio)`
     : e ? `  ${pm.aboutDuration(e.seconds)}, about ${Math.round(e.grams)} g, ${e.metres.toFixed(1)} m (rough)${sl && sl.error ? `; Bambu Studio: ${sl.error}` : ""}` : "";
-  console.log(`${r.plates.length} plate${r.plates.length === 1 ? "" : "s"} on a ${r.bed[0]} x ${r.bed[1]} mm bed` + (r.printer ? ` (${r.printer}${r.process ? ", " + r.process : ""})` : "")
+  const nt = r.totals.print_tests.count;
+  console.log(`${r.totals.plates.count} plate${r.totals.plates.count === 1 ? "" : "s"}${nt ? ` and ${nt} print test${nt === 1 ? "" : "s"}` : ""} on a ${r.bed[0]} x ${r.bed[1]} mm bed` + (r.printer ? ` (${r.printer}${r.process ? ", " + r.process : ""})` : "")
     + `; settings: ${tilde(r.settings_file)}${r.settings_exist ? "" : " (none yet)"}`);
   if (r.slicer.error) console.log(`No times: ${r.slicer.error}.`);
+  const tot = (t, what) => t.count ? `${t.count} ${what}${t.count === 1 ? "" : "s"}: ${t.rough ? pm.aboutDuration(t.seconds) : pm.duration(t.seconds)}, ${Math.round(t.grams)} g, ${t.spool_percent}% of 1 kg` : null;
+  console.log([tot(r.totals.plates, "plate"), tot(r.totals.print_tests, "print test")].filter(Boolean).join("; ") + (r.totals.plates.rough || r.totals.print_tests.rough ? " (rough until Bambu Studio has sliced them all)" : ""));
   for (const pl of r.plates) {
     const fil = pl.filaments.map((f) => f.label).join(" and ");
-    console.log(`\n${pl.name}${pl.test ? " (test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
+    console.log(`\n${pl.name}${pl.test ? " (print test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
     for (const [k, v] of pm.settingWords(pl.settings)) console.log(`  ${k}: ${v}`);
     for (const x of pl.parts) {
       const own = pm.settingWords(x.settings).map(([k, v]) => `${k.toLowerCase()} ${v}`).join("; ");
@@ -611,7 +614,7 @@ async function platesCli(args) {
     for (const w of pl.warnings) console.log(`  ! ${w}`);
     if (pl.file) console.log(`  ${tilde(path.join(folder, pl.file))}`);
   }
-  if (r.unplaced.length) { console.log("\nNot on a plate:"); for (const u of r.unplaced) console.log(`  - ${u.label}: ${u.why}`); }
+  if (r.unplaced.length) { console.log("\nNot allocated to a plate:"); for (const u of r.unplaced) console.log(`  - ${u.label}: ${u.why}`); }
   for (const e of r.errors) console.log(`! ${e}`);
   process.exit(0);
 }

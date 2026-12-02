@@ -17,21 +17,45 @@ export const DEFAULT_BED = [256, 256];
 const nice = (n) => String(n).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 export const printName = (p) => p.label || nice(p.name);
 
-// a filament as given, "black PETG" or {material, colour, profile}, as {material, colour, profile, label, key}
-export function filamentOf(f) {
-  if (f == null || f === "") return { material: null, colour: null, profile: null, label: "Filament not set", key: "" };
-  if (typeof f === "string") return { material: null, colour: null, profile: null, label: f, key: f.trim().toLowerCase() };
-  const material = f.material || null, colour = f.colour || f.color || null, profile = f.profile || null;
-  const label = f.label || (material ? (colour ? `${colour} ${material}` : `${material}, colour not set`) : colour ? `${colour}, material not set` : "Filament not set");
-  // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart
-  return { material, colour, profile, label, key: [material, colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
+// the names people give filament colours, as Bambu Studio's swatches; a colour may also be given as #rrggbb
+export const COLOURS = { black: "#161616", white: "#FFFFFF", grey: "#8E9089", gray: "#8E9089", "dark grey": "#545454", "light grey": "#C8C8C8",
+  silver: "#A6A9AA", red: "#C12E1F", orange: "#FF6A13", yellow: "#F4EE2A", green: "#00AE42", blue: "#0A2989", "light blue": "#0086D6",
+  purple: "#5E43B7", pink: "#F55A74", brown: "#9D432C", beige: "#F7E6DE", gold: "#E4BD68", clear: "#FFFFFF", transparent: "#FFFFFF", natural: "#F2E8D5" };
+export const colourHex = (c) => (!c ? null : /^#[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : COLOURS[String(c).toLowerCase()] || null);
+// a colour in plain words: the nearest of these, in CIELAB, the space where distance is what the eye sees
+const NAMES = { black: "#1A1A1A", "dark grey": "#555555", grey: "#8C8C8C", "light grey": "#C8C8C8", white: "#F5F5F5", red: "#C8282D",
+  orange: "#F07D1E", yellow: "#F5DC32", green: "#2DA050", blue: "#2D50B4", "light blue": "#50A0E6", purple: "#7D3CA0", pink: "#F08CB4",
+  brown: "#8C5A32", beige: "#E6D2B4", gold: "#D2AA46" };
+const lab = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+export function colourName(hex) {
+  const a = lab(hex);
+  let best = null, bd = Infinity;
+  for (const [n, h] of Object.entries(NAMES)) { const b = lab(h), d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; if (d < bd) { bd = d; best = n; } }
+  return best;
 }
 
-// the names people give filament colours, as Bambu Studio's swatches; a colour may also be given as #rrggbb
-export const COLOURS = { black: "#161616", white: "#FFFFFF", grey: "#8E9089", gray: "#8E9089", silver: "#A6A9AA", red: "#C12E1F",
-  orange: "#FF6A13", yellow: "#F4EE2A", green: "#00AE42", blue: "#0A2989", "light blue": "#0086D6", purple: "#5E43B7",
-  pink: "#F55A74", brown: "#9D432C", beige: "#F7E6DE", gold: "#E4BD68", clear: "#FFFFFF", transparent: "#FFFFFF", natural: "#F2E8D5" };
-export const colourHex = (c) => (!c ? null : /^#[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : COLOURS[String(c).toLowerCase()] || null);
+// a filament as given, "black PETG" or {material, colour, profile}, as {material, colour, hex, profile, label, key}; a
+// colour given as #rrggbb is named in words and keeps its own shade
+export function filamentOf(f) {
+  if (f == null || f === "") return { material: null, colour: null, hex: null, profile: null, label: "Filament not set", key: "" };
+  if (typeof f === "string") return { material: null, colour: null, hex: null, profile: null, label: f, key: f.trim().toLowerCase() };
+  const material = f.material || null, profile = f.profile || null, given = f.colour || f.color || null;
+  const hex = f.hex || colourHex(given), colour = given && /^#/.test(given) && hex ? colourName(hex) : given;
+  const label = f.label || (material ? (colour ? `${colour} ${material}` : `${material}, colour not set`) : colour ? `${colour}, material not set` : "Filament not set");
+  // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart
+  return { material, colour, hex, profile, label, fromModel: !!f.fromModel,
+    key: [material, colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
+}
+// a filament with no colour takes the part's colour in the model, as the page draws it: what is seen is what prints
+export function withModelColour(f, hex) {
+  if (!hex || f.colour || (f.label && f.label !== filamentOf({ material: f.material }).label && f.key !== "")) return f;
+  return filamentOf({ material: f.material, profile: f.profile, colour: hex, hex, fromModel: true });
+}
 
 // slicer settings a slicer sets per object, so parts that differ in them can share a plate; any other setting is the
 // whole plate's. The names are Bambu Studio's (and Orca's): enable_support, support_type, brim_type and so on
@@ -97,6 +121,7 @@ const inside = (a, b) => a.x >= b.x - 1e-9 && a.y >= b.y - 1e-9 && a.x + a.w <= 
 const meets = (a, b) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.d - 1e-9 && b.y < a.y + a.d - 1e-9;
 export class Bin {
   constructor(area, taken = []) { this.free = [area]; for (const t of taken) this.take(t); }
+  clone() { const b = Object.create(Bin.prototype); b.free = this.free.map((f) => ({ ...f })); return b; }
   take(r) {
     const out = [];
     for (const f of this.free) {
@@ -109,28 +134,79 @@ export class Bin {
     this.free = out.filter((a, i) => a.w > 1e-6 && a.d > 1e-6 && !out.some((b, j) => j !== i && inside(a, b) && (!inside(b, a) || j < i)));
   }
   // the best place for a w x d rect, turned or not: {x, y, w, d, turned} or null
-  find(w, d, turn = true) {
-    let best = null, bs = Infinity, bl = Infinity;
+  // how: bssf (best short side fit), blsf (best long side), baf (best area) or bl (lowest, then leftmost); with "-r",
+  // flush with the free space's right side rather than its left (bl-r: lowest, then rightmost)
+  find(w, d, turn = true, how = "bssf") {
+    let best = null, k1 = Infinity, k2 = Infinity;
+    const right = how.endsWith("-r"), kind = how.replace(/-r$/, "");
     for (const f of this.free) for (const [W, D, t] of turn && Math.abs(w - d) > 1e-6 ? [[w, d, false], [d, w, true]] : [[w, d, false]]) {
       if (W > f.w + 1e-9 || D > f.d + 1e-9) continue;
-      const s = Math.min(f.w - W, f.d - D), l = Math.max(f.w - W, f.d - D);
-      if (s < bs - 1e-9 || (Math.abs(s - bs) < 1e-9 && l < bl)) { best = { x: f.x, y: f.y, w: W, d: D, turned: t }; bs = s; bl = l; }
+      const x = right ? f.x + f.w - W : f.x, s = Math.min(f.w - W, f.d - D), l = Math.max(f.w - W, f.d - D);
+      const [a, b] = kind === "blsf" ? [l, s] : kind === "baf" ? [f.w * f.d - W * D, s] : kind === "bl" ? [f.y + D, right ? -x : x] : [s, l];
+      if (a < k1 - 1e-9 || (Math.abs(a - k1) < 1e-9 && b < k2)) { best = { x, y: f.y, w: W, d: D, turned: t }; k1 = a; k2 = b; }
     }
     return best;
   }
 }
 
+// items [{key, w, d}] into as few bins as hold them: first fit, tried in several orders and with each way of choosing a
+// place, keeping the way that loses fewest, then uses fewest bins, then packs them tightest. newBin(i) makes bin i (the
+// first may come part-filled). Returns {bins, at: [{i, key, x, y, w, d, turned}], lost: [key]}
+const ORDERS = [(a, b) => b.w * b.d - a.w * a.d, (a, b) => Math.max(b.w, b.d) - Math.max(a.w, a.d),
+  (a, b) => Math.min(b.w, b.d) - Math.min(a.w, a.d), (a, b) => b.w - a.w, (a, b) => b.d - a.d];
+const WAYS = ["bssf", "blsf", "baf", "bl", "bssf-r", "bl-r"];
+// A few items are tried in every order, since one plate's worth is where a good fit matters most
+const perms = (xs) => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])));
+export function packAll(items, newBin, maxBins = Infinity) {
+  let best = null;
+  const tie = (a, b) => (a.key < b.key ? -1 : 1);
+  const orders = items.length <= 6 ? perms(items) : ORDERS.map((o) => items.slice().sort((a, b) => o(a, b) || tie(a, b)));
+  // the first part placed may also be held square or turned, since where the biggest goes decides the rest
+  for (const seq of orders) for (const how of WAYS) for (const lead of ["free", "square", "turned"]) {
+    const bins = [], at = [], lost = [];
+    const fit = (b, it, first) => {
+      if (!first || lead === "free") return b.find(it.w, it.d, true, how);
+      const r = lead === "square" ? b.find(it.w, it.d, false, how) : b.find(it.d, it.w, false, how);
+      return r && { ...r, turned: lead === "turned" };
+    };
+    seq.forEach((it, n) => {
+      let done = false;
+      for (let i = 0; i < bins.length && !done; i++) {
+        const r = fit(bins[i], it, n === 0);
+        if (r) { bins[i].take(r); at.push({ i, key: it.key, ...r }); done = true; }
+      }
+      if (!done && bins.length < maxBins) {
+        const b = newBin(bins.length), r = fit(b, it, n === 0);
+        if (r) { b.take(r); bins.push(b); at.push({ i: bins.length - 1, key: it.key, ...r }); done = true; }
+      }
+      if (!done) lost.push(it.key);
+    });
+    let spread = 0;
+    for (let i = 0; i < bins.length; i++) {
+      const mine = at.filter((a) => a.i === i);
+      if (mine.length) spread += (Math.max(...mine.map((a) => a.x + a.w)) - Math.min(...mine.map((a) => a.x))) * (Math.max(...mine.map((a) => a.y + a.d)) - Math.min(...mine.map((a) => a.y)));
+    }
+    const score = [lost.length, bins.length, spread];
+    if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2] - 1e-6))))
+      best = { bins, at, lost, score };
+  }
+  return best || { bins: [], at: [], lost: [] };
+}
+
 // ---------- the plan ----------
 // prints: viewer.json's list. declared: plates from plynth.json, then viewer.json (the first of a name wins).
 // settings: plynth.json's {bed, exclude, spacing}. footprint(name): the print's footprint as laid, or null if its
-// file cannot be read. Returns { plates, unplaced, bed, exclude, spacing }
-export function planPlates({ prints = [], declared = [], settings = {}, footprint }) {
+// file cannot be read. modelColour(name): the part's colour in the model as #rrggbb, or null. Returns
+// { plates, unplaced, bed, exclude, spacing }
+export function planPlates({ prints = [], declared = [], settings = {}, footprint, modelColour = () => null }) {
   const bed = Array.isArray(settings.bed) && settings.bed.length === 2 && settings.bed.every((v) => +v > 0) ? settings.bed.map(Number) : DEFAULT_BED;
   const spacing = Number.isFinite(+settings.spacing) && +settings.spacing >= 0 ? +settings.spacing : SPACING;
   // the bed's no-go areas, such as a Bambu printer's flow calibration corner: [[x0, y0], [x1, y1]] each
   const exclude = (Array.isArray(settings.exclude) ? settings.exclude : []).filter((r) => Array.isArray(r) && r.length === 2)
     .map(([[a, b], [c, d]]) => ({ x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), d: Math.abs(d - b) }));
   const all = prints.filter((p) => p && typeof p.name === "string").map(normalPrint);
+  // a one-filament print with no colour of its own: the model's, unless a declared plate gives it one (below)
+  const modelled = (p) => (p.filaments.length === 1 ? [withModelColour(p.filaments[0], modelColour(p.name))] : p.filaments);
   const byName = new Map(all.map((p) => [p.name, p]));
   const used = new Set(), plates = [], unplaced = [];
   const fpOf = new Map();
@@ -151,26 +227,19 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     let filaments = p.filaments, inherits = false;
     if (p.onPlate && p.filaments.length === 1) {
       const own = p.filaments[0], pf = p.onPlate[0];
-      const vague = !own.key || (own.material && !own.colour && pf.material && own.material.toLowerCase() === pf.material.toLowerCase());
+      const same = (a, b) => a && b && String(a).toLowerCase() === String(b).toLowerCase();
+      const vague = !own.key || (own.material && !own.colour && same(own.material, pf.material)) || (!own.material && own.colour && same(own.colour, pf.colour));
       if (vague && own.key !== pf.key) { filaments = p.onPlate; inherits = true; }
-      else if (own.key !== pf.key) pl.warnings.push(`${printName(p)} is recorded as ${own.label}, not the plate's ${pf.label}`);
+      else if (own.key !== pf.key) pl.warnings.push(`${printName(p)}: ${own.label}, on a ${pf.label} plate`);
     }
+    if (!inherits) filaments = modelled({ ...p, filaments });
     pl.parts.push({ name: p.name, label: printName(p), file: p.file, x: round(x), y: round(y), rot, w: round(w), d: round(d),
       cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, filaments, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
       grams: p.grams, test: p.test, note: p.note });
     used.add(p.name);
   }
-  function place(pl, p) {                      // into the plate's free space, or false
-    const f = fp(p.name);
-    if (!f) return false;
-    const at = pl.bin.find(f.w + spacing, f.d + spacing);
-    if (!at) return false;
-    pl.bin.take(at);
-    addPart(pl, p, at.x + at.w / 2, at.y + at.d / 2, at.turned ? 90 : 0, f);
-    return true;
-  }
-  const missing = (p) => (!fp(p.name) ? `its file ${p.file} could not be read` : null);
-  const tooBig = (p) => { const f = fp(p.name); return f && !fits(f) ? `${fmt(f.w)} x ${fmt(f.d)} mm: bigger than the ${fmt(bed[0])} x ${fmt(bed[1])} mm bed` : null; };
+  const missing = (p) => (!fp(p.name) ? `File not found: ${p.file}` : null);
+  const tooBig = (p) => { const f = fp(p.name); return f && !fits(f) ? `Larger than the bed: ${fmt(f.w)} × ${fmt(f.d)} mm on ${fmt(bed[0])} × ${fmt(bed[1])} mm` : null; };
 
   // 1. declared plates: those with a place keep it, the rest are packed round them
   const seenPlate = new Set();
@@ -187,8 +256,8 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     for (const it of [...listed, ...named]) {
       const n = typeof it === "string" ? it : it && it.print;
       const p = byName.get(n);
-      if (!p) { pl.warnings.push(`no print called "${n}"`); continue; }
-      if (used.has(p.name)) { pl.warnings.push(`${printName(p)} is on another plate already`); continue; }
+      if (!p) { pl.warnings.push(`No print called ${n}`); continue; }
+      if (used.has(p.name)) { pl.warnings.push(`${printName(p)}: already on another plate`); continue; }
       const f = fp(p.name);
       if (!f) { pl.warnings.push(`${printName(p)}: ${missing(p)}`); continue; }
       if (pf.length) p.onPlate = pf;
@@ -198,17 +267,25 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
         pl.bin.take(r); addPart(pl, p, +it.x, +it.y, rot, f); pl.fixed = true;
       } else later.push(p);
     }
-    for (const p of later.sort(bigFirst(fp))) if (!place(pl, p)) pl.warnings.push(`${printName(p)} does not fit on it`);
+    // the rest packed round them; what does not fit goes on another plate like it, "Name 2"
+    const first = pl.bin, extra = [];
+    const got = packAll(later.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })),
+      (i) => (i === 0 ? first.clone() : new Bin(area, keepOut)));
+    pl.bin = got.bins[0] || first;
+    got.bins.forEach((b, i) => { if (i) { const q = newPlate(`${dp.name} ${i + 1}`, "declared", { note: dp.note || null, declaredSettings: sortObj(dp.settings) }); q.bin = b; extra.push(q); } });
+    for (const a of got.at) addPart(a.i ? extra[a.i - 1] : pl, byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
+    for (const k of got.lost) pl.warnings.push(`${printName(byName.get(k))}: no room on a plate`);
   }
   // 2. prints that name their plate; 3. the rest, by filament and plate settings, each test alone
   const rest = all.filter((p) => !used.has(p.name));
   for (const p of rest) {
-    if (p.plate === false) { unplaced.push({ name: p.name, label: printName(p), why: p.note || "not printed: its print says plate false" }); used.add(p.name); continue; }
+    if (p.plate === false) { unplaced.push({ name: p.name, label: printName(p), why: p.note || "Not printed (plate: false)" }); used.add(p.name); continue; }
     const why = missing(p) || tooBig(p);
     if (why) { unplaced.push({ name: p.name, label: printName(p), why }); used.add(p.name); }
   }
   const groups = new Map();                    // key -> {name, how, prints}
   for (const p of all.filter((x) => !used.has(x.name))) {
+    p.filaments = modelled(p);
     let key, name, how;
     if (p.plate) { key = "plate:" + p.plate; name = p.plate; how = "named"; }
     else if (p.test) { key = "test:" + p.name; name = printName(p); how = "test"; }
@@ -221,11 +298,9 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   }
   const order = { named: 0, grouped: 1, test: 2 };
   for (const g of [...groups.values()].sort((a, b) => order[a.how] - order[b.how])) {
-    const mine = [];
-    for (const p of g.prints.sort(bigFirst(fp))) {
-      let pl = mine.find((x) => place(x, p));
-      if (!pl) { pl = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); mine.push(pl); place(pl, p); }
-    }
+    const got = packAll(g.prints.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })), () => new Bin(area, keepOut));
+    const mine = got.bins.map((b) => { const q = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); q.bin = b; return q; });
+    for (const a of got.at) addPart(mine[a.i], byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
     if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; });
   }
   // each plate: centred on the bed where it can be, and what it prints with
@@ -240,18 +315,18 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     const s = { ...(pl.declaredSettings || {}) };
     for (const x of pl.parts) for (const [k, v] of Object.entries(byName.get(x.name).plateSettings)) {
       if (k in s && JSON.stringify(s[k]) !== JSON.stringify(v) && !(pl.declaredSettings && k in pl.declaredSettings))
-        pl.warnings.push(`${x.label} wants ${k} ${JSON.stringify(v)}, another part ${JSON.stringify(s[k])}`);
+        pl.warnings.push(`Conflicting ${k}: ${JSON.stringify(v)} on ${x.label}, ${JSON.stringify(s[k])} on another part`);
       else if (!(k in s)) s[k] = v;
     }
     pl.settings = sortObj(s);
     for (let i = 0; i < pl.parts.length; i++) for (let j = i + 1; j < pl.parts.length; j++) {
       const a = pl.parts[i], b = pl.parts[j];
-      if (meets(box(a), box(b))) pl.warnings.push(`${a.label} and ${b.label} overlap`);
+      if (meets(box(a), box(b))) pl.warnings.push(`Overlapping parts: ${a.label} and ${b.label}`);
     }
     for (const a of pl.parts) {
       const r = box(a);
-      if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > bed[0] + 1e-6 || r.y + r.d > bed[1] + 1e-6) pl.warnings.push(`${a.label} runs off the bed`);
-      for (const e of exclude) if (meets(r, e)) pl.warnings.push(`${a.label} is in the bed's no-go area`);
+      if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > bed[0] + 1e-6 || r.y + r.d > bed[1] + 1e-6) pl.warnings.push(`${a.label}: off the bed`);
+      for (const e of exclude) if (meets(r, e)) pl.warnings.push(`${a.label}: in a no-go area of the bed`);
     }
     let id = slug(pl.name), k = 2;
     while (names.has(id)) id = slug(pl.name) + "-" + k++;
