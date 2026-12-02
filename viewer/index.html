@@ -97,11 +97,12 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #clashPanel { left: 12px; bottom: 80px; width: 300px; max-width: calc(100% - 24px); max-height: 45%; overflow: auto; padding: 8px; box-sizing: border-box; z-index: 4; }
-#clashPanel h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; }
-#clashPanel p { margin: 2px 6px 4px; font-size: 12.5px; color: var(--muted); }
-#clashPanel button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
-#clashPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
-#clashPanel button[aria-pressed="true"] span:last-child { color: inherit; }
+#printPanel { top: 12px; left: 12px; width: 268px; max-height: calc(100% - 100px); overflow: auto; padding: 8px; box-sizing: border-box; }
+#clashPanel h2, #printPanel h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; }
+#clashPanel p, #printPanel p { margin: 2px 6px 4px; font-size: 12.5px; color: var(--muted); }
+#clashPanel button, #printPanel button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
+#clashPanel button span:last-child, #printPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
+#clashPanel button[aria-pressed="true"] span:last-child, #printPanel button[aria-pressed="true"] span:last-child { color: inherit; }
 .note.warn b { color: var(--measure); }
 #readout { right: 12px; bottom: 80px; padding: 10px 14px; font: 12.5px var(--mono); min-width: 230px; }
 #readout b { display: block; font: 600 18px var(--mono); color: var(--measure); }
@@ -112,7 +113,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
   font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; }
 /* plynth shot: the model and the view cube, nothing else */
-.shot #items, .shot #side, .shot #home, .shot #tools, .shot #bars, .shot #readout, .shot #clashPanel, .shot #units, .shot #tag, .shot .pop { display: none !important; }
+.shot #items, .shot #side, .shot #home, .shot #tools, .shot #bars, .shot #readout, .shot #clashPanel, .shot #printPanel, .shot #units, .shot #tag, .shot .pop { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
 @media (max-width: 760px) {
   #items { width: 200px; max-height: 40%; }
@@ -172,6 +173,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 </div>
 
 <section id="clashPanel" class="panel" aria-label="Clashes" hidden></section>
+<section id="printPanel" class="panel" aria-label="Prints" hidden></section>
 
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="h" id="rhint">Pick a face, an edge or a vertex</div><dl id="rlist"></dl>
@@ -212,6 +214,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button id="t-clash" type="button" aria-pressed="false" title="Find parts that overlap"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="1"/><rect x="9" y="9" width="12" height="12" rx="1"/></svg>Clashes</button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg>Explode</button>
   <button id="t-play" type="button" aria-pressed="false" title="Play the moving parts" disabled><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>Play</button>
+  <button id="t-prints" type="button" aria-pressed="false" title="The print files, each laid as printed" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M7 20v-5h10v5M10 3h4v5l-2 2-2-2z"/></svg>Prints</button>
   <span class="sep"></span>
   <button id="t-render" type="button" aria-pressed="false" title="Soft shadows and finished materials"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>Render</button>
   <button id="t-display" type="button" aria-pressed="false" title="Visual style, grid, axes, lights and a picture of the view"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Display</button>
@@ -229,6 +232,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
@@ -262,6 +266,7 @@ function applyOptions(o) {
   opts = o || {};
   document.title = opts.title ? `${NAME} · ${opts.title}` : NAME;   // "Plynth · Sofa console"
   if (opts.play_hint) $("t-play").title = opts.play_hint;
+  $("t-prints").hidden = !(opts.prints || []).length;
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
@@ -727,13 +732,14 @@ isoBtn.onclick = () => {
 // world: Front is -y, Right is +x, Top is +z
 const DIRS = { front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], top: [0, 0, 1], bottom: [0, 0, -1], home: [0.7, -1.2, 1.0] };
 function visibleBox() {
+  if (printing && printG.children.length) return new THREE.Box3().setFromObject(printG);
   const b = new THREE.Box3();
   for (const m of solids) if (shownRec(m.userData.rec)) b.expandByObject(m);
   return b.isEmpty() ? bounds.clone() : b;
 }
 function aim(dir, animate = true, box = null) {
   const fr = opts.frame && nodes.get(opts.frame);    // viewer.json's "frame": the node the standard views aim at
-  const b = box || (fr && shownRec(fr) && !isolated ? new THREE.Box3().setFromObject(fr.obj) : visibleBox());
+  const b = box || (fr && shownRec(fr) && !isolated && !printing ? new THREE.Box3().setFromObject(fr.obj) : visibleBox());
   const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.5;
   const v = new THREE.Vector3(...dir);
   if (Math.abs(v.x) < 1e-6 && Math.abs(v.y) < 1e-6) v.y = -1e-3;   // straight up or down: keep Front at the bottom
@@ -766,7 +772,7 @@ shadowCatch.receiveShadow = true; shadowCatch.visible = false; scene.add(shadowC
 function buildGround() {
   for (const g of [ground, axesG]) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); g.clear(); }
   // viewer.json's floor_z, or the model's bottom (as assembled, while exploded); half a mm under it, so a face lying on it hides it
-  const b = visibleBox(), z = (floorZ ?? (ex.base ? ex.base.z0 : b.min.z)) - 0.5;
+  const b = visibleBox(), z = (printing ? b.min.z : floorZ ?? (ex.base ? ex.base.z0 : b.min.z)) - 0.5;
   const half = Math.ceil(Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.y), Math.abs(b.max.y)) * 1.3 / 50) * 50;
   const step = half > 1500 ? 50 : 10, size = 2 * half;
   for (const [div, col, op] of [[size / step, css("--grid"), 0.9], [size / (step * 5), css("--grid-2"), 1]]) {
@@ -779,6 +785,7 @@ function buildGround() {
     line(new THREE.Vector3(0, 0, z), new THREE.Vector3(0, 0, b.max.z + 30), AXC.z));
   ground.visible = gridOn && !rendering; axesG.visible = axesOn;
   shadowCatch.position.set(0, 0, z); shadowCatch.scale.set(size * 2, size * 2, 1);
+  bed.visible = !!printing; bed.position.z = z; bed.scale.set(size, size, 1); bed.material.color.set(css("--panel"));
 }
 function setAxes(on) { axesOn = on; axesG.visible = on; $("o-axes").setAttribute("aria-pressed", on); renderTree(); }
 $("o-axes").onclick = () => setAxes(!axesOn);
@@ -803,6 +810,7 @@ function setMode(m) {
     }
     if (s.userData.hidden) s.userData.hidden.visible = m === "hidden" && !rendering;
   }
+  printG.traverse((o) => { if (o.isLineSegments) o.visible = edges; });
   edgeMat.color.set(wire || xray ? css("--wire") : "#101215"); edgeMat.opacity = wire ? 0.9 : 0.55;
   hiddenMat.color.set(css("--wire"));
 }
@@ -1242,6 +1250,7 @@ function setRay(e) {
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
 }
 function hitAt(e) {
+  if (printing) return null;
   setRay(e);
   const meshes = solids.filter((m) => shownRec(m.userData.rec));
   return ray.intersectObjects(meshes, false).find((h) => clip.distanceToPoint(h.point) >= -1e-6);
@@ -1450,7 +1459,8 @@ const hist = [], fut = [];
 const bU = $("b-undo"), bR = $("b-redo");
 const r1 = (a) => a.map((x) => Math.round(x * 10) / 10);
 function snap() {
-  return { pos: r1(camera.position.toArray()), target: r1(controls.target.toArray()),
+  const at = printing ? printBack : { pos: camera.position, target: controls.target };   // in a print, the assembly's view
+  return { pos: r1(at.pos.toArray()), target: r1(at.target.toArray()),
     off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name), sec: { ...sec }, ex: ex.on ? ex.k : 0, exl: ex.lv };
 }
 function push() {
@@ -1468,8 +1478,8 @@ function applyState(s) {
   anim = null; place({ pos: new THREE.Vector3(...s.pos), target: new THREE.Vector3(...s.target) });
   changed(); applySection();
 }
-function undo() { if (hist.length < 2) return; fut.push(hist.pop()); applyState(hist[hist.length - 1]); bU.disabled = hist.length < 2; bR.disabled = !fut.length; }
-function redo() { if (!fut.length) return; const s = fut.pop(); hist.push(s); applyState(s); bU.disabled = hist.length < 2; bR.disabled = !fut.length; }
+function undo() { if (printing) { showPrint(printing); return; } if (hist.length < 2) return; fut.push(hist.pop()); applyState(hist[hist.length - 1]); bU.disabled = hist.length < 2; bR.disabled = !fut.length; }
+function redo() { if (printing || !fut.length) return; const s = fut.pop(); hist.push(s); applyState(s); bU.disabled = hist.length < 2; bR.disabled = !fut.length; }
 bU.onclick = undo; bR.onclick = redo;
 let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
@@ -1479,6 +1489,7 @@ addEventListener("keydown", (e) => {
     if (measuring()) { if (msel.length) { msel = []; drawSel(); report(); } else measureOn(false); }
     else if (picked) pick(picked);
     else if (!clashPanel.hidden) showClashes(false);
+    else if (!printPanel.hidden) showPrints(false);
     for (const p of document.querySelectorAll(".pop")) p.hidden = true;
     return;
   }
@@ -1560,7 +1571,7 @@ setInterval(async () => {
   const t = await builtStamp();
   if (!t || t === builtAt) return;
   try {
-    sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, expanded: [...expanded] }));
+    sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, print: printing && printing.name, expanded: [...expanded] }));
   } catch {}
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
   setTimeout(() => location.reload(), 600);
@@ -1575,6 +1586,8 @@ function restoreAfterRebuild() {
   if (k.rendering) setRender(true);
   setOrtho(!!k.ortho);
   renderTree();
+  const p = (opts.prints || []).find((x) => x.name === k.print);
+  if (p) { showPrints(true); showPrint(p); }
 }
 
 // ---------- clash check: pairs of parts whose solids overlap by more than CLASH_TOL ----------
@@ -1803,7 +1816,7 @@ clashBtn.onclick = async () => {
 };
 async function clashesOnLoad() {
   const list = await runClashes();
-  if (!list.length || !clashPanel.hidden) return;
+  if (!list.length || !clashPanel.hidden || printing) return;
   const short = (c) => label(c.a) + " × " + label(c.b);
   const b = document.createElement("b"), names = list.slice(0, 2).map(short).join(", ") + (list.length > 2 ? ` and ${list.length - 2} more` : "");
   b.textContent = list.length === 1 ? "1 clash " : `${list.length} clashes `;
@@ -1811,6 +1824,61 @@ async function clashesOnLoad() {
   clashNote.onclick = () => showClashes(true);
   setTimeout(() => { clashNote.hidden = true; }, 12000);
 }
+
+// ---------- prints: viewer.json's print files, each shown alone, laid as printed on a bed, with its grams and support ----------
+// each is drawn from an STL: the file itself, or the STL of the same name beside a 3MF
+const printBtn = $("t-prints"), printPanel = $("printPanel");
+const printG = new THREE.Group(); scene.add(printG);
+const printMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+printMat.userData = { kind: "plastic", opacity: 1, transparent: false, depthWrite: true }; mats.push(printMat);
+const bed = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+bed.visible = false; scene.add(bed);
+let printing = null, printBack = null;         // the print showing, and the assembly's view to go back to
+const printName = (p) => p.name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+async function showPrint(p) {
+  if (p === printing) p = null;                // the same one again: back to the assembly
+  if (p && !printing) {                        // from the assembly: put its tools away and keep its view
+    printBack = { pos: camera.position.clone(), target: controls.target.clone() };
+    if (measuring()) measureOn(false); if (picked) pick(picked); if (sec.on) { sec.on = false; applySection(); }
+    if (ex.on || ex.cur) setExplode(false, false); stopPlay(); if (!clashPanel.hidden) showClashes(false);
+    clashNote.hidden = $("changes").hidden = true;
+  }
+  const back = printing && !p;
+  printing = p; model.visible = !p;
+  for (const b of [isoBtn, secBtn, mBtn, clashBtn, exBtn]) b.disabled = !!p;
+  playBtn.disabled = !!p || !motion.length;
+  printG.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); printG.clear();
+  if (p) {
+    const file = /\.stl$/i.test(p.file) ? p.file : p.file.replace(/\.[^./]*$/, "") + ".stl";
+    let g;
+    try { g = await new STLLoader().loadAsync(OUT + encodeURI(file) + "?" + Date.now()); }
+    catch { if (printing === p) { flash("Could not load " + file); showPrint(p); } return; }
+    if (printing !== p) { g.dispose(); return; }   // another was picked meanwhile
+    g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3());
+    g.translate(-c.x, -c.y, -bb.min.z);          // on the bed, in the middle, as the slicer lays it
+    const rec = nodes.get(p.name); printMat.color.set((rec && rec.color) || "#9aa3ad");
+    const m = new THREE.Mesh(g, printMat), e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat);
+    m.castShadow = m.receiveShadow = true; m.add(e); printG.add(m);
+  }
+  setMode(mode); changed();
+  if (p) { const b = visibleBox(); aim(DIRS.home, true, b.expandByScalar(b.getSize(new THREE.Vector3()).length() * 0.2)); }   // with some bed round it
+  else if (back) { anim = null; place(printBack); push(); }
+  if (!printPanel.hidden) showPrints(true);
+}
+function showPrints(on) {                      // the list, in the Browser's place
+  printBtn.setAttribute("aria-pressed", on); printPanel.hidden = !on; $("items").hidden = on;
+  if (!on) { if (printing) showPrint(printing); return; }
+  printPanel.textContent = "";
+  const h = document.createElement("h2"); h.textContent = "Prints · " + opts.prints.length; printPanel.append(h);
+  for (const p of opts.prints) {
+    const b = document.createElement("button"), n = document.createElement("span"), g = document.createElement("span");
+    b.type = "button"; b.title = p.file + (p === printing ? ". Click to go back to the assembly" : ""); b.setAttribute("aria-pressed", p === printing);
+    n.textContent = printName(p); g.textContent = p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "";
+    b.append(n, g); b.onclick = () => showPrint(p); printPanel.append(b);
+    if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; printPanel.append(t); }
+  }
+}
+printBtn.onclick = () => showPrints(printPanel.hidden);
 
 // ---------- what changed since the last build: tint those parts for a few seconds and name them ----------
 // each body's fingerprint, in the model's own frame: vertex and triangle counts, its box and the sum of its vertices, to 0.01 mm

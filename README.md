@@ -150,6 +150,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   browser.
 - **Play.** Runs the motions in `viewer.json` in turn: parts slide and turn,
   eased between keyframes.
+- **Prints.** Each print file the build lists, alone on a bed and laid as
+  it prints, with its grams and the support it needs.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Pictures.** Save the view as a PNG from the Display menu, named after
@@ -170,7 +172,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 ### What it is not
 
 - An editor. It shows the model and never changes it.
-- A file importer. It reads the glTF your build writes, not STEP, STL or 3MF.
+- A file importer. It reads the glTF your build writes, and the STLs of the
+  print files it lists, not STEP or 3MF.
+- A slicer. It shows a print as it will lie on the bed, and goes no further.
 - Exact on curves. It measures the mesh exactly, so a curved face is as
   accurate as the export's tessellation.
 - Hosted. It runs on your own machine, on localhost.
@@ -209,7 +213,7 @@ page's import map and in `THIRD_PARTY_NOTICES.md`:
 V=0.160.0; T=viewer/vendor/three
 npm pack three@$V && tar xzf three-$V.tgz
 cp package/build/three.module.min.js package/LICENSE $T/
-for f in controls/OrbitControls loaders/GLTFLoader environments/RoomEnvironment \
+for f in controls/OrbitControls loaders/GLTFLoader loaders/STLLoader environments/RoomEnvironment \
          utils/BufferGeometryUtils lines/Line2 lines/LineSegments2 \
          lines/LineMaterial lines/LineGeometry lines/LineSegmentsGeometry; do
   cp package/examples/jsm/$f.js $T/addons/$f.js
@@ -258,6 +262,7 @@ Every key is optional.
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings |
 | `motions` | none | What Play moves |
+| `prints` | none | The print files, for the Prints panel: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
@@ -275,6 +280,19 @@ A joint is a slide, `{"slide": [x, y, z]}`, in mm, or a turn about an axis
 through a point, `{"turn": [x, y, z], "at": [x, y, z]}`, in degrees. Each
 frame is `[ms, one value per joint]`. Directions and points are in the
 model's frame. Play runs the motions in turn, then puts everything back.
+
+`prints` lists the files you print. The Prints panel shows each one alone,
+laid on a bed as it will print, with its grams and its support note:
+
+```json
+"prints": [{"name": "cable_key", "file": "cable_key.3mf", "grams": 0.8, "support": "none"}]
+```
+
+`file` is in the same folder. Plynth draws it from an STL: the file itself,
+or the STL of the same name beside a 3MF, so write one with each 3MF. The
+part keeps the file's orientation, with its lowest point on the bed and
+centred on it, and takes the colour of the part with the same `name` in
+`assembly.glb`, if there is one. `grams` and `support` are shown as given.
 
 ## Like this project?
 
