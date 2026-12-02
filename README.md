@@ -114,20 +114,23 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Simple and quick.** One page and a small Node launcher with no
   dependencies. `npx plynth ./out` and it is running.
 - **Navigation.** Right-drag rotates, middle-drag pans, scroll zooms to the
-  cursor. The view cube's faces, edges and corners aim the view. Fit, with
-  Home, Top, Front, Right and Underside in the menu beside it, and undo and
-  redo of the view. Orthographic, in the same menu or O, draws without
-  perspective, so sizes read true across the view, and keeps the framing
-  when you switch.
+  cursor. The view cube's faces, edges and corners aim the view, and a click
+  on the face you are already looking at turns the model over, so Top and
+  Top again is the underside. Home is by the cube, Fit is in the toolbar,
+  and undo and redo of the view are under the cube. Orthographic, in Display
+  or O, draws without perspective, so sizes read true across the view, and
+  keeps the framing when you switch.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
 - **Section.** Cut across any axis, drag the arrow or type the offset, flip
-  the side kept. The cut faces are hatched.
-- **Explode.** Moves the parts out from the centre and back, with a slider
-  for how far and a choice of how many tree levels open up: 1 moves the
-  top-level parts as units, All moves every part and splits a body that holds
-  separate solids, such as a set of screws. Hidden parts stay hidden, and
+  the side kept. The plane shows as a faint sheet, like perspex pushed
+  through the model and a little larger than it, so you can see where it is
+  even where it cuts nothing. The cut faces are hatched.
+- **Explode.** Moves the parts out from the centre and back, with one slider
+  for how far and another for how many tree levels open up, from 1 to All:
+  1 moves the top-level parts as units, All moves every part and splits a
+  body that holds separate solids, such as a set of screws. Hidden parts stay hidden, and
   Section and Measure work on the exploded parts.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
@@ -137,7 +140,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   0.05 mm, from intersecting triangles or one part inside another, and says
   how deep. Parts that only touch do not count. Both parts of each pair are
   tinted; click a pair to show only those two. A line above the toolbar
-  says how many; click it to show or hide the list.
+  says how many are left to check; click it, or Clashes in Display, to show
+  or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
+  you mark as expected, stay in the list, greyed, and are not counted.
+  Marking a pair is remembered by your browser and copies the line to add
+  to `clash_ok`, since Plynth never writes your files.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -262,10 +269,10 @@ Every key is optional.
 | `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
-| `storage_prefix` | "plynth" | Where the browser saves your light settings |
+| `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
 | `motions` | none | What Play moves |
 | `prints` | none | The print files, for the Prints panel: see below |
-| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
+| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`.

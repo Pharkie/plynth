@@ -71,10 +71,6 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 /* 5 to 7 big buttons, icon over label; the labels go below 560 px */
 #tools button { min-width: 58px; padding: 8px 6px 7px; gap: 4px; font-size: 12.5px; }
 #tools svg.i { width: 22px; height: 22px; }
-#tools .split { display: flex; flex: none; }
-#tools #t-fit { border-radius: 8px 0 0 8px; min-width: 48px; padding-right: 2px; }
-#tools .chev { min-width: 0; padding: 0 4px; border-radius: 0 8px 8px 0; justify-content: center; }
-#tools .chev svg.i { width: 16px; height: 16px; }
 #t-display .lb::after { content: "\a0▴"; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
 .pop { bottom: 80px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 220px; z-index: 5;
@@ -97,14 +93,16 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #helpPop dd { margin: 0; }
 #bars { position: fixed; left: 12px; right: 12px; bottom: 80px; display: flex; flex-direction: column; align-items: center;
   gap: 6px; pointer-events: none; }
+/* narrow, the open clash list would cover the line that closes it: the bars move to the space beside the list */
+@media (max-width: 820px) { .clashes-open #bars { left: 324px; } }
 #bars > .panel { position: static; pointer-events: auto; max-width: 100%; box-sizing: border-box; }
 .note { padding: 6px 12px; font-size: 12px; line-height: 1.5; cursor: pointer; text-align: center; }
 .note b { color: var(--accent); font-weight: 600; }
 #secbar, #expbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; flex-wrap: wrap; }
 #expbar input { accent-color: var(--accent); width: 120px; }
-#x-kv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
-#expbar label + select { font: 12px var(--font); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+#x-kv, #x-lvv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
 #expbar .grp { display: flex; align-items: center; gap: 6px; }
+#expbar .grp + .grp { margin-left: 8px; }
 #secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
@@ -115,6 +113,14 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #clashPanel button, #printPanel button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
 #clashPanel button span:last-child, #printPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
 #clashPanel button[aria-pressed="true"] span:last-child, #printPanel button[aria-pressed="true"] span:last-child { color: inherit; }
+#clashPanel h2:not(:first-child) { margin-top: 12px; }
+#clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
+#clashPanel .crow + .crow { border-top: 1px solid var(--line); }
+#clashPanel .crow .pair:not(:last-child) { padding-bottom: 1px; }
+#clashPanel button.mark { width: auto; align-self: flex-end; padding: 0 8px 3px; font-size: 11.5px; color: var(--muted); }
+#clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
+#clashPanel .ok .pair { color: var(--muted); }
+#clashPanel .ok .pair span:last-child { font-family: var(--font); color: var(--muted); }
 .note.warn b { color: var(--measure); }
 /* the clash line is a switch for the clash list: pressed while the list is open */
 #clashNote[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -126,7 +132,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #r-copy svg.i { width: 14px; height: 14px; }
 #units { position: fixed; right: 14px; bottom: 18px; font: 11px var(--mono); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
-  font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; }
+  font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
 /* plynth shot: the model and the view cube, nothing else */
 .shot #items, .shot #side, .shot #home, .shot #tools, .shot #bars, .shot #readout, .shot #clashPanel, .shot #printPanel, .shot #units, .shot #tag, .shot .pop { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
@@ -146,7 +152,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 </section>
 
 <div id="cubewrap">
-  <canvas id="cube" aria-label="View cube: click a face, an edge or a corner"></canvas>
+  <canvas id="cube" aria-label="View cube: click a face, an edge or a corner" title="Click a face, an edge or a corner. Click the face you are looking at to turn the model over"></canvas>
   <button id="home" type="button" title="Home view (H)" aria-label="Home view"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
 </div>
 <div id="side">
@@ -163,6 +169,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>Click</dt><dd>pick a part (or its row)</dd>
     <dt>C</dt><dd>copy where the pick is, for the agent</dd>
     <dt>⌘Z / ⇧⌘Z</dt><dd>undo / redo the view</dd>
+    <dt>View cube</dt><dd>aim at a face, an edge or a corner</dd>
+    <dt>The face in front</dt><dd>turn over: top to underside</dd>
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
@@ -176,7 +184,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="clashNote" class="panel note warn" role="button" aria-pressed="false" hidden></div>
 <div id="expbar" class="panel" hidden>
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
-  <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
+  <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="2" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">All</span></span>
 </div>
 <div id="secbar" class="panel" hidden>
   <span>Plane</span>
@@ -204,9 +212,13 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button type="button" data-mode="hidden"><span class="dot"></span>Shaded with hidden edges</button>
   <button type="button" data-mode="wire"><span class="dot"></span>Wireframe</button>
   <button type="button" data-mode="xray"><span class="dot"></span>X-ray</button>
+  <h2>Camera</h2>
+  <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
+  <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
   <h2>Show</h2>
   <button type="button" id="o-grid" aria-pressed="true"><span class="dot"></span>Ground grid</button>
   <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
+  <button type="button" id="o-clash" aria-pressed="false" title="The clash list, the expected pairs too"><span class="dot"></span>Clashes</button>
   <h2>Lights</h2>
   <label class="sl">Key <input id="l-key" type="range" min="0" max="4" step="0.05"></label>
   <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
@@ -216,23 +228,10 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <h2>Theme</h2>
   <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
 </div>
-<div id="viewsPop" class="panel pop" hidden>
-  <button type="button" data-view="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home (H)</button>
-  <button type="button" data-view="top"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>Top</button>
-  <button type="button" data-view="front"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="9" rx="1"/></svg>Front</button>
-  <button type="button" data-view="right"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="1"/></svg>Right</button>
-  <button type="button" data-view="bottom"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="2 2"/></svg>Underside</button>
-  <h2>Camera</h2>
-  <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
-  <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
-</div>
 
 <nav id="tools" class="panel" aria-label="Tools">
-  <span class="split">
-    <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
-    <button id="t-views" class="chev" type="button" aria-pressed="false" aria-label="Views" title="Home, the standard views and orthographic"><svg class="i" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-  </span>
-  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
+  <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
+  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
@@ -724,7 +723,11 @@ async function copyRef() {
   flash((await copyText(t)) ? "Copied: " + t.split("\n")[0] + (t.includes("\n") ? " …" : "") : "Could not copy: " + t);
 }
 copyBtn.onclick = copyRef;
-function flash(text) { tag.textContent = text; tag.style.left = "45%"; tag.style.top = "50%"; tag.hidden = false; setTimeout(() => { tag.hidden = true; }, 1400); }
+const TAG_AT = { transform: "", whiteSpace: "", maxWidth: "", textAlign: "" };   // the hover tag's own place, beside the cursor
+function flash(text, ms = 1400) {               // a note in the middle of the view, wrapped when long
+  Object.assign(tag.style, { left: "50%", top: "50%", transform: "translate(-50%, -50%)", whiteSpace: "normal", maxWidth: "min(560px, calc(100% - 32px))", textAlign: "center" });
+  tag.textContent = text; tag.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { tag.hidden = true; }, ms);
+}
 function isolate(rec) {
   isolated = rec;
   for (let r = rec; r; r = r.parent) {
@@ -782,11 +785,16 @@ function tween(to) {
     place({ pos: from.pos.clone().lerp(to.pos, e), target: from.target.clone().lerp(to.target, e) });
     if (k >= 1) { anim = null; push(); }
   };
+  anim.to = to;
+}
+// is the view, or the one it is turning to, straight at this face? Then the view cube turns it over
+function facing(d) {
+  const at = anim ? anim.to : { pos: camera.position, target: controls.target };
+  return d.filter(Boolean).length === 1 && at.pos.clone().sub(at.target).normalize().dot(new THREE.Vector3(...d)) > 0.9998;
 }
 const view = (kind, animate = true) => aim(DIRS[kind], animate);
 function fit() { const v = camera.position.clone().sub(controls.target); aim([v.x, v.y, v.z], true, visibleBox()); }
-for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { closePops(); view(b.dataset.view); };
-for (const b of document.querySelectorAll("[data-proj]")) b.onclick = () => { closePops(); setOrtho(b.dataset.proj === "ortho"); };
+for (const b of document.querySelectorAll("[data-proj]")) b.onclick = () => setOrtho(b.dataset.proj === "ortho");
 $("t-fit").onclick = fit; $("home").onclick = () => view("home");
 
 // ---------- ground grid and origin axes ----------
@@ -840,8 +848,8 @@ function setMode(m) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// the menus: Views beside Fit and Display, each above its button, and help under the cube
-const MENUS = [["t-views", "viewsPop"], ["t-display", "dispPop"], ["b-help", "helpPop"]];
+// the menus: Display above its button, and help under the cube
+const MENUS = [["t-display", "dispPop"], ["b-help", "helpPop"]];
 function closePops() {
   for (const p of document.querySelectorAll(".pop")) p.hidden = true;
   for (const [b] of MENUS) $(b).setAttribute("aria-pressed", "false");
@@ -851,7 +859,7 @@ function popToggle(btn, pop) {
   if (!on) return;
   pop.hidden = false; btn.setAttribute("aria-pressed", "true");
   if (!btn.closest("#tools")) return;          // help keeps its place under the cube
-  const r = (btn.closest(".split") || btn).getBoundingClientRect();   // Views opens from Fit's edge
+  const r = btn.getBoundingClientRect();
   pop.style.left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12)) + "px";
 }
 for (const [b, p] of MENUS) $(b).onclick = () => popToggle($(b), $(p));
@@ -913,9 +921,16 @@ const giz = new THREE.Group(); giz.visible = false; scene.add(giz);
   add(new THREE.SphereGeometry(0.07, 16, 12), 0);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.1, 8), new THREE.MeshBasicMaterial({ visible: false })); giz.add(hit);
 }
+// the plane itself, as a sheet of perspex pushed through the model: 1 mm thick on the side cut away, a little larger than
+// what shows, so it can be seen where it cuts nothing. Lightly tinted, with a faint edge, never clipped and never picked
+const SHEET_T = 1;
+const sheet = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+const sheetEdge = new THREE.LineSegments(new THREE.EdgesGeometry(sheet.geometry), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }));
+sheet.add(sheetEdge); sheet.raycast = sheetEdge.raycast = () => {}; sheet.visible = false; scene.add(sheet);
 function applySection() {
   const on = sec.on;
-  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = giz.visible = on;
+  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = giz.visible = sheet.visible = on;
   for (const s of stencils) s.visible = on;
   for (const b of document.querySelectorAll("[data-ax]")) b.setAttribute("aria-pressed", b.dataset.ax === sec.axis);
   if (!on) { clip.normal.set(0, 0, -1); clip.constant = 1e7; return; }
@@ -925,12 +940,17 @@ function applySection() {
   const S = b.getSize(new THREE.Vector3()).length() * 2 + 20;
   cap.position.copy(c); cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), a); cap.scale.set(S, S, 1); hatch.repeat.set(S / 5, S / 5);
   giz.position.copy(c); giz.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
+  const sz = b.getSize(new THREE.Vector3()), i = AI[sec.axis];
+  sz.setComponent(i, 0); sz.addScalar(2 * Math.max(2, 0.05 * Math.max(sz.x, sz.y, sz.z))); sz.setComponent(i, SHEET_T);
+  sheet.scale.copy(sz); sheet.position.copy(c).setComponent(i, sec.off + (sec.flip ? -SHEET_T : SHEET_T) / 2);   // on the side cut away
+  const tint = css("--accent"); sheet.material.color.set(tint); sheetEdge.material.color.set(tint);
   if (document.activeElement !== offIn) offIn.value = sec.off.toFixed(1);
 }
 function sectionAt(axis) { sec.axis = axis; sec.off = +visibleBox().getCenter(new THREE.Vector3()).getComponent(AI[axis]).toFixed(1); applySection(); }
 secBtn.onclick = () => { sec.on = !sec.on; if (sec.on) sectionAt(sec.axis); else applySection(); push(); };
 for (const b of document.querySelectorAll("[data-ax]")) b.onclick = () => { sectionAt(b.dataset.ax); push(); };
 $("s-flip").onclick = () => { sec.flip = !sec.flip; applySection(); push(); };
+offIn.addEventListener("input", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); } });   // live as you type
 offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); push(); } });
 
 // ---------- measure: pick faces and edges, as Fusion and supergeometry do ----------
@@ -1312,7 +1332,7 @@ cv.addEventListener("pointermove", (e) => {
   if (measuring()) { tag.hidden = true; measureHover(e); return; }
   const h = hitAt(e), rec = h && h.object.userData.rec;
   tag.hidden = !rec;
-  if (rec) { tag.textContent = (rec.parent ? label(rec.parent) + " › " : "") + label(rec); tag.style.left = e.clientX + "px"; tag.style.top = e.clientY + "px"; }
+  if (rec) { tag.textContent = (rec.parent ? label(rec.parent) + " › " : "") + label(rec); Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
 });
 cv.addEventListener("pointerup", (e) => {
   if (drag) { drag = null; push(); return; }
@@ -1381,6 +1401,7 @@ function tickPlay(now) {
 // screws exported as one, into its connected pieces. The whole spread is lifted so the lowest part showing stays on the floor
 const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k"), lvIn = $("x-lv");
 const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null };     // lv 0 is All
+let lvTop = 2;                        // the Levels slider's last stop, which is All
 // a body's faces in connected pieces, joined where they share a vertex; from the assembled model, once per load
 function piecesOf(r) {
   if (r.pieces) return r.pieces;
@@ -1467,13 +1488,15 @@ function setExplode(on, animate = true, done = null) {
   if (!D) ex.anim(t0);
 }
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
-function levelChoices() {             // 1 to the tree's depth, then All
+const showLv = () => { lvIn.value = ex.lv || lvTop; $("x-lvv").textContent = ex.lv || "All"; };
+function levelChoices() {             // the slider's stops: 1 to the tree's depth, then All
   let deep = 0; for (const r of nodes.values()) deep = Math.max(deep, r.depth);
-  lvIn.textContent = "";
-  for (let n = 1; n <= deep; n++) lvIn.add(new Option(n, n));
-  lvIn.add(new Option("All", 0));
+  lvTop = deep + 1; lvIn.max = lvTop;
+  const marks = $("x-lvs"); marks.textContent = "";
+  for (let n = 1; n <= lvTop; n++) marks.append(new Option("", n));
+  $("x-lvg").hidden = !deep;          // a flat tree has one stop, All: nothing to choose
   if (ex.lv > deep) ex.lv = 0;
-  lvIn.value = ex.lv;
+  showLv();
 }
 exBtn.onclick = () => { setExplode(!ex.on); push(); };
 exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 settled() drops the base, so rebuild it
@@ -1481,9 +1504,12 @@ exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 s
   if (ex.on) { ex.anim = null; if (!ex.base) ex.base = explodeBase(); spread(ex.k); }
 });
 exIn.addEventListener("change", () => { if (ex.on) settled(); push(); });
-lvIn.addEventListener("change", () => {
-  ex.lv = +lvIn.value;
-  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });   // close up, then open again at the new level
+lvIn.addEventListener("input", () => {
+  const v = +lvIn.value, lv = v >= lvTop ? 0 : v;
+  if (lv === ex.lv) return;
+  ex.lv = lv; showLv();
+  // close up, then open again at the new level; a drag across several stops restarts the closing, so only the last opens
+  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });
   else push();
 });
 
@@ -1554,6 +1580,17 @@ const faces = FACES.map(([text, n, u]) => {
 cubeScene.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)), new THREE.LineBasicMaterial({ color: 0x8a939d })));
 const hover = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x4f8ff7, transparent: true, opacity: 0.45, depthTest: false }));
 hover.visible = false; cubeScene.add(hover);
+// on the face in front, the hover carries a turning arrow: a click there turns the model over
+const turnTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  g.fillStyle = "rgba(79,143,247,.5)"; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = g.fillStyle = "#123a8a"; g.lineWidth = 10; g.lineCap = "round";
+  g.beginPath(); g.arc(64, 64, 34, -0.35 * Math.PI, 1.25 * Math.PI); g.stroke();
+  const a = -0.35 * Math.PI, x = 64 + 34 * Math.cos(a), y = 64 + 34 * Math.sin(a);   // the arrowhead, at the start of the arc
+  g.beginPath(); g.moveTo(x + 17, y - 9); g.lineTo(x - 9, y - 15); g.lineTo(x + 4, y + 13); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const hoverMat = hover.material, turnMat = new THREE.MeshBasicMaterial({ map: turnTex, transparent: true, depthTest: false });
 {
   const o = new THREE.Vector3(-0.84, -0.84, -0.84), L = 2.15;
   for (const [k, dir] of [["x", [1, 0, 0]], ["y", [0, 1, 0]], ["z", [0, 0, 1]]]) {
@@ -1577,9 +1614,15 @@ cubeCanvas.addEventListener("pointermove", (e) => {
   const n = new THREE.Vector3(...d).normalize(), count = d.filter(Boolean).length;
   hover.position.set(...d.map((v) => v * 0.81)); hover.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
   hover.scale.setScalar(count === 1 ? 1.0 : count === 2 ? 0.5 : 0.36);
+  hover.material = facing(d) ? turnMat : hoverMat;
 });
 cubeCanvas.addEventListener("pointerleave", () => { hover.visible = false; });
-cubeCanvas.addEventListener("click", (e) => { const d = cubeHit(e); if (d) aim(d); });
+// a face, an edge or a corner aims the view at it; the face already in front turns the model over, so Top then Top again is the underside
+cubeCanvas.addEventListener("click", (e) => {
+  const d = cubeHit(e); if (!d) return;
+  aim(facing(d) ? d.map((v) => -v) : d);
+  hover.visible = false;
+});
 
 // ---------- theme ----------
 // light or dark, or the system's; remembered by the browser, for every model
@@ -1591,7 +1634,7 @@ function setTheme(t) {
 for (const b of document.querySelectorAll("[data-theme-set]")) b.onclick = () => setTheme(b.dataset.themeSet);
 let theme0 = ""; try { theme0 = localStorage.getItem("plynth-theme") || ""; } catch {}
 setTheme(theme0);
-function paint() { scene.background = new THREE.Color(css("--stage")); if (nodes.size) { buildGround(); setMode(mode); } }
+function paint() { scene.background = new THREE.Color(css("--stage")); if (nodes.size) { buildGround(); setMode(mode); if (sec.on) applySection(); } }
 paint();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
 new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -1785,51 +1828,83 @@ async function findClashes() {                 // [{a, b, depth}] for the bodies
     bodies.push(r); box.set(r, b); tree.set(r, T);
   }
   const rx = (x) => { try { return new RegExp(x); } catch { return /$^/; } };
-  const ok = (opts.clash_ok || []).map(([x, y]) => [rx(x), rx(y)]);    // viewer.json: pairs allowed to overlap
+  const ok = (opts.clash_ok || []).map(([x, y]) => [rx(x), rx(y)]);    // viewer.json: pairs allowed to overlap, still found and listed as expected
   const allowed = (a, b) => ok.some(([x, y]) => (x.test(a.name) && y.test(b.name)) || (x.test(b.name) && y.test(a.name)));
   const treeOf = (r) => { let t = tree.get(r); if (t instanceof Float64Array) tree.set(r, (t = triTree(t))); return t; };
   const out = []; let t0 = performance.now();
   for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
-    const A = bodies[i], B = bodies[j], both = box.get(A).clone().intersect(box.get(B));
-    if (allowed(A, B)) continue;
+    const A = bodies[i], B = bodies[j], both = box.get(A).clone().intersect(box.get(B)), json = allowed(A, B);
     if (both.isEmpty() || [0, 1, 2].some((k) => both.max.getComponent(k) - both.min.getComponent(k) < 0)) continue;
     if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
     const ta = treeOf(A), tb = treeOf(B), wide = both.clone().expandByScalar(CLASH_TOL);
-    if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); out.push({ a: A, b: B, depth: d.d, at: d.p }); continue; }
+    if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); out.push({ a: A, b: B, depth: d.d, at: d.p, json }); continue; }
     const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
-    if (d.d > CLASH_TOL) out.push({ a: A, b: B, depth: d.d, at: d.p, inside: true });
+    if (d.d > CLASH_TOL) out.push({ a: A, b: B, depth: d.d, at: d.p, inside: true, json });
   }
   return out;
 }
 const fullName = (r) => (r.parent ? label(r.parent) + " › " : "") + label(r);   // as the hover tag names it
 const pairName = (c) => fullName(c.a) + " × " + fullName(c.b);
+// a pair is expected when viewer.json's clash_ok allows it, or the person marked it here: remembered by this browser
+// under the project's storage prefix, by the two parts' names. The viewer never writes viewer.json, so marking one also
+// copies the line that would, for the person or the agent to add
+const markKey = () => store + "-clash-ok";
+function marked() { try { return JSON.parse(localStorage.getItem(markKey()) || "[]"); } catch { return []; } }
+const pairKey = (c) => [c.a.name, c.b.name].sort();
+const isMarked = (c) => { const [x, y] = pairKey(c); return marked().some(([p, q]) => p === x && q === y); };
+const expected = (c) => c.json || isMarked(c);
+const toCheck = () => (clash.pairs || []).filter((c) => !expected(c));
+async function setMarked(c, on) {
+  const [x, y] = pairKey(c), list = marked().filter(([p, q]) => !(p === x && q === y));
+  if (on) list.push([x, y]);
+  try { localStorage.setItem(markKey(), JSON.stringify(list)); } catch {}
+  if (on) {                                    // each name exactly: clash_ok's patterns are regular expressions, and a child's name starts with its parent's
+    const exact = (n) => "^" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", line = `[${JSON.stringify(exact(x))}, ${JSON.stringify(exact(y))}]`;
+    flash(((await copyText(line)) ? "Copied " : "To keep it, ") + line + ": add it to viewer.json's clash_ok", 4500);
+  }
+  showClashes(true);
+}
 function setClashTint(on) {
   for (const m of clash.mats) m.emissive.setHex(0);
   clash.mats.clear();
-  if (on) for (const c of clash.pairs || []) for (const r of [c.a, c.b]) for (const m of solids) if (m.userData.rec === r) clash.mats.add(m.material);
+  if (on) for (const c of toCheck()) for (const r of [c.a, c.b]) for (const m of solids) if (m.userData.rec === r) clash.mats.add(m.material);
   markClash();
   for (const m of clash.mats) m.emissive.setHex(CLASH_TINT);
   if (picked) highlight(picked, true);
 }
 function showClashes(on) {
-  clashPanel.hidden = !on; clashPill();
+  clashPanel.hidden = !on; clashPill(); $("o-clash").setAttribute("aria-pressed", on);
+  document.body.classList.toggle("clashes-open", on);
   if (!on && clash.iso >= 0) { clash.iso = -1; endIsolate(); push(); }
   setClashTint(on);
   if (!on) return;
   clashPanel.textContent = "";
-  const h = document.createElement("h2"), list = clash.pairs;
-  h.textContent = list.length ? `Clashes · ${list.length}` : "Clashes";
-  clashPanel.append(h);
+  const list = clash.pairs, check = toCheck(), ok = list.filter(expected);
+  const head = (t) => { const h = document.createElement("h2"); h.textContent = t; clashPanel.append(h); };
   const say = (t) => { const p = document.createElement("p"); p.textContent = t; clashPanel.append(p); };
+  head(check.length ? `Clashes · ${check.length} to check` : "Clashes");
   if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
-  if (opts.clash_ok && opts.clash_ok.length) say("Pairs that viewer.json allows to overlap are left out.");
-  list.forEach((c, i) => {
-    const b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");
+  else if (!check.length) say("Nothing to check: every overlap here is expected.");
+  const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
+    const i = list.indexOf(c), r = document.createElement("div"), b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");
     const at = c.at ? `, deepest at ${xyz(model.worldToLocal(new THREE.Vector3(...c.at)), 2)}` : "";
-    b.type = "button"; b.title = `${c.a.name} × ${c.b.name}${at}. Click to show only these two`; b.setAttribute("aria-pressed", i === clash.iso);
-    n.textContent = pairName(c); d.textContent = c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing";
-    b.append(n, d); b.onclick = () => isolatePair(i); clashPanel.append(b);
-  });
+    const deep = c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing";
+    r.className = "crow" + (expected(c) ? " ok" : "");
+    b.type = "button"; b.className = "pair"; b.setAttribute("aria-pressed", i === clash.iso);
+    b.title = `${c.a.name} × ${c.b.name}: ${deep}${at}` + (c.json ? ". viewer.json's clash_ok allows it" : isMarked(c) ? ". Marked as expected in this browser" : "") + ". Click to show only these two";
+    n.textContent = pairName(c); d.textContent = expected(c) ? "expected" : deep;
+    b.append(n, d); b.onclick = () => isolatePair(i); r.append(b);
+    if (!c.json) {
+      const m = document.createElement("button"), on = isMarked(c);
+      m.type = "button"; m.className = "mark"; m.textContent = on ? "Unmark" : "Mark as expected";
+      m.title = on ? "Count this pair as a clash again" : "Stop counting this pair, in this browser, and copy the line for viewer.json's clash_ok";
+      m.onclick = () => setMarked(c, !on); r.append(m);
+    }
+    clashPanel.append(r);
+  };
+  check.forEach(row);
+  if (ok.length) { head("Expected"); ok.forEach(row); }
+  if (ok.some((c) => !c.json)) say("Marked pairs are remembered by this browser only. Add the copied lines to viewer.json's clash_ok to keep them.");
 }
 function isolatePair(i) {
   if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
@@ -1850,21 +1925,25 @@ async function runClashes() {                  // one check at a time; later cal
   if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
   return clash.running;
 }
-// the clash line: how many, and the switch for the list, pressed while it is open; no clashes, no line
+// the clash line: how many are left to check, and the switch for the list, pressed while it is open; the expected ones
+// do not count, and with none to check there is no line, unless the list is open (Display > Clashes opens it)
 function clashPill() {
-  const list = clash.pairs || [], open = !clashPanel.hidden;
+  const list = toCheck(), open = !clashPanel.hidden;
   clashNote.hidden = (!list.length && !open) || !!printing;
   clashNote.setAttribute("aria-pressed", open);
-  const b = document.createElement("b"); b.textContent = list.length === 1 ? "1 clash" : `${list.length} clashes`;
+  const b = document.createElement("b");
+  b.textContent = !list.length ? "No clashes to check" : list.length === 1 ? "1 clash to check" : `${list.length} clashes to check`;
   clashNote.textContent = ""; clashNote.append(b);
-  clashNote.title = (open ? "Hide" : "Show") + " the clashes: " + list.map((c) => label(c.a) + " × " + label(c.b)).join(", ");
+  clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b)).join(", ") : "");
 }
-clashNote.onclick = async () => {
+async function toggleClashes() {
   if (!clashPanel.hidden) { showClashes(false); return; }
   if (clash.iso < 0) clash.pairs = null;      // look again, at what shows now
   if (!clash.pairs) { flash("Looking for clashes…"); await runClashes(); }
   showClashes(true);
-};
+}
+clashNote.onclick = toggleClashes;
+$("o-clash").onclick = () => { closePops(); toggleClashes(); };
 async function clashesOnLoad() { await runClashes(); clashPill(); }
 
 // ---------- prints: viewer.json's print files, each shown alone, laid as printed on a bed, with its grams and support ----------
@@ -1888,7 +1967,7 @@ async function showPrint(p) {
   }
   const back = printing && !p;
   printing = p; model.visible = !p;
-  for (const b of [isoBtn, secBtn, mBtn, exBtn]) b.disabled = !!p;
+  for (const b of [isoBtn, secBtn, mBtn, exBtn, $("o-clash")]) b.disabled = !!p;
   clashPill();
   playBtn.disabled = !!p || !motion.length;
   printG.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); printG.clear();
