@@ -135,7 +135,7 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   starts at the face. On a curved face it touches where you click. Drag the
   arrow or type the offset to move the plane, and flip the side kept. The
   arrow is red, green or blue for the X, Y or Z axis, as on the view cube,
-  and the accent colour at any other angle. The plane shows as a faint
+  and violet at any other angle. The plane shows as a faint
   sheet, like perspex pushed through the model and a little larger than it,
   so you can see where it is even where it cuts nothing. The cut faces are
   hatched.

@@ -8,7 +8,7 @@
 /* Layout: full-window stage; Browser tree top left, view cube top right, one tool bar along the bottom */
 :root {
   --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571;
-  --line: #cdd3da; --accent: #2f6fe0; --on-accent: #ffffff; --measure: #b93a09; --pick: #b8860b;
+  --line: #cdd3da; --accent: #2f6fe0; --on-accent: #ffffff; --measure: #b93a09; --pick: #b8860b; --plane: #7c3aed;
   --wire: #2a3038; --grid: #c3c9d0; --grid-2: #a9b1ba;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -16,13 +16,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
-    --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166;
+    --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
     --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
   }
 }
 :root[data-theme="dark"] {
   --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
-  --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166;
+  --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
   --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
 }
 html, body { height: 100%; margin: 0; }
@@ -105,7 +105,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #expbar .grp + .grp { margin-left: 8px; }
 #secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
-#secbar .chip.face { background: var(--accent); transform: skewX(-24deg); }
+#secbar .chip.face { background: var(--plane); transform: skewX(-24deg); }
 #s-hint { color: var(--muted); padding: 0 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #clashPanel { left: 12px; bottom: 80px; width: 300px; max-width: calc(100% - 24px); max-height: 45%; overflow: auto; padding: 8px; box-sizing: border-box; z-index: 4; }
@@ -1019,10 +1019,10 @@ function applySection() {
   const [u, v] = planeAxes(a), turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, a));
   const S = b.getSize(new THREE.Vector3()).length() * 2 + 20;
   cap.position.copy(c); cap.quaternion.copy(turn); cap.scale.set(S, S, 1); hatch.repeat.set(S / 5, S / 5);
-  // the arrow: on the face picked, or in the middle of what shows; in the colour of its axis, or the accent at an angle
+  // the arrow: on the face picked, or in the middle of what shows; in the colour of its axis, or violet at an angle
   const ax = axisOf(a);
   giz.position.copy(sec.axis === "face" ? o.clone().addScaledVector(a, sec.off) : c); giz.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
-  gizMat.color.set(ax ? AXC[ax] : css("--accent"));
+  gizMat.color.set(ax ? AXC[ax] : css("--plane"));   // violet at an angle: the accent blue read as Z
   // the sheet covers the box's shadow on the plane, and a margin
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   const w = new THREE.Vector3();
