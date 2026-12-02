@@ -1,0 +1,157 @@
+# File formats
+
+Plynth reads the files your build writes: `assembly.glb`, the model, and
+optionally `viewer.json`, with the names, finishes, motions and print files.
+`plynth.json` holds the project's own settings. This page is written for your
+agent as much as for you: point it here.
+
+## assembly.glb
+
+Export a labelled, nested compound from build123d:
+
+```python
+export_gltf(assembly, "out/assembly.glb", binary=True)
+```
+
+- Each `Compound(label=..., children=[...])` is a group in the tree.
+- Names are unique, and a child's name starts with its parent's: `box`,
+  `box_lid`, `box_lid_screws`. The tree drops the prefix, so the last shows
+  as "Screws".
+- Every part has a colour: `shape.color = Color(r, g, b, alpha)`. Alpha
+  below 1 draws it translucent.
+- Units are millimetres, Z up, as in build123d.
+
+[`example/make_example.py`](../example/make_example.py) is a short worked
+example.
+
+## viewer.json
+
+Optional, in the same folder. Write it after `assembly.glb`, because the page
+reloads when it changes; without one, the page watches `assembly.glb`.
+Every key is optional.
+
+| Key | Default | What it does |
+|---|---|---|
+| `title` | none | The model's name: the tab reads "Plynth · your title" |
+| `labels` | none | `{"part_name": "Shown as"}` for the tree |
+| `hidden` | none | Parts hidden when the page opens |
+| `finishes` | plastic | `[["pattern", "finish"], ...]`: the first regular expression to match a part's name sets its finish |
+| `frame` | all that shows | The part the standard views aim at |
+| `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
+| `floor_z` | the model's bottom | Height of the grid in mm |
+| `play_hint` | "Play the moving parts" | The Play button's tooltip |
+| `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
+| `slicer` | your computer's app for the file | The app Plates' Open button opens a plate in: on a Mac its name in Applications, such as `"BambuStudio"`; elsewhere a command or a program's path. plynth.json's `slicer`, and `--slicer`, override it |
+| `motions` | none | What Play moves |
+| `prints` | none | The print files, for the Plates panel: see below |
+| `plates` | none | The plates the project chooses, by name: see below |
+| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
+
+The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
+`clear`, `fabric`, `wood` and `foam`.
+
+A motion moves some parts together through joints and keyframes:
+
+```json
+{"label": "Lid", "nodes": ["box_lid", "knob"],
+ "joints": [{"turn": [1, 0, 0], "at": [0, 30, 30]}],
+ "frames": [[0, 0], [800, -70], [1600, -70], [2400, 0]]}
+```
+
+A joint is a slide, `{"slide": [x, y, z]}`, in mm, or a turn about an axis
+through a point, `{"turn": [x, y, z], "at": [x, y, z]}`, in degrees. Each
+frame is `[ms, one value per joint]`. Directions and points are in the
+model's frame. Play runs the motions in turn, then puts everything back.
+
+`prints` lists the files you print, and says what each is printed in:
+
+```json
+"prints": [
+  {"name": "panel_right", "label": "Panel, right half", "file": "panel_right.3mf", "plate": "Panel",
+   "filament": {"material": "PETG", "colour": "black"},
+   "settings": {"enable_support": true, "support_type": "tree(auto)", "support_on_build_plate_only": true}},
+  {"name": "knob", "file": "knob.3mf", "filament": {"material": "PETG", "colour": "red"}},
+  {"name": "seam_test", "file": "seam_test.3mf", "test": true, "note": "Print before the halves"},
+  {"name": "panel", "file": "panel.3mf", "plate": false, "note": "Too big for the bed: print the halves"}
+]
+```
+
+`file` is in the same folder. Plynth reads each part's shape from it, or
+from the STL of the same name beside it, and draws it from the STL, so
+write one with each 3MF. A part keeps its file's orientation, its lowest
+point on the bed. Every other key is optional:
+
+| Key | What it does |
+|---|---|
+| `label` | Its name in the panel, if not its `name` tidied up |
+| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb` (or both, as `"hex"`). Without a colour, the part's colour in `assembly.glb`. `{"agreed": false}` marks a part whose filament is still to be decided: the card says "Filament not agreed yet", and it is sliced as its plate's meanwhile. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
+| `settings` | Its own slicer settings, in Bambu Studio's names. Supports, brims and the like are set for that part alone; anything else, such as `layer_height`, is the whole plate's, so a part that needs it gets a plate of its own |
+| `test` | A quick test print: it gets a plate of its own |
+| `plate` | The plate it goes on, by name, or `false` for a file that is not printed |
+| `grams`, `support` | Figures from the build, shown until Plynth has its own |
+| `note` | A line for the card |
+
+Where the prints name no plate, Plynth puts together those of the same
+filament and plate settings and packs them onto as few plates as fit. A
+plate holds more than one filament only when a part on it needs them, such
+as a cap with an inlaid icon, and never just to save a plate. When a part
+needs more filaments than the printer holds at once (`filament_slots` in
+plynth.json), its plate says so, and says where to change filament by hand
+if its filaments never share a layer: "change filament by hand: white PLA
+at 2 mm". A plate the project fills with parts of different filaments is
+flagged too.
+
+Each plate says why it is a plate of its own, as `why_separate` in
+`plynth plates --json`: its filament, its settings, the project's choice, a
+test, or no room. Where its parts would have fitted on a plate above it,
+`fits_on` names that plate, and the list shows the reason under the plate's
+name.
+
+A plate in `plates` adds what the whole plate shares:
+
+```json
+"plates": [{"name": "Panel", "filament": {"material": "PETG", "colour": "black"}, "note": "The top"}]
+```
+
+A part on it whose own filament is not recorded prints in the plate's. A
+plate can also place its parts itself, `"parts": [{"print": "panel_right",
+"x": 98, "y": 128, "rot": 90}]`, in mm from the bed's front-left corner to
+the part's centre, and degrees about Z; parts it lists without a place are
+packed round them.
+
+## plynth.json
+
+The project's own settings, which no build writes: the printer and how it
+prints. The cog by the view cube edits it, and so can the agent, directly or
+with `plynth settings`. Plynth looks for it in the model's folder, then up
+to three folders above it within the project, so one file can serve every
+version of a project.
+
+```json
+{
+  "printer": "Bambu Lab X1 Carbon 0.4 nozzle",
+  "process": "0.20mm Standard @BBL X1C",
+  "plate_type": "Textured PEI Plate",
+  "filaments": {"PETG": "Generic PETG"},
+  "spacing": 6,
+  "filament_slots": 4,
+  "slicer": "BambuStudio"
+}
+```
+
+| Key | What it does |
+|---|---|
+| `printer`, `process` | Bambu Studio's names for them, as in its menus. The printer gives the bed's size and the corner it keeps for calibration |
+| `bed`, `exclude` | The bed's size in mm, and its no-go areas, when no Bambu Studio printer gives them |
+| `plate_type` | The build plate Bambu Studio slices for |
+| `filaments` | The Bambu Studio filament profile for each material; without one, a generic one |
+| `spacing` | The gap between parts on a plate, in mm |
+| `filament_slots` | How many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more. Without it, 4 for an X1 Carbon, X1 or X1E, which come with an AMS, and 1 for any other printer |
+| `slicer` | As viewer.json's |
+| `plates` | Plates, as in viewer.json, which win over the build's: where a plate's parts were moved by hand |
+
+With Bambu Studio installed, Plynth asks its command line, which opens no
+window, for the settings and for each plate's time and filament, and keeps
+each answer until the plate changes. It writes each plate's 3MF into
+`plates/` beside the model, as a Bambu Studio project with those settings
+in it.

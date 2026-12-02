@@ -1,0 +1,182 @@
+# Features
+
+Everything Plynth does, one feature at a time, then what it is for, what it
+is not, and what is planned.
+
+![The example model in Plynth](screenshot.jpg)
+
+## What it does
+
+### Free and open source
+
+MIT licence, no account, no cloud, no telemetry. It runs on your own machine
+and works offline.
+
+### Simple and quick
+
+One page and a small Node launcher with no dependencies. `npx plynth ./out`
+and it is running.
+
+### Navigation
+
+Right-drag rotates, middle-drag pans, scroll zooms to the cursor. The view
+cube's faces, edges and corners aim the view, and a click on the face you are
+already looking at turns the model over, so Top and Top again is the
+underside. Home is by the cube, Fit is in the toolbar, and undo and redo of
+the view are under the cube. Orthographic, in Display or O, draws without
+perspective, so sizes read true across the view, and keeps the framing when
+you switch.
+
+### Panels
+
+Panels keep clear of each other, even in a narrow pane beside the chat. The
+Browser, or Plates, sits top left with Clashes under it; help, the project
+settings and the picked part's readout sit under the view cube, and in Plates
+the plate card sits at the bottom right; the section and explode bars sit
+above the toolbar. Panels that share a side share its height, each scrolling
+inside itself. Every panel has a × to close it, and Esc closes the one opened
+last. The Browser folds to its title, and the Display menu opens over the
+panels and closes when you click anywhere else.
+
+### Browser tree
+
+The assembly as you nested it, an eye on every row, and Isolate. Click a part
+or its row to pick it and see its size, surface area and volume.
+
+### Section
+
+Cut across any axis, or press Face and click a face of the model, such as a
+tilted screen: the plane takes that face's angle and starts at the face. On a
+curved face it touches where you click. The section bar names the face, such
+as "Face: Tab5 › Glass"; Pick another, or Face again, chooses a different one.
+Section brings back the last plane you set up. Drag the arrow or type the
+offset to move the plane, and flip the side kept. The arrow is red, green or
+blue for the X, Y or Z axis, as on the view cube, and violet at any other
+angle. The plane shows as a faint sheet, like perspex pushed through the model
+and a little larger than it, so you can see where it is even where it cuts
+nothing. The cut faces are hatched.
+
+### Explode
+
+Moves the parts out from the centre and back, with one slider for how far and
+another for how many tree levels open up, from 1 to All: 1 moves the
+top-level parts as units, All moves every part and splits a body that holds
+separate solids, such as a set of screws. Hidden parts stay hidden, and
+Section and Measure work on the exploded parts. The view keeps what you were
+looking at in sight: it centres on the parts as they spread and fits them as
+closely as the panels allow, comes back in as a lower level or a smaller
+spread needs less room, and on closing returns to exactly your own view. Once
+you orbit, pan or zoom, the view is yours until the parts are together again.
+A new level moves each part straight from where it is to its new place.
+
+### Measure
+
+Pick a face, an edge or a vertex for its area, length, radius, diameter, arc
+angle or position. Pick two for the exact minimum distance between them, the
+distance between centres, the offsets in x, y and z, and the angle between
+them.
+
+### Clashes
+
+Finds pairs of parts whose solids overlap by more than 0.05 mm, from
+intersecting triangles or one part inside another, and says how deep. Parts
+that only touch do not count. Both parts of each pair are tinted; click a pair
+to show only those two. A warning line above the toolbar says how many are
+left to check; click it, or Clashes in Display, to show or hide the list.
+Pairs that viewer.json's `clash_ok` allows, and pairs you mark as expected,
+stay in the list, greyed, and are not counted. Marking a pair is remembered by
+your browser and copies the line to add to `clash_ok`, since viewer.json is
+your build's to write. The agent gets the same list from
+[`plynth clashes`](command-line.md#plynth-clashes).
+
+### Point at a spot
+
+Click a face, an edge or a corner, then press C or Copy reference, for one
+line to paste into the agent's prompt: the part, what you picked and where, in
+the model's own millimetres. For example
+`Panel › top face (+Z) at x 112.0, y 116.0, z 0.0`.
+
+### Visual styles
+
+Shaded, with visible or hidden edges, wireframe and X-ray. The grid and origin
+axes switch on and off, and the grid sits at a floor height you choose.
+
+### Render
+
+Soft shadows and finished materials, which you assign by part name: metal,
+gold, glass, acrylic, clear plastic, circuit board, wood grain, woven fabric
+and foam.
+
+### Lights
+
+Key, fill, ambient and colour temperature, remembered by your browser.
+
+### Play
+
+Runs the motions in `viewer.json` in turn: parts slide and turn, eased between
+keyframes.
+
+### Plates
+
+The print files grouped onto the fewest plates of your printer's bed, by
+filament, settings and whether a part is only a test, each laid out as it
+prints. A card gives each plate's and each part's time, grams, metres and
+spool share, its filament and its special slicer settings: a rough figure at
+once, then Bambu Studio's own, sliced in the background. A green button opens
+the plate in Bambu Studio with all of that already set.
+[From the model to what you print](printing.md) has the whole of it.
+
+### Filament library
+
+The reels you own, kept in one file for every project, with each reel's
+colour, brand, price, link, date bought and how much is left. The spool button
+by the view cube opens it beside the plates, and each plate's card says
+whether its filament is in stock. [Filament library](filaments.md) has the
+file and the command.
+
+### Versions
+
+Serve several folders at once and switch between them from a menu.
+
+### Pictures
+
+Save the view as a PNG with the camera button by the view cube, named after
+the model and the time. [`plynth shot`](command-line.md#plynth-shot) draws one
+from the command line, so an agent can check its own work, and a grid of
+moments to see the parts move.
+
+### Follows the build
+
+Reloads when the model changes and keeps your view.
+
+### Shows what changed
+
+After a rebuild, the parts whose shape or place changed, and any new ones,
+glow for a few seconds, and a note names them and any that went.
+
+### Light and dark
+
+Light and dark themes follow your system, or pick one in Display.
+
+## What it is for
+
+- Looking at an assembly while you, or an agent, keep changing the code.
+- Checking fits, clearances and moving parts before you print.
+- Showing a design to someone who has no CAD.
+
+## What it is not
+
+- An editor. It never changes your model. The only files it writes are its
+  own: the project settings in `plynth.json`, each plate's 3MF in a
+  `plates` folder beside the model, and your filament library.
+- A file importer. It reads the glTF your build writes, and the STLs of the
+  print files it lists, not STEP or 3MF.
+- A slicer. It lays out the plates and asks Bambu Studio how long they take;
+  the slicing is Bambu Studio's.
+- Exact on curves. It measures the mesh exactly, so a curved face is as
+  accurate as the export's tessellation.
+- Hosted. It runs on your own machine, on localhost.
+
+## Planned
+
+- Studio lighting

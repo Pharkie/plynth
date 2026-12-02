@@ -1,0 +1,51 @@
+# From the model to what you print
+
+A project of twenty print files rarely needs twenty prints. Press **Plates**
+and the assembly gives way to the plates you will actually print: the parts
+grouped onto the fewest beds of your printer, kept apart only where they
+must be. Parts in different filaments go on different plates, since every
+filament change costs purge and time, and a test print gets a plate of its
+own, so it stays quick. The plates are numbered, so "plate 2" means the
+same plate to you, the page and your agent, and the toolbar button says
+how many there are. Each plate in the list shows its filament's colour,
+and a plate that would have fitted beside another says why it did not:
+"Own plate: blue PETG". Print tests and the files on no plate are in
+sections of their own, closed until you open them. Pick a plate in the list
+at the top left and it sits on your printer's bed in the middle, every part
+laid the way it prints.
+
+Your agent decides the grouping, because it knows the project: which parts
+are black, which need support, which is only a test. It says so in the files
+the build writes, and Plynth lays each plate out and shows it. Where the
+project says nothing, Plynth groups the parts itself, and a part with no
+filament colour prints in the colour the model shows it in. At the top of
+the list, the totals for every plate: how long, how many grams and how
+much of a spool, with the print tests counted apart.
+
+At the bottom right, a card gives the plate's print time, its filament in
+grams, metres and share of a 1 kg spool, the filament it is meant for, and
+any special slicer settings, such as supports on one part only, each group
+saying where it came from. Click a part on the plate, or its row in the
+list, for that part's own figures. The time and filament appear at once, as
+a rough figure from the mesh, and with Bambu Studio installed Plynth slices
+each plate in the background, out of sight, and the card swaps to Bambu
+Studio's own figures when they arrive. The rough figures are scaled to what
+Bambu Studio has said about your project before, so they get closer the
+more you print.
+
+If you keep a [filament library](filaments.md), the card also says whether
+you have the plate's filament: "In stock: 2 reels", "Not in stock", or "No
+match" with the closest reel you own when only a near colour is there.
+
+When the plate looks right, the green **Open in Bambu Studio** opens it
+there with its parts in place and its printer, process, filament and support
+settings already set. The cog by the view cube sets the printer and its bed
+for the project; the agent can set the same things.
+
+## Where the plates come from
+
+The build says what each part prints in, and which plate it goes on, in
+`viewer.json`'s `prints` and `plates`; the printer and how it prints are in
+`plynth.json`. Both are in [File formats](file-formats.md#viewerjson). The
+agent reads the plates, opens one and changes the settings with
+[`plynth plates`, `open` and `settings`](command-line.md#plynth-plates-open-and-settings).
