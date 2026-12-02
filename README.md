@@ -114,10 +114,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Simple and quick.** One page and a small Node launcher with no
   dependencies. `npx plynth ./out` and it is running.
 - **Navigation.** Right-drag rotates, middle-drag pans, scroll zooms to the
-  cursor. The view cube's faces, edges and corners aim the view. Top, Front,
-  Right, Underside and Fit, with undo and redo of the view. Ortho (O) draws
-  without perspective, so sizes read true across the view, and keeps the
-  framing when you switch.
+  cursor. The view cube's faces, edges and corners aim the view. Fit, with
+  Home, Top, Front, Right and Underside in the menu beside it, and undo and
+  redo of the view. Orthographic, in the same menu or O, draws without
+  perspective, so sizes read true across the view, and keeps the framing
+  when you switch.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
@@ -135,7 +136,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Clashes.** Finds pairs of parts whose solids overlap by more than
   0.05 mm, from intersecting triangles or one part inside another, and says
   how deep. Parts that only touch do not count. Both parts of each pair are
-  tinted; click a pair to show only those two. A line on load warns of any.
+  tinted; click a pair to show only those two. A line on load warns of any;
+  click it for the list.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -154,14 +156,14 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   it prints, with its grams and the support it needs.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
-- **Pictures.** Save the view as a PNG from the Display menu, named after
+- **Pictures.** Save the view as a PNG from the ⋯ menu, named after
   the model and the time. `plynth shot` draws one from the command line, so
   an agent can check its own work.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
   and any that went.
-- **Light and dark** themes follow your system.
+- **Light and dark** themes follow your system, or pick one in Display.
 
 ### What it is for
 
