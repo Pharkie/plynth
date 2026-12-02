@@ -78,9 +78,6 @@ Where Plynth fits:
 - **Familiar CAD mouse controls and a view cube:** right-drag to orbit, middle-drag to pan, scroll to zoom, so it handles like the CAD you know.
 - **A tree grouped your way,** with your own names, finishes and moving parts
   set in a small JSON file.
-- **From the model to what you print:** the fewest plates for the project,
-  each with its time, filament and settings, and one click to open it in
-  Bambu Studio ready to print.
 - **It works offline.** Everything the page needs comes in the package.
 
 ## Quick start

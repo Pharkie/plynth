@@ -25,6 +25,7 @@ Before a release, run the checks:
 node scripts/check-design.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
+node scripts/check-syntax.mjs
 ```
 
 The first fails on a colour that is not one of the page's tokens, text under
@@ -35,6 +36,9 @@ and, where Bambu Studio is installed, Bambu Studio reading them. The third
 checks the filament library on a made-up one: importing orders once each,
 edits that never overwrite someone else's, and stock that is never a
 guess.
+The last parses every script in the page, the viewer and the server, so a
+slip that would stop the page at "Loading the model" fails here first. Then
+load the page in a browser and read its console.
 
 ## Updating three.js
 
