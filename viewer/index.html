@@ -536,7 +536,7 @@ function setOff(list) { for (const r of nodes.values()) r.obj.visible = !list.in
 function changed() { renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow(); }
 
 // ---------- picking, isolate ----------
-let picked = null, isolated = null, preIso = null;
+let picked = null, isolated = null, preIso = null, isoArmed = false;   // armed: Isolate pressed, waiting for a pick
 const tag = $("tag"), isoBtn = $("t-isolate");
 function highlight(rec, on) {
   const seen = new Set();
@@ -548,6 +548,7 @@ function pick(rec, at = null) {
   spot = picked ? at : null; drawSpot();
   if (picked) { highlight(picked, true); for (let r = picked.parent; r; r = r.parent) expanded.add(r.name); }
   if (isolated && picked) isolate(picked);
+  else if (isoArmed && picked) startIsolate();              // Isolate was pressed first: this pick is the part
   renderTree();
   const el = $("picked-row"); if (el) el.scrollIntoView({ block: "nearest" });
   showProps();
@@ -679,11 +680,17 @@ function endIsolate() {
   if (preIso) setOff(preIso); preIso = null; changed();
   if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
-isoBtn.onclick = () => {
-  if (isolated) { endIsolate(); push(); return; }
-  if (!picked) { flash("Pick a part first"); return; }
+// either order: pick a part then press Isolate, or press Isolate then pick a part (in the model or the tree)
+function startIsolate() {
+  isoArmed = false;
   preIso = [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name);
   isoBtn.setAttribute("aria-pressed", "true"); isolate(picked); fit(); push();
+}
+isoBtn.onclick = () => {
+  if (isolated) { endIsolate(); push(); return; }
+  if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); return; }   // pressed again: never mind
+  if (picked) { startIsolate(); return; }
+  isoArmed = true; isoBtn.setAttribute("aria-pressed", "true"); flash("Now pick the part to isolate");
 };
 
 // ---------- views ----------
