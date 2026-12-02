@@ -1,6 +1,6 @@
 {
   "name": "plynth",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "A free, open-source viewer for 3D models built in code by AI agents, to sit alongside your agent's chat: chat on the left, model on the right.",
   "bin": {
     "plynth": "bin/plynth"

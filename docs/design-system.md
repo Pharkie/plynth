@@ -338,10 +338,14 @@ maker's logo: those are their trademarks, and Plynth names the app in words.
 - A change of explode level moves each part in a straight line from where it
   is to its new place, in the same 650 ms and the same easing. Nothing closes
   first, and the explode bar never leaves the screen.
-- While the parts spread, the camera backs off along its line of sight, the
-  target unmoved, so what was in view stays in view and clear of the panels;
-  it comes back in step as they close. If the person orbits, pans or zooms
-  while the parts move, it stops following until the next change.
+- While the camera is the explode's, its distance fits the parts as they are
+  now, along its line of sight with the target unmoved: what was in view with
+  the parts together stays in view and clear of the panels. It moves in step
+  with the parts both ways: out as they spread or a level spreads them further,
+  in as they close or a level or the slider spreads them less. Once the person
+  orbits, pans or zooms, or a view button or undo moves it, the camera is
+  theirs and the explode leaves it alone until the parts are together again.
+  A rebuild's reload keeps it the explode's.
 - Changed parts glow at full strength for two seconds, then fade over three.
 - Play runs the motions in `viewer.json` at their own timing.
 - **With reduced motion** set in the system, the camera and explode jump

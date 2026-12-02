@@ -39,6 +39,13 @@ Claude to run `npx plynth ./out` and open http://localhost:8740 in its browser
 pane. Any other agent works the same way: run `npx plynth ./out` and keep the
 page open beside its chat, in any browser.
 
+The page is meant to be seen in the agent's own browser pane, beside the
+chat, not in a separate browser window. So when an agent runs `plynth`, it
+opens no window: it prints the address, and the agent opens that in its pane.
+It knows an agent runs it from the environment: `CLAUDECODE=1`, which Claude
+Code sets, or `GEMINI_CLI=1`, which Gemini CLI sets. `--open` opens the system
+browser anyway.
+
 ![The example model in Plynth](docs/screenshot.jpg)
 
 ## From the model to what you print
@@ -93,7 +100,8 @@ You need Node 18 or later and a browser.
 npx plynth ./out
 ```
 
-That serves the page on http://localhost:8740 and opens it. `./out` is any
+That serves the page on http://localhost:8740 and opens it, or, when an
+agent runs it, prints the address for the agent's browser pane. `./out` is any
 folder holding an `assembly.glb`, the model, and optionally a `viewer.json`
 for names, finishes and motions. Both files are described below.
 
@@ -241,10 +249,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   for how far and another for how many tree levels open up, from 1 to All:
   1 moves the top-level parts as units, All moves every part and splits a
   body that holds separate solids, such as a set of screws. Hidden parts stay hidden, and
-  Section and Measure work on the exploded parts. As the parts spread, the view
-  backs off just enough to keep what you were looking at in sight, and comes
-  back in as they close. A new level moves each part straight from where it is
-  to its new place.
+  Section and Measure work on the exploded parts. The view keeps what you were
+  looking at in sight: it backs off as the parts spread, and comes back in as
+  they close, or as a lower level or a smaller spread needs less room. Once you
+  orbit, pan or zoom, the view is yours until the parts are together again. A
+  new level moves each part straight from where it is to its new place.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
@@ -325,6 +334,7 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 npx plynth V1=out V2=out/v2   # several folders, with a menu to switch
 PORT=8741 npx plynth out      # another port (the default is 8740)
 npx plynth --no-open out      # serve without opening a browser
+npx plynth --open out         # open the browser, even when an agent runs it
 npx plynth --slicer BambuStudio out   # the app Open in slicer uses
 ```
 
