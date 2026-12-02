@@ -9,9 +9,9 @@
    sizes and the layout. scripts/check-design.mjs checks the page against it before each release.
    Layout: the model fills the window, and the panels float over it in three places that never overlap:
    a left column (Browser or Prints, then Clashes), a right column (the view cube and its buttons, then Help,
-   then the readout) and a bottom stack (the bars and the toolbar). The columns end above the bottom stack, or run
-   beside it where the window is wide enough, and the panels in a column share its height, each scrolling inside
-   itself. The Display menu is a popover: it may cover the panels while it is open. */
+   then the readout, or the print card at its foot) and a bottom stack (the bars and the toolbar). The columns end
+   above the bottom stack, or run beside it where the window is wide enough, and the panels in a column share its
+   height, each scrolling inside itself. The Display menu is a popover: it may cover the panels while it is open. */
 :root {
   /* surfaces and lines */
   --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571; --line: #cdd3da;
@@ -21,6 +21,7 @@
   --warn: #a14a00; --warn-bg: #fff3e0; --warn-line: #f0b46b;     /* needs checking: clashes */
   --measure: #b93a09;                                            /* measured numbers */
   --changed: #0c7a90;                                            /* changed by the last build */
+  --go: #1a7f37; --on-go: #ffffff;                               /* the next step: open the print in your slicer */
   /* marks drawn in the model, the same in both themes */
   --x: #e5484d; --y: #30a46c; --z: #3e63dd;                      /* the axes */
   --plane: #8e4ec6;                                              /* the section plane at an angle */
@@ -41,6 +42,7 @@
     --accent: #4f8ff7; --on-accent: #0b1220;
     --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
     --measure: #ff9a5c; --changed: #4ccce6;
+    --go: #3fb950; --on-go: #0b1220;
     --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
   }
 }
@@ -49,6 +51,7 @@
   --accent: #4f8ff7; --on-accent: #0b1220;
   --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
   --measure: #ff9a5c; --changed: #4ccce6;
+  --go: #3fb950; --on-go: #0b1220;
   --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
 }
 html, body { height: 100%; margin: 0; }
@@ -209,8 +212,6 @@ input[type="number"] { font-family: var(--mono); }
 .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
 .list button span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
 .list .pair span:last-child { color: var(--measure); }        /* how deep: a measured number */
-/* Open in slicer: a small button under the print showing */
-.list button.sm { width: auto; justify-content: flex-start; gap: 6px; padding: 4px 10px; margin: 4px 0 6px 6px; line-height: 1.3; }
 .list button[aria-pressed="true"] span:last-child { color: inherit; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
@@ -229,6 +230,20 @@ input[type="number"] { font-family: var(--mono); }
 #readout dt { font-family: var(--font); color: var(--muted); }
 #readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
 #r-copy { margin: 8px 6px 0; }
+/* the print card: the print showing, its grams and support, and the next step, at the foot of the right column.
+   It takes the height it needs and Help, above it, gives way; in a column too short for both, its grams and support
+   scroll and its title and button stay */
+#colR > #printCard { flex: 0 1 auto; margin-top: auto; padding: 8px; display: flex; flex-direction: column; overflow-y: auto; }
+#printCard > * { flex: none; }
+#printCard .h { color: var(--fg); font-weight: 600; margin: 0 6px; overflow-wrap: anywhere; }
+#printCard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 4px 6px 0; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#printCard dt { color: var(--muted); }
+#printCard dd { margin: 0; overflow-wrap: anywhere; }
+#printCard dd.num { font-family: var(--mono); }
+/* the primary button: the next step, in the go green. One on the page, and only there */
+button.go { flex-direction: row; gap: 8px; min-height: 40px; margin: 12px 6px 6px; padding: 6px 12px; line-height: 1.3; text-align: center; text-wrap: balance;
+  background: var(--go); color: var(--on-go); border-color: transparent; font-weight: 600; }
+button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); border-color: transparent; }
 #units { position: fixed; right: 14px; bottom: 18px; font: var(--fs-s) var(--font); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
   transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
@@ -236,11 +251,11 @@ input[type="number"] { font-family: var(--mono); }
 .shot #hud, .shot #side, .shot #home, .shot #units, .shot #tag { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 @media (max-width: 760px) { #units { display: none; } }
-/* in a narrow column, the readout and Help put each value under its name */
-#readout, #helpPop { container-type: inline-size; }
+/* in a narrow column, the readout, Help and the print card put each value under its name */
+#readout, #helpPop, #printCard { container-type: inline-size; }
 @container (max-width: 270px) {
-  #readout dl, #helpPop dl { grid-template-columns: auto; gap: 0; }
-  #readout dt, #helpPop dt { margin-top: 4px; }
+  #readout dl, #helpPop dl, #printCard dl { grid-template-columns: auto; gap: 0; }
+  #readout dt, #helpPop dt, #printCard dt { margin-top: 4px; }
   #readout dd { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -299,6 +314,11 @@ input[type="number"] { font-family: var(--mono); }
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><dl id="rlist"></dl>
   <button id="r-copy" class="sm" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
+</section>
+<section id="printCard" class="panel" aria-label="The print showing" aria-live="polite" hidden>
+  <div class="ph"><div class="h" id="pc-name"></div><button class="x" type="button" aria-label="Close" title="Back to the assembly (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <dl id="pc-facts"></dl>
+  <button id="pc-open" class="go" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M10 8h4v3l-2 2-2-2zM7 18h10M10 18v-2h4v2"/></svg><span id="pc-open-lb">Open in slicer</span></button>
 </section>
 </div>
 
@@ -2354,7 +2374,8 @@ async function clashesOnLoad() { await runClashes(); clashPill(); }
 
 // ---------- prints: viewer.json's print files, each shown alone, laid as printed on a bed, with its grams and support ----------
 // each is drawn from an STL: the file itself, or the STL of the same name beside a 3MF
-const printBtn = $("t-prints"), printPanel = $("printPanel");
+const printBtn = $("t-prints"), printPanel = $("printPanel"), printCard = $("printCard"), openBtn = $("pc-open");
+let slicer = null;                             // the app Open in slicer opens a print in, from plynth: see below
 const printG = new THREE.Group(); scene.add(printG);
 const printMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 printMat.userData = { kind: "plastic", opacity: 1, transparent: false, depthWrite: true }; mats.push(printMat);
@@ -2362,6 +2383,7 @@ const bed = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMat
 bed.visible = false; scene.add(bed);
 let printing = null, printBack = null;         // the print showing, and the assembly's view to go back to
 const printName = (p) => p.name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const printGrams = (p) => (p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "");
 async function showPrint(p) {
   if (p === printing) p = null;                // the same one again: back to the assembly
   if (p && !printing) {                        // from the assembly: put its tools away and keep its view
@@ -2372,7 +2394,7 @@ async function showPrint(p) {
     if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); }   // no pick to wait for in a print
   }
   const back = printing && !p;
-  printing = p; model.visible = !p;
+  printing = p; model.visible = !p; showCard();
   for (const b of [isoBtn, secBtn, mBtn, exBtn, $("o-clash")]) b.disabled = !!p;
   clashPill();
   playBtn.disabled = !!p || !motion.length;
@@ -2402,26 +2424,35 @@ function showPrints(on) {                      // the list, in the Browser's pla
   for (const p of opts.prints) {
     const b = document.createElement("button"), n = document.createElement("span"), g = document.createElement("span");
     b.type = "button"; b.title = p.file + (p === printing ? ". Click to go back to the assembly" : ""); b.setAttribute("aria-pressed", p === printing);
-    n.textContent = printName(p); g.textContent = p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "";
+    n.textContent = printName(p); g.textContent = printGrams(p);
     b.append(n, g); b.onclick = () => showPrint(p); body.append(b);
-    if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; body.append(t); }
-    if (p === printing && slicer) {
-      const o = document.createElement("button"), name = slicer.label;
-      o.type = "button"; o.className = "sm"; o.innerHTML = OPEN_ICON; o.append(name ? "Open in " + name : "Open in slicer");
-      o.title = `Open ${p.file} in ${name || "the app this computer opens it with"}`;
-      o.onclick = () => openInSlicer(p, o); body.append(o);
-    }
   }
 }
 printBtn.onclick = () => { closePops(); showPrints(printPanel.hidden); };
+// the print card, at the foot of the right column: the print showing, its grams and support, and the next step,
+// Open in the slicer, so the page reads left to right and down: pick it, look at it, open it
+function showCard() {
+  const p = printing;
+  printCard.hidden = !p;
+  if (!p) return;
+  $("pc-name").textContent = printName(p); $("pc-name").title = p.file;
+  const facts = $("pc-facts"); facts.textContent = "";
+  const fact = (k, v, cls = "") => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = k; d.textContent = v; d.className = cls; facts.append(t, d); };
+  if (p.grams != null) fact("Weight", printGrams(p), "num");
+  if (p.support) fact("Support", p.support);
+  facts.hidden = !facts.childElementCount;
+  const name = slicer && slicer.label;
+  openBtn.hidden = !slicer;
+  $("pc-open-lb").textContent = name ? "Open in " + name : "Open in slicer";
+  openBtn.title = `Open ${p.file} in ${name || "the app this computer opens it with"}`;
+}
+openBtn.onclick = () => { if (printing) openInSlicer(printing, openBtn); };
 // Open in slicer: plynth opens the print's file in the app --slicer or viewer.json's "slicer" names, or the system's own
 // for it, since a page cannot start an app. GET open says which app; with no plynth behind the page, there is no button
-const OPEN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-let slicer = null;
 if (!SHOT) ready.then(async () => {
   if (!FOLDER) return;
   try { const r = await fetch("open?f=" + encodeURIComponent(FOLDER), { cache: "no-store" }); if (r.ok) slicer = await r.json(); } catch {}
-  if (slicer && !printPanel.hidden) showPrints(true);
+  if (slicer) showCard();
 });
 async function openInSlicer(p, b) {
   const into = slicer.label ? " in " + slicer.label : "";
@@ -2443,6 +2474,7 @@ const CLOSE = new Map([
   }],
   [clashPanel, () => showClashes(false)],
   [printPanel, () => showPrints(false)],
+  [printCard, () => showPrint(printing)],          // back to the assembly; the list stays
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
   [helpPop, () => showHelp(false)],
