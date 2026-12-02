@@ -61,6 +61,26 @@ Plynth watches them. Point the agent at this README, whose sections on
 running. Each rebuild reloads the page and keeps the camera, the parts you
 hid, the section and the style.
 
+The agent can look at its own work too. After each rebuild it can run
+`plynth shot`, which draws the model to a PNG with nobody at the screen, and
+then open the picture:
+
+```sh
+npx plynth shot ./out                            # writes plynth-iso.png here
+npx plynth shot ./out --view top --out top.png
+npx plynth shot ./out --explode --size 1200x800
+npx plynth shot ./out --isolate knob --view front
+```
+
+`--view` is iso, front, back, left, right, top or underside. `--explode`
+spreads every level of the tree and `--explode=2` two of them. `--isolate`
+shows one part or group, by its name in `assembly.glb` or its label. The
+picture fits whatever shows. `plynth shot` draws with Chrome, Chromium, Edge
+or Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to
+its path if it is somewhere unusual.
+
+To show the agent a place on the model, click it, press C and paste.
+
 ## Why Plynth
 
 There are good viewers already. This is how they compare for one job: looking
@@ -101,12 +121,22 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Section.** Cut across any axis, drag the arrow or type the offset, flip
   the side kept. The cut faces are hatched.
 - **Explode.** Moves the parts out from the centre and back, with a slider
-  for how far. Hidden parts stay hidden, and Section and Measure work on the
-  exploded parts.
+  for how far and a choice of how many tree levels open up: 1 moves the
+  top-level parts as units, All moves every part and splits a body that holds
+  separate solids, such as a set of screws. Hidden parts stay hidden, and
+  Section and Measure work on the exploded parts.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
   the angle between them.
+- **Clashes.** Finds pairs of parts whose solids overlap by more than
+  0.05 mm, from intersecting triangles or one part inside another, and says
+  how deep. Parts that only touch do not count. Both parts of each pair are
+  tinted; click a pair to show only those two. A line on load warns of any.
+- **Point at a spot.** Click a face, an edge or a corner, then press C or
+  Copy reference, for one line to paste into the agent's prompt: the part,
+  what you picked and where, in the model's own millimetres. For example
+  `Panel › top face (+Z) at x 112.0, y 116.0, z 0.0`.
 - **Visual styles.** Shaded, with visible or hidden edges, wireframe and
   X-ray. The grid and origin axes switch on and off, and the grid sits at a
   floor height you choose.
@@ -119,7 +149,12 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   eased between keyframes.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
+- **Pictures for the agent.** `plynth shot` draws the model to a PNG from
+  the command line, so an agent can check its own work.
 - **Follows the build.** Reloads when the model changes and keeps your view.
+- **Shows what changed.** After a rebuild, the parts whose shape or place
+  changed, and any new ones, glow for a few seconds, and a note names them
+  and any that went.
 - **Light and dark** themes follow your system.
 
 ### What it is for
@@ -219,6 +254,7 @@ Every key is optional.
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings |
 | `motions` | none | What Play moves |
+| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`.
