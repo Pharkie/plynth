@@ -140,7 +140,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   0.05 mm, from intersecting triangles or one part inside another, and says
   how deep. Parts that only touch do not count. Both parts of each pair are
   tinted; click a pair to show only those two. A line above the toolbar
-  says how many; click it to show or hide the list.
+  says how many are left to check; click it, or Clashes in Display, to show
+  or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
+  you mark as expected, stay in the list, greyed, and are not counted.
+  Marking a pair is remembered by your browser and copies the line to add
+  to `clash_ok`, since Plynth never writes your files.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -265,10 +269,10 @@ Every key is optional.
 | `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
-| `storage_prefix` | "plynth" | Where the browser saves your light settings |
+| `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
 | `motions` | none | What Play moves |
 | `prints` | none | The print files, for the Prints panel: see below |
-| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
+| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`.
