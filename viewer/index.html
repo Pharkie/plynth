@@ -157,7 +157,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="changes" class="panel note" role="status" title="Click to close" hidden></div>
 <div id="clashNote" class="panel note warn" role="status" title="Show the clashes" hidden></div>
 <div id="expbar" class="panel" hidden>
-  <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0.2" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
+  <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
   <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
 </div>
 <div id="secbar" class="panel" hidden>
@@ -1397,7 +1397,10 @@ function levelChoices() {             // 1 to the tree's depth, then All
   lvIn.value = ex.lv;
 }
 exBtn.onclick = () => { setExplode(!ex.on); push(); };
-exIn.addEventListener("input", () => { ex.k = +exIn.value; showK(); if (ex.on) { ex.anim = null; spread(ex.k); } });
+exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 settled() drops the base, so rebuild it
+  ex.k = +exIn.value; showK();
+  if (ex.on) { ex.anim = null; if (!ex.base) ex.base = explodeBase(); spread(ex.k); }
+});
 exIn.addEventListener("change", () => { if (ex.on) settled(); push(); });
 lvIn.addEventListener("change", () => {
   ex.lv = +lvIn.value;
