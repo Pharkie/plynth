@@ -126,6 +126,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Follows the build.** Reloads when the model changes and keeps your view.
+- **Shows what changed.** After a rebuild, the parts whose shape or place
+  changed, and any new ones, glow for a few seconds, and a note names them
+  and any that went.
 - **Light and dark** themes follow your system.
 
 ### What it is for
