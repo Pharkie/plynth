@@ -35,11 +35,11 @@ These change with the theme, so that text in them passes WCAG AA on a panel.
 |---|---|---|---|---|
 | `--accent` | `#2f6fe0` | `#4f8ff7` | What you act on | Pressed buttons, the focus ring, slider fills, the picked part's row |
 | `--on-accent` | `#ffffff` | `#0b1220` | | Text on the accent |
-| `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon |
+| `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon; a plate's Check lines on the plate card |
 | `--warn-bg`, `--warn-line` | `#fff3e0`, `#f0b46b` | `#3a2c17`, `#8a5a1c` | | The clash line's fill and border |
 | `--measure` | `#b93a09` | `#ff9a5c` | A measured number | The readout's values, a clash's depth |
 | `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild |
-| `--go` | `#1a7f37` | `#3fb950` | The next step: open in your slicer | The fill of Open in slicer on the print card, and nothing else |
+| `--go` | `#1a7f37` | `#3fb950` | The next step: open in your slicer | The fill of Open in slicer on the plate card, and nothing else |
 | `--on-go` | `#ffffff` | `#0b1220` | | Text and icon on the go green |
 
 ### Marks in the model
@@ -58,7 +58,10 @@ These are drawn on the model, so they are the same in both themes.
 
 The script reads these with `css("--token")`. A colour literal in the script
 is allowed only where no meaning is carried: materials, textures and lights,
-the view cube's own drawing, and the neutral edge lines.
+the view cube's own drawing, and the neutral edge lines. A filament's colour
+is the project's data, not the page's: it colours the parts on a plate and
+the swatch beside the filament's name on the plate card, and means only
+"this colour of plastic".
 
 Two pairs share a hue on purpose: Z and the accent are both blue, and the
 accent and `--accent-mark` are one meaning in two forms. Blue is never used
@@ -84,9 +87,15 @@ green says only "this is the next step".
   together. The check fails on anything smaller, and on a size it cannot
   read, so give sizes in px or as a token.
 - A panel's title is its name, in the small capitals above. The readout and
-  the print card are the exceptions: the readout's title is the picked
+  the plate card are the exceptions: the readout's title is the picked
   part's name, in `--fg` and 600 weight, or a hint in `--muted` while nothing
-  is picked, and the print card's is the print's name, the same way.
+  is picked, and the plate card's is the plate's name, or the part picked on
+  it, the same way.
+- **A figure says where it came from.** The plate card's time and filament
+  are Bambu Studio's when it has sliced the plate, and until then a rough
+  figure from the mesh, written "about 1 h 40 min", with a line in `--muted`
+  under them saying which, and why the slicer's are not there yet. In a list
+  a rough figure has a `~`.
 
 ## Spacing and corners
 
@@ -109,18 +118,23 @@ list stays short.
 | Kind | Looks | Where |
 |---|---|---|
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights |
-| Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the print card: the only one on the page |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice every plate again |
+| Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG and Help, under the view cube |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings and Help, under the view cube |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
-| List row | Words left, a number right | Clashes, Prints |
+| List row | Words left, a number right | Clashes, Plates; a plate's parts under it, indented 16 px more |
 
 A **chip** is the 10 px swatch inside a small button that names its colour:
-an axis on Flat, Front and Side, violet and slanted on Face.
+an axis on Flat, Front and Side, violet and slanted on Face. On the plate
+card a chip before a filament's name shows its colour.
 
-**The toolbar holds at most seven tools, and Prints** when the build lists
+**Settings** are a label in `--muted` over its control, full width, since a
+printer's or a process's name is long and the column narrow. A change is
+saved as it is made, with a line under them saying so; there is no Save.
+
+**The toolbar holds at most seven tools, and Plates** when the build lists
 print files. A new tool goes in the Display menu, or replaces one.
 
 States, the same on every kind:
@@ -139,14 +153,15 @@ States, the same on every kind:
 The model fills the window. Panels float over it in three places, and
 nothing that stays open overlaps anything else that stays open:
 
-- **The left column:** the Browser, or Prints in its place, then Clashes.
-- **The right column:** the view cube and its buttons, then Help, then the
-  readout. In Prints, the print card sits at its foot in the readout's place
-  (nothing can be picked in a print): the print showing, its grams and
-  support, and Open in slicer. It takes the height it needs and Help gives
-  way; in a column too short for both, its grams and support scroll and its
-  title and button stay. The page reads left to right and down: pick a print
-  in the list, look at it in the middle, open it at the bottom right.
+- **The left column:** the Browser, or Plates in its place, then Clashes.
+- **The right column:** the view cube and its buttons, then Help and the
+  project settings, then the readout. In Plates, the plate card sits at its
+  foot in the readout's place: the plate showing, or the part picked on it,
+  its time, filament and settings, and Open in slicer. It takes the height
+  it needs and the panels above give way; in a column too short for all,
+  its facts scroll and its title and button stay. The page reads left to
+  right and down: pick a plate in the list, look at it in the middle, open
+  it at the bottom right.
 - **The bottom stack:** the note after a rebuild, the clash line, the explode
   bar, the section bar, then the toolbar.
 
@@ -180,7 +195,7 @@ One icon per meaning, and one meaning per icon:
 
 | Icon | Means |
 |---|---|
-| × | Close a panel, or stop what it does (Section, Explode; the print card goes back to the assembly) |
+| × | Close a panel, or stop what it does (Section, Explode; the plate card lets go of the part picked, then goes back to the assembly) |
 | Bin | Delete. Nothing in Plynth deletes today; anything that does gets the bin, never the × |
 | Chevron | Fold or unfold: right when folded, down when open |
 | Camera | Save the view as an image |
@@ -191,11 +206,12 @@ One icon per meaning, and one meaning per icon:
 | House | Home view |
 | Warning triangle | Needs checking |
 | Two squares | Copy |
-| A printer: a box with a nozzle over a print on its bed | Open the print in your slicer |
+| A printer: a box with a nozzle over a print on its bed | Open the plate in your slicer |
+| Cog | Project settings: the printer and its bed |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
-Prints) each mean their tool and appear nowhere else. The printer is boxed so
-it reads apart from Prints' bare nozzle. Never draw a slicer's or a printer
+Plates) each mean their tool and appear nowhere else. The printer is boxed so
+it reads apart from Plates' bare nozzle. Never draw a slicer's or a printer
 maker's logo: those are their trademarks, and Plynth names the app in words.
 
 ## Motion
@@ -252,6 +268,7 @@ takes a colour literal that cannot be a token, with the reason.
 
 The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
 480 px wide, in light and dark, with the Browser, Clashes, Help, the readout
-and both bars open, then again with the Display menu open, then in Prints
-with a print showing, with Help open and without a slicer server behind the
-page, and read every one.
+and both bars open, then again with the Display menu open, then in Plates
+with a plate showing, a part picked on it and the project settings open,
+with Help open and without a slicer server behind the page, and read every
+one.
