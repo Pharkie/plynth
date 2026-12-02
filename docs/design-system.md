@@ -8,6 +8,9 @@ this file does not cover, add the rule here in the same change.
 `node scripts/check-design.mjs` checks the parts a script can check. The rest
 is checked by looking: see the end of this file.
 
+The name, the logo, the favicon and the lines Plynth uses to describe itself
+are in [brand.md](brand.md).
+
 ## Colour
 
 Every colour on the page comes from a token in `:root`. A colour with a
@@ -63,6 +66,10 @@ is the project's data, not the page's: it colours the parts on a plate and
 the swatch beside the filament's name on the plate card and before a
 plate's name in the list, and means only "this colour of plastic". A
 colour that is not known is a hatched swatch, never a guessed one.
+
+`--accent` is also the brand's blue: the cube in the plinth mark and the
+full stop in the logo are the same two values. Change one and the other
+changes in the same commit ([brand.md](brand.md)).
 
 Two pairs share a hue on purpose: Z and the accent are both blue, and the
 accent and `--accent-mark` are one meaning in two forms. Blue is never used
