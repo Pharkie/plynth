@@ -15,7 +15,13 @@
 //   5. a plate's 3MF does not carry each part's own settings, the printer, process and filament, and the moves
 //      the plan gives (read back from the ZIP, not from what was meant to go in);
 //   6. with Bambu Studio installed: its own slice of that 3MF does not put support where the 3MF asks for it, or
-//      keep the parts where the plan put them.
+//      keep the parts where the plan put them;
+//   7. a plate holds parts of different filaments where no one part needs them all, whatever the printer's filament
+//      slots (1, no changer; 4, one AMS); a part needing more filaments than the slots is not flagged, with where to
+//      change by hand when its filaments never share a layer; a plate the project fills with two filaments is not
+//      said so; or a plate that would fit beside one before it does not say why it is a plate of its own;
+//   8. the plates are not numbered 1 to N as listed, and the print tests 1 to M, or "2", "plate 2" and "test 1" do
+//      not find those plates.
 // Plain Node, no dependencies.
 import fs from "node:fs";
 import os from "node:os";
@@ -100,6 +106,67 @@ plan = P.planPlates({ prints: Object.keys(v3).map((k) => ({ name: k, file: k + "
   settings, footprint: (n) => P.footprintOf(box(...v3[n])) });
 check(plan.plates.length === 1 && plan.plates[0].parts.length === 5 && !plan.plates[0].warnings.length,
   `1: the V3 panel plate's five parts went on ${plan.plates.length} plates: ${plan.plates.map((p) => p.name + ": " + p.parts.map((x) => x.name).join(" ")).join("; ")}`);
+
+// ---------- 7: one filament a plate, and why each plate is its own ----------
+{
+  // bodies' heights: the two-filament cap's share its first layers; the sign's three are stacked; the parrot's eight
+  // stand side by side
+  const tall = { cap: [[0, 8], [0, 0.6]], sign: [[0, 2], [2, 3], [3, 4]], parrot: Array.from({ length: 8 }, () => [0, 12]) };
+  const sz = { a: [60, 40, 10], b: [50, 40, 10], red: [40, 40, 10], fine: [40, 40, 4], cap: [36, 18, 8], sign: [80, 40, 4], parrot: [80, 40, 12], pin: [8, 40, 8], pcap: [16, 16, 6], t: [20, 20, 3] };
+  const fpB = (n) => ({ ...P.footprintOf(box(...sz[n])), bodies: (tall[n] || [[0, sz[n][2]]]).map(([z0, z1]) => ({ z0, z1 })) });
+  const pf = (colour, material = "PETG") => ({ material, colour });
+  const eight = ["red", "orange", "yellow", "green", "light blue", "blue", "purple", "white"];
+  const prs = [
+    { name: "a", file: "a.stl", filament: pf("black") }, { name: "b", file: "b.stl", filament: pf("black") },
+    { name: "red", file: "red.stl", filament: pf("red") },
+    { name: "fine", file: "fine.stl", filament: pf("black"), settings: { layer_height: 0.12 } },
+    { name: "cap", file: "cap.3mf", filaments: [pf("black"), pf("white")] },
+    { name: "sign", file: "sign.3mf", filaments: [pf("black", "PLA"), pf("white", "PLA"), pf("red", "PLA")] },
+    { name: "parrot", file: "parrot.3mf", filaments: eight.map((c) => pf(c, "PLA")) },
+    { name: "pin", file: "pin.stl", filament: pf("black"), plate: "Hinge set" }, { name: "pcap", file: "pcap.stl", filament: pf("red", "PLA"), plate: "Hinge set" },
+    { name: "t", file: "t.stl", filament: pf("white"), test: true },
+  ];
+  const planWith = (slots) => P.planPlates({ prints: prs, settings: { bed: [256, 256], spacing: 5, slots }, footprint: fpB });
+  for (const slots of [1, 4]) {
+    const pl = planWith(slots), ons = (n) => pl.plates.find((q) => q.parts.some((x) => x.name === n));
+    check(pl.slots === slots, `7: planned with ${slots} filament slots, the plan says ${pl.slots}`);
+    for (const q of pl.plates) {
+      const keys = new Set(q.filaments.map((f) => f.key));
+      const one = q.parts.find((x) => [...keys].every((k) => x.filaments.some((f) => f.key === k)));
+      if (q.name === "Hinge set") check(q.warnings.some((w) => /black PETG and red PLA on one plate/.test(w)), `7: the project's Hinge set holds two filaments and says nothing (${slots} slots)`);
+      else check(keys.size < 2 || one, `7: ${q.name} holds ${[...keys].join(", ")}, and no one part needs them all (${slots} slots)`);
+      if (one && keys.size > slots) check(q.changes.some((c) => c.part === one.label), `7: ${one.label} needs ${keys.size} filaments, the printer holds ${slots}, and it is not flagged`);
+      if (keys.size <= slots) check(!q.changes.length, `7: ${q.name} is flagged for a change by hand with ${slots} slots: ${JSON.stringify(q.changes)}`);
+    }
+    check(ons("a") === ons("b") && ons("a") !== ons("red") && ons("a") !== ons("cap") && ons("a") !== ons("fine"), `7: the black parts do not have a plate of their own (${slots} slots)`);
+    const sign = ons("sign"), parrot = ons("parrot"), cap = ons("cap");
+    if (slots === 1) {
+      const c = sign.changes[0];
+      check(c && c.by_hand && c.by_hand.map((x) => x.at_mm).join() === "2,3" && c.by_hand[0].filament === "white PLA",
+        `7: the sign's stacked filaments, one slot, should change by hand at 2 and 3 mm: ${JSON.stringify(c)}`);
+      check(cap.changes[0] && cap.changes[0].shared && cap.changes[0].shared.join() === "0,0.6", `7: the cap's two filaments share 0 to 0.6 mm, said as ${JSON.stringify(cap.changes[0])}`);
+    } else {
+      check(!sign.changes.length && !cap.changes.length, "7: the sign and the cap fit in four slots, and are flagged");
+      check(parrot.changes[0] && parrot.changes[0].need === 8 && parrot.changes[0].shared, `7: the eight-colour parrot in four slots is not said to share layers: ${JSON.stringify(parrot.changes)}`);
+    }
+    // why each is its own: the red part would fit beside the black ones; the fine one differs only in its layers
+    const w = (n) => ons(n).why_separate || {};
+    const before = (n) => pl.plates.slice(0, pl.plates.indexOf(ons(n))).map((q) => q.name);
+    check(w("red").why === "filament" && before("red").includes(w("red").fits_on) && /Own plate: red PETG/.test(w("red").text), `7: the red plate does not say it is its own for its filament: ${JSON.stringify(w("red"))}`);
+    check(w("fine").why === "settings" && /layer height 0\.12/.test(w("fine").text), `7: the fine plate does not say it is its own for its layer height: ${JSON.stringify(w("fine"))}`);
+    check(w("t").why === "test", `7: the test plate does not say it is a test: ${JSON.stringify(w("t"))}`);
+  }
+}
+
+// ---------- 8: the numbers a person and an agent call the plates by ----------
+{
+  const pl = P.planPlates({ prints, declared: [{ name: "Top", filament: { material: "PETG", colour: "white" } }], settings, footprint: fp });
+  const real = pl.plates.filter((q) => !q.test), tests = pl.plates.filter((q) => q.test);
+  check(real.map((q) => q.number).join() === real.map((_, i) => i + 1).join() && tests.map((q) => q.number).join() === tests.map((_, i) => i + 1).join(),
+    `8: the plates are numbered ${real.map((q) => q.number)} and the tests ${tests.map((q) => q.number)}`);
+  check(P.findPlate(pl.plates, "2") === real[1] && P.findPlate(pl.plates, "Plate 2") === real[1] && P.findPlate(pl.plates, "test 1") === tests[0]
+    && P.findPlate(pl.plates, real[0].name) === real[0] && P.findPlate(pl.plates, "99") === null, "8: a plate is not found by its number, or its name");
+}
 
 // ---------- 4: the rough estimate of a 20 x 20 x 10 box ----------
 // at the defaults: walls 80 mm round x 2 x 0.45 x 0.2 on 50 layers, 8 layers of the rest solid, 15% of the rest infill

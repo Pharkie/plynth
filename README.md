@@ -46,8 +46,14 @@ page open beside its chat, in any browser.
 A project of twenty print files rarely needs twenty prints. Press **Plates**
 and the assembly gives way to the plates you will actually print: the parts
 grouped onto the fewest beds of your printer, kept apart only where they
-must be. Parts in different filaments go on different plates, and a test
-print gets a plate of its own, so it stays quick. Pick a plate in the list
+must be. Parts in different filaments go on different plates, since every
+filament change costs purge and time, and a test print gets a plate of its
+own, so it stays quick. The plates are numbered, so "plate 2" means the
+same plate to you, the page and your agent, and the toolbar button says
+how many there are. Each plate in the list shows its filament's colour,
+and a plate that would have fitted beside another says why it did not:
+"Own plate: blue PETG". Print tests and the files on no plate are in
+sections of their own, closed until you open them. Pick a plate in the list
 at the top left and it sits on your printer's bed in the middle, every part
 laid the way it prints.
 
@@ -69,6 +75,10 @@ each plate in the background, out of sight, and the card swaps to Bambu
 Studio's own figures when they arrive. The rough figures are scaled to what
 Bambu Studio has said about your project before, so they get closer the
 more you print.
+
+If you keep a filament library (below), the card also says whether you
+have the plate's filament: "In stock: 2 reels", "Not in stock", or "No
+match" with the closest reel you own when only a near colour is there.
 
 When the plate looks right, the green **Open in Bambu Studio** opens it
 there with its parts in place and its printer, process, filament and support
@@ -267,6 +277,10 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   settings: a rough figure at once, then Bambu Studio's own, sliced in the
   background. A green button opens the plate in Bambu Studio with all of
   that already set.
+- **Filament library.** The reels you own, kept in one file for every
+  project, with each reel's colour, brand, price, link, date bought and how
+  much is left. The spool button by the view cube opens it beside the
+  plates, and each plate's card says whether its filament is in stock.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Pictures.** Save the view as a PNG with the camera button by the view
@@ -288,8 +302,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 ### What it is not
 
 - An editor. It never changes your model. The only files it writes are its
-  own: the project settings in `plynth.json`, and each plate's 3MF in a
-  `plates` folder beside the model.
+  own: the project settings in `plynth.json`, each plate's 3MF in a
+  `plates` folder beside the model, and your filament library.
 - A file importer. It reads the glTF your build writes, and the STLs of the
   print files it lists, not STEP or 3MF.
 - A slicer. It lays out the plates and asks Bambu Studio how long they take;
@@ -332,13 +346,17 @@ Before a release, run the checks:
 ```sh
 node scripts/check-design.mjs
 node scripts/check-plates.mjs
+node scripts/check-filaments.mjs
 ```
 
 The first fails on a colour that is not one of the page's tokens, text under
 11 px, and a panel with no way to close it. The second checks the plates:
-nothing overlapping or off the bed, a test alone, a plate's 3MF carrying each
-part's own settings, and, where Bambu Studio is installed, Bambu Studio
-reading them.
+nothing overlapping or off the bed, a test alone, one filament a plate
+unless a part needs more, a plate's 3MF carrying each part's own settings,
+and, where Bambu Studio is installed, Bambu Studio reading them. The third
+checks the filament library on a made-up one: importing orders once each,
+edits that never overwrite someone else's, and stock that is never a
+guess.
 
 ### Updating three.js
 
@@ -451,7 +469,21 @@ point on the bed. Every other key is optional:
 
 Where the prints name no plate, Plynth puts together those of the same
 filament and plate settings and packs them onto as few plates as fit. A
-plate in `plates` adds what the whole plate shares:
+plate holds more than one filament only when a part on it needs them, such
+as a cap with an inlaid icon, and never just to save a plate. When a part
+needs more filaments than the printer holds at once (`filament_slots` in
+plynth.json), its plate says so, and says where to change filament by hand
+if its filaments never share a layer: "change filament by hand: white PLA
+at 2 mm". A plate the project fills with parts of different filaments is
+flagged too.
+
+Each plate says why it is a plate of its own, as `why_separate` in
+`plynth plates --json`: its filament, its settings, the project's choice, a
+test, or no room. Where its parts would have fitted on a plate above it,
+`fits_on` names that plate, and the list shows the reason under the plate's
+name.
+
+A plate in `plates` adds what the whole plate shares:
 
 ```json
 "plates": [{"name": "Panel", "filament": {"material": "PETG", "colour": "black"}, "note": "The top"}]
@@ -478,6 +510,7 @@ version of a project.
   "plate_type": "Textured PEI Plate",
   "filaments": {"PETG": "Generic PETG"},
   "spacing": 6,
+  "filament_slots": 4,
   "slicer": "BambuStudio"
 }
 ```
@@ -489,6 +522,7 @@ version of a project.
 | `plate_type` | The build plate Bambu Studio slices for |
 | `filaments` | The Bambu Studio filament profile for each material; without one, a generic one |
 | `spacing` | The gap between parts on a plate, in mm |
+| `filament_slots` | How many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more. Without it, 4 for an X1 Carbon, X1 or X1E, which come with an AMS, and 1 for any other printer |
 | `slicer` | As viewer.json's |
 | `plates` | Plates, as in viewer.json, which win over the build's: where a plate's parts were moved by hand |
 
@@ -497,6 +531,74 @@ window, for the settings and for each plate's time and filament, and keeps
 each answer until the plate changes. It writes each plate's 3MF into
 `plates/` beside the model, as a Bambu Studio project with those settings
 in it.
+
+## Filament library
+
+The reels of filament you own, in one file that every project reads:
+`~/.config/plynth/filaments.json` (under `XDG_CONFIG_HOME` if you set it,
+`%APPDATA%\plynth` on Windows, or wherever `PLYNTH_FILAMENTS` points). The
+spool button by the view cube opens the Filaments panel, which lists the
+reels by material and edits them: how much is left, the details of each,
+adding a reel and removing one. Each plate's card says whether its filament
+is in the library. Your agent can read and edit the same file, directly or
+with `plynth filaments`:
+
+```sh
+plynth filaments                          # the reels, by material
+plynth filaments --json                   # the same, for a script
+plynth filaments set ID left=40           # change a reel
+plynth filaments add material=PETG colour=Black hex=#1A1A1A
+plynth filaments remove ID
+plynth filaments --import ORDERS.json     # add the reels a list of orders brought
+```
+
+The file is a list of reels. Every field is optional, and Plynth keeps any
+it does not know:
+
+```json
+{
+  "reels": [
+    {"id": "r1a2b3c4d", "material": "PETG", "colour": "Black", "hex": "#1A1A1A",
+     "brand": "Acme", "product": "Matte PETG", "price": 11.89, "currency": "GBP",
+     "link": "https://example.com/black-petg", "bought": "2026-11-27",
+     "left": 60, "weight": 1000, "notes": "Opened for the panel"}
+  ]
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | Plynth gives each reel one when it first writes the file |
+| `material` | PLA, PETG and so on. PLA+ counts as PLA when matching a plate |
+| `colour` | The colour's name, as on the reel |
+| `hex` | Its colour as `#rrggbb`, or a list of them for a reel of more than one colour |
+| `pattern` | With a list of colours: `"bands"` for colours side by side, such as a tri-colour silk, or `"gradient"` for one that fades along the reel |
+| `brand`, `product` | Who made it and what they call it |
+| `price`, `currency` | What it cost, and `GBP`, `EUR`, `USD` and so on |
+| `link` | Where to buy it again |
+| `bought` | The date, as `2026-11-27` |
+| `left` | How much is left, 0 to 100 per cent, or `null` when not known |
+| `weight` | Grams of filament on it when new; 1000 if not given |
+| `notes`, `source` | Anything else, and where the entry came from |
+
+A plate's filament is in stock when a reel has the same material and either
+the same colour name or a shade within 5 in CIELAB, which is about twice
+the smallest difference the eye can see. A reel that is used up (`left`
+0) does not count. A reel of several colours matches only by its name.
+Anything less certain is "No match", with the closest reel named, so the
+card never claims stock it cannot be sure of.
+
+`--import` takes a list of orders, `{"orders": [...]}` or a plain list,
+each with `bought`, `link`, `price`, `currency`, `brand`, `product`,
+`material`, `colour` and `qty`. It adds one reel for each reel bought, with
+how much is left unknown, and never adds the same one twice, even after
+you remove it: each is known by its link, date and place in the order. A
+pack of two colours, "Luminous blue/green (2 kg)", becomes two 1 kg reels
+at half the price each. A reel of several colours, "Red, blue and green
+(tri-colour silk)", stays one reel, its swatch in three bands, and "grey
+to white (gradient)" is one reel whose swatch fades. A colour name with no
+colour word Plynth knows gets no `hex`, and its swatch is hatched until you
+give one.
 
 ## Like this project?
 

@@ -8,8 +8,13 @@
 //   3. nothing: plynth puts together prints of the same filament and plate settings, never a test with anything,
 //      and packs each group onto the fewest plates.
 // A print with "plate": false is not printed, and is listed as such.
+// One filament a plate: a filament change costs purge and time, and some printers cannot change at all. A plate holds
+// more than one only where one part needs them, and a part needing more than the printer holds at once (its filament
+// slots, 1 with no changer) is said so, with where to change by hand when that can work. A plate the project fills
+// with parts of different filaments is said so too. Each plate says why it is a plate of its own.
 
 export const EDGE = 2;                 // mm a part keeps from the bed's edge
+export const SLOTS = 1;                // filaments the printer holds at once, unless the project's settings say: no changer
 export const SPACING = 6;              // mm between parts, unless the project's settings say otherwise
 export const DEFAULT_BED = [256, 256];
 
@@ -25,7 +30,10 @@ export const colourHex = (c) => (!c ? null : /^#[0-9a-f]{6}$/i.test(c) ? c.toUpp
 // a colour in plain words: the nearest of these, in CIELAB, the space where distance is what the eye sees
 const NAMES = { black: "#1A1A1A", "dark grey": "#555555", grey: "#8C8C8C", "light grey": "#C8C8C8", white: "#F5F5F5", red: "#C8282D",
   orange: "#F07D1E", yellow: "#F5DC32", green: "#2DA050", blue: "#2D50B4", "light blue": "#50A0E6", purple: "#7D3CA0", pink: "#F08CB4",
-  brown: "#8C5A32", beige: "#E6D2B4", gold: "#D2AA46" };
+  brown: "#8C5A32", beige: "#E6D2B4", gold: "#D2AA46", teal: "#00897B", navy: "#1F2A5C", "dark green": "#1E5A32", "dark red": "#7A1E1E",
+  "light green": "#8CD278" };
+// how far apart two colours look: the distance in CIELAB, about 2.3 the least the eye tells apart
+export const colourDistance = (h1, h2) => { const a = lab(h1), b = lab(h2); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
 const lab = (h) => {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
@@ -51,11 +59,12 @@ export function filamentOf(f) {
   }
   if (typeof f === "string") return { material: null, colour: null, hex: null, profile: null, label: f, key: f.trim().toLowerCase() };
   const material = f.material || null, profile = f.profile || null, given = f.colour || f.color || null;
-  const hex = f.hex || colourHex(given), colour = given && /^#/.test(given) && hex ? colourName(hex) : given;
+  const hex = f.hex || colourHex(given), byHex = !!(given && /^#/.test(given) && hex), colour = byHex ? colourName(hex) : given;
   const label = f.label || (material ? (colour ? `${colour} ${material}` : `${material}, colour not set`) : colour ? `${colour}, material not set` : "Filament not set");
-  // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart
-  return { material, colour, hex, profile, label, fromModel: !!f.fromModel,
-    key: [material, colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
+  // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart; a
+  // colour given only as #rrggbb is that shade, so two greens in two shades are two filaments, not one "green"
+  return { material, colour, hex, profile, label, fromModel: !!f.fromModel, nameFromHex: byHex || undefined,
+    key: [material, byHex ? hex : colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
 }
 // a filament with no colour takes the part's colour in the model, as the page draws it: what is seen is what prints
 export function withModelColour(f, hex) {
@@ -163,10 +172,10 @@ const ORDERS = [(a, b) => b.w * b.d - a.w * a.d, (a, b) => Math.max(b.w, b.d) - 
 const WAYS = ["bssf", "blsf", "baf", "bl", "bssf-r", "bl-r"];
 // A few items are tried in every order, since one plate's worth is where a good fit matters most
 const perms = (xs) => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])));
-export function packAll(items, newBin, maxBins = Infinity) {
+export function packAll(items, newBin, maxBins = Infinity, quick = false) {
   let best = null;
   const tie = (a, b) => (a.key < b.key ? -1 : 1);
-  const orders = items.length <= 6 ? perms(items) : ORDERS.map((o) => items.slice().sort((a, b) => o(a, b) || tie(a, b)));
+  const orders = items.length <= 6 && !quick ? perms(items) : ORDERS.map((o) => items.slice().sort((a, b) => o(a, b) || tie(a, b)));
   // the first part placed may also be held square or turned, since where the biggest goes decides the rest
   for (const seq of orders) for (const how of WAYS) for (const lead of ["free", "square", "turned"]) {
     const bins = [], at = [], lost = [];
@@ -201,12 +210,14 @@ export function packAll(items, newBin, maxBins = Infinity) {
 
 // ---------- the plan ----------
 // prints: viewer.json's list. declared: plates from plynth.json, then viewer.json (the first of a name wins).
-// settings: plynth.json's {bed, exclude, spacing}. footprint(name): the print's footprint as laid, or null if its
-// file cannot be read. modelColour(name): the part's colour in the model as #rrggbb, or null. Returns
-// { plates, unplaced, bed, exclude, spacing }
+// settings: plynth.json's {bed, exclude, spacing, slots}. footprint(name): the print's footprint as laid, or null if
+// its file cannot be read, with its bodies' heights ({z0, z1} each, from its bottom) where they are known.
+// modelColour(name): the part's colour in the model as #rrggbb, or null. Returns
+// { plates, unplaced, bed, exclude, spacing, slots }
 export function planPlates({ prints = [], declared = [], settings = {}, footprint, modelColour = () => null }) {
   const bed = Array.isArray(settings.bed) && settings.bed.length === 2 && settings.bed.every((v) => +v > 0) ? settings.bed.map(Number) : DEFAULT_BED;
   const spacing = Number.isFinite(+settings.spacing) && +settings.spacing >= 0 ? +settings.spacing : SPACING;
+  const slots = Number.isInteger(+settings.slots) && +settings.slots >= 1 ? +settings.slots : SLOTS;
   // the bed's no-go areas, such as a Bambu printer's flow calibration corner: [[x0, y0], [x1, y1]] each
   const exclude = (Array.isArray(settings.exclude) ? settings.exclude : []).filter((r) => Array.isArray(r) && r.length === 2)
     .map(([[a, b], [c, d]]) => ({ x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), d: Math.abs(d - b) }));
@@ -279,7 +290,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     const got = packAll(later.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })),
       (i) => (i === 0 ? first.clone() : new Bin(area, keepOut)));
     pl.bin = got.bins[0] || first;
-    got.bins.forEach((b, i) => { if (i) { const q = newPlate(`${dp.name} ${i + 1}`, "declared", { note: dp.note || null, declaredSettings: sortObj(dp.settings) }); q.bin = b; extra.push(q); } });
+    got.bins.forEach((b, i) => { if (i) { const q = newPlate(`${dp.name} ${i + 1}`, "declared", { note: dp.note || null, declaredSettings: sortObj(dp.settings), spillOf: dp.name }); q.bin = b; extra.push(q); } });
     for (const a of got.at) addPart(a.i ? extra[a.i - 1] : pl, byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
     for (const k of got.lost) pl.warnings.push(`${printName(byName.get(k))}: no room on a plate`);
   }
@@ -298,17 +309,26 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     else if (p.test) { key = "test:" + p.name; name = printName(p); how = "test"; }
     else {
       key = "auto:" + p.filaments.map((f) => f.key).join("+") + "|" + JSON.stringify(p.plateSettings);
-      name = p.filaments.map((f) => f.label).join(" and "); how = "grouped";
+      name = p.filaments.length <= 2 ? p.filaments.map((f) => f.label).join(" and ") : `${printName(p)}, ${p.filaments.length} filaments`; how = "grouped";
+      const own = settingWords(p.plateSettings).map(([k, v]) => `${k.toLowerCase()} ${v}`);
+      if (own.length) name += ", " + own.join(", ");
     }
     if (!groups.has(key)) groups.set(key, { name, how, prints: [] });
     groups.get(key).prints.push(p);
+  }
+  // two groups of one name, two shades of "green" say: each named with its shade as well
+  const named = new Map();
+  for (const g of groups.values()) if (g.how === "grouped") named.set(g.name, (named.get(g.name) || 0) + 1);
+  for (const g of groups.values()) if (g.how === "grouped" && named.get(g.name) > 1) {
+    const shades = g.prints[0].filaments.map((f) => f.hex).filter(Boolean);
+    if (shades.length) g.name += " " + shades.join(", ");
   }
   const order = { named: 0, grouped: 1, test: 2 };
   for (const g of [...groups.values()].sort((a, b) => order[a.how] - order[b.how])) {
     const got = packAll(g.prints.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })), () => new Bin(area, keepOut));
     const mine = got.bins.map((b) => { const q = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); q.bin = b; return q; });
     for (const a of got.at) addPart(mine[a.i], byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
-    if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; });
+    if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; if (i) pl.spillOf = `${g.name} 1`; });
   }
   // each plate: centred on the bed where it can be, and what it prints with
   const names = new Map();
@@ -318,6 +338,21 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     const fil = new Map();
     for (const x of pl.parts) for (const f of x.sliceAs || x.filaments) if (!fil.has(f.key)) fil.set(f.key, f);
     pl.filaments = [...fil.values()];
+    // a part that needs more filaments than the printer holds at once: said so, with where to change by hand if that
+    // can work; and a plate whose parts are in different filaments where no one part needs them all
+    pl.changes = [];
+    for (const x of pl.parts) {
+      const fs = x.sliceAs || x.filaments;
+      if (needs(fs) <= slots) continue;
+      const c = changePlan(fs, (fp(x.name) || {}).bodies, slots);
+      pl.changes.push({ part: x.label, ...c });
+      pl.warnings.push(`${x.label}: ${c.text}`);
+    }
+    const known = pl.filaments.filter(sure);
+    if (known.length > 1 && !pl.parts.some((x) => known.every((f) => (x.sliceAs || x.filaments).some((g) => g.key === f.key))))
+      pl.warnings.push(`${listOf(known.map((f) => f.label))} on one plate, ` + (known.length > slots
+        ? `and the printer holds ${slots} filament${slots === 1 ? "" : "s"} at once`
+        : "and no part needs more than one: each change costs purge and time"));
     // the whole plate's settings: the declaration's, then its prints', and a clash between two prints is named
     const s = { ...(pl.declaredSettings || {}) };
     for (const x of pl.parts) for (const [k, v] of Object.entries(byName.get(x.name).plateSettings)) {
@@ -338,9 +373,90 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     let id = slug(pl.name), k = 2;
     while (names.has(id)) id = slug(pl.name) + "-" + k++;
     names.set(id, pl); pl.id = id;
-    delete pl.bin; delete pl.declaredSettings; delete pl.fixed;
   }
-  return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: exclude.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing };
+  // why each plate is a plate of its own, against the plates before it in the list
+  const live = plates.filter((p) => p.parts.length);
+  const fitsWith = (a, b) => {
+    const xs = [...a.parts, ...b.parts].map((x) => ({ key: x.name + "@" + (a.parts.includes(x) ? "a" : "b"), w: fp(x.name).w + spacing, d: fp(x.name).d + spacing }));
+    if (xs.reduce((t, x) => t + x.w * x.d, 0) > area.w * area.d) return false;
+    const got = packAll(xs, () => new Bin(area, keepOut), 1, true);
+    return !got.lost.length;
+  };
+  live.forEach((a, i) => { a.why_separate = whySeparate(a, live.slice(0, i).filter((b) => !b.test), fitsWith); });
+  // numbered as listed, the plates 1 to N and the print tests 1 to M, so "plate 2" means one plate to the person, the
+  // page and the agent
+  let np = 0, nt = 0;
+  for (const pl of plates) pl.number = pl.test ? ++nt : ++np;
+  for (const pl of plates) { delete pl.bin; delete pl.declaredSettings; delete pl.fixed; delete pl.spillOf; }
+  return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: exclude.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing, slots };
+}
+// a filament the project has said, rather than one not set, not agreed, or a material with no colour
+const sure = (f) => !!f.key && f.agreed !== false && !(f.material && !f.colour);
+// how many filaments a part needs at once: its filaments, each not yet known counted as one of its own
+const idOf = (f, i) => (!f.key || f.key === "not-agreed|filament not agreed yet" ? "?" + i : f.key);
+export const needs = (fs) => (fs.length < 2 ? fs.length : new Set(fs.map(idOf)).size);
+const listOf = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+const mm = (v) => (Math.round(v * 100) / 100).toString();
+// a part that needs more filaments than the printer holds: whether it can print with changes by hand, from its bodies'
+// heights (body i in filament i, the last for any more), and where. {need, slots, by_hand: [{at_mm, filament}] | null,
+// shared: [z0, z1] | null, text}
+export function changePlan(fs, bodies, slots) {
+  const ids = fs.map(idOf);
+  const span = new Map();
+  if (Array.isArray(bodies) && bodies.length >= new Set(ids).size)
+    bodies.forEach((b, i) => { const k = ids[Math.min(i, ids.length - 1)], r = span.get(k); span.set(k, r ? [Math.min(r[0], b.z0), Math.max(r[1], b.z1)] : [b.z0, b.z1]); });
+  const need = new Set(ids).size, held = `the printer holds ${slots} filament${slots === 1 ? "" : "s"} at once`;
+  const label = (k) => fs[ids.indexOf(k)].label;
+  if (span.size !== need) return { need, slots, by_hand: null, shared: null, text: `${need} filaments, and ${held}` };
+  const iv = [...span].map(([k, [z0, z1]]) => ({ k, z0, z1 })).sort((a, b) => a.z0 - b.z0 || a.z1 - b.z1);
+  // the most that share a layer: two share one when each starts below where the other ends
+  let most = 0, at = null;
+  for (const s of iv) {
+    const on = iv.filter((t) => t.z0 <= s.z0 + 1e-6 && t.z1 > s.z0 + 0.01);
+    if (on.length > most) { most = on.length; at = [s.z0, Math.min(...on.map((t) => t.z1))]; }
+  }
+  if (most > slots)
+    return { need, slots, by_hand: null, shared: at, text: `${most === need ? `its ${need}` : `${most} of its`} filaments share layers from ${mm(at[0])} to ${mm(at[1])} mm, and ${held}` };
+  // few enough at any height: each filament goes in a slot once the one before it there has finished
+  const free = [], by_hand = [];
+  for (const t of iv) {
+    if (free.length < slots) { free.push(t.z1); continue; }
+    const i = free.findIndex((z) => z <= t.z0 + 0.01);
+    free[i] = t.z1; by_hand.push({ at_mm: Math.round(t.z0 * 100) / 100, filament: label(t.k) });
+  }
+  return { need, slots, by_hand, shared: null,
+    text: `change filament by hand: ${by_hand.map((c) => `${c.filament} at ${mm(c.at_mm)} mm`).join(", ")} (${held})` };
+}
+// why a plate is one of its own, against the plates before it: {why, text, fits_on}, or null for the first. why: test,
+// filament, settings or project (the project put it there), each with fits_on naming an earlier plate its parts would
+// fit on, if any, so the plate costs a plate; or room, when none has room
+const keysOf = (p) => p.filaments.map((f) => f.key).sort().join("+");
+const samePlateSettings = (a, b) => JSON.stringify(a.settings) === JSON.stringify(b.settings);
+export function whySeparate(a, earlier, fitsWith) {
+  if (a.test) return { why: "test", text: "Print test: a plate of its own, so it prints quickly", fits_on: null };
+  if (!earlier.length) return null;
+  const n = a.filaments.length;
+  const say = (why, b) => {
+    if (why === "filament") return "Own plate: " + (n === 1 ? a.filaments[0].label.replace(/^Filament\b/, "filament")
+      : n === 2 && a.filaments.every(sure) ? a.filaments.map((f) => f.label).join(" and ") : `${n} filaments`);
+    if (why === "settings") {
+      const diff = settingWords(Object.fromEntries(Object.entries(a.settings).filter(([k, v]) => !b || JSON.stringify(b.settings[k]) !== JSON.stringify(v))));
+      return "Own plate: " + (diff.length ? diff.map(([k, v]) => `${k.toLowerCase()} ${v}`).join(", ") : "process defaults");
+    }
+    if (why === "project") return "Own plate: set by the project";
+    return b ? `No room on ${b.name}` : "No room on another plate";
+  };
+  const why = (b) => (keysOf(a) !== keysOf(b) ? "filament" : !samePlateSettings(a, b) ? "settings" : a.how === "grouped" ? "room" : "project");
+  if (a.spillOf) return { why: "room", text: `No room on ${a.spillOf}`, fits_on: null };
+  // of the plates before it with room for its parts, the one it differs from least says why
+  const rank = { room: 0, project: 1, settings: 2, filament: 3 };
+  const b = earlier.filter((p) => fitsWith(a, p)).sort((p, q) => rank[why(p)] - rank[why(q)])[0];
+  if (b) { const w = why(b); return { why: w, text: say(w, b), fits_on: w === "room" ? null : b.name }; }
+  const twin = earlier.find((p) => why(p) === "room");
+  if (twin) return { why: "room", text: say("room", twin), fits_on: null };
+  const sameF = earlier.filter((p) => keysOf(a) === keysOf(p));
+  const w = !sameF.length ? "filament" : sameF.every((p) => !samePlateSettings(a, p)) ? "settings" : "project";
+  return { why: w, text: say(w, sameF[0] || earlier[0]), fits_on: null };
 }
 const round = (v) => Math.round(v * 1000) / 1000;
 const fmt = (v) => (Math.round(v * 10) / 10).toString();
@@ -502,4 +618,49 @@ export function settingWords(s) {
     else out.push([k.replace(/_/g, " "), typeof v === "object" ? JSON.stringify(v) : String(v)]);
   }
   return out;
+}
+
+// ---------- the filament library: whether a filament is on a reel the person owns ----------
+// A reel matches on its material (PLA+ is PLA) and its colour: the same name, or a shade within 5 in CIELAB, about
+// twice the least the eye tells apart. A reel of several colours matches only by name. Anything nearer than that is
+// "No match", with the closest named, never a guess. A colour the project gave only as #rrggbb matches by its shade alone. {status: "in stock" | "not in stock" | "no match", reels, near, text}
+// or null for a filament not yet said (no colour, or not agreed)
+const MATERIAL = /\b(PLA-CF|PETG-CF|PA-CF|PA6-CF|PLA|PETG|PET|ABS|ASA|TPU|PC|PA|PVA|HIPS)\b/i;
+export const baseMaterial = (m) => { const x = MATERIAL.exec(String(m || "")); return x ? x[1].toUpperCase() : String(m || "").trim().toUpperCase() || null; };
+const words = (c) => String(c || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+export const CLOSE = 5, NEAR = 20;
+export function stockOf(f, reels) {
+  if (!f || f.agreed === false || !f.material || !f.colour) return null;
+  // a colour given only as #rrggbb has a name Plynth gave it, the nearest word, which is no basis for a match: its shade is
+  const mat = baseMaterial(f.material), name = f.nameFromHex ? "" : words(f.colour), hx = f.hex || colourHex(f.colour);
+  const same = (reels || []).filter((r) => r && baseMaterial(r.material) === mat);
+  const one = (r) => typeof r.hex === "string" && /^#[0-9a-f]{6}$/i.test(r.hex);
+  const d = (r) => (one(r) && hx ? colourDistance(hx, r.hex) : Infinity);
+  const match = same.filter((r) => (name && words(r.colour) === name) || d(r) < CLOSE);
+  const live = match.filter((r) => r.left !== 0);
+  const plural = (n) => `${n} reel${n === 1 ? "" : "s"}`;
+  if (live.length) {
+    const known = live.every((r) => Number.isFinite(r.left)), g = live.reduce((a, r) => a + ((r.left || 0) / 100) * (r.weight || 1000), 0);
+    return { status: "in stock", reels: live.map((r) => r.id), near: [],
+      text: `In stock: ${plural(live.length)}` + (known ? `, about ${g >= 1000 ? (Math.round(g / 100) / 10) + " kg" : Math.round(g) + " g"} left` : "") };
+  }
+  const shared = (r) => name && words(r.colour).split(" ").some((w) => w && name.split(" ").includes(w));
+  // the closest, to name and no more: single-colour reels of a near shade or sharing a colour word
+  const near = same.filter((r) => !match.includes(r) && r.left !== 0 && one(r) && (d(r) < NEAR || shared(r))).sort((a, b) => d(a) - d(b));
+  const used = match.length ? `: ${plural(match.length)} used up` : "";
+  if (near.length) return { status: "no match", reels: [], near: near.map((r) => r.id),
+    text: "No match" + used + ". Closest: " + [...new Set(near.map((r) => `${r.colour} ${baseMaterial(r.material)}${r.brand ? ` (${r.brand})` : ""}`))].slice(0, 2).join(", ") };
+  return { status: "not in stock", reels: [], near: [], text: "Not in stock" + used };
+}
+
+// a plate by what a person or an agent calls it: its id, its name, its number ("2", "plate 2") or a print test's
+// ("test 2", "print test 2", "t2")
+export function findPlate(plates, said) {
+  const w = String(said || "").trim().toLowerCase(), list = plates || [];
+  const byName = list.find((p) => p.id === w || p.name.toLowerCase() === w);
+  if (byName) return byName;
+  const n = /^(?:plate\s*)?(\d+)$/.exec(w), t = /^(?:(?:print\s*)?test\s*|t)(\d+)$/.exec(w);
+  if (n) return list.find((p) => !p.test && p.number === +n[1]) || null;
+  if (t) return list.find((p) => p.test && p.number === +t[1]) || null;
+  return null;
 }

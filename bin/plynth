@@ -20,7 +20,8 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} clashes FOLDER [--json]    # list the parts that overlap
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
     ${CMD} settings FOLDER [KEY=VALUE ...]   # the project's settings: printer, bed and so on
-    ${CMD} open FOLDER PLATE          # open a plate (or one print's file) in the slicer
+    ${CMD} open FOLDER PLATE          # open a plate (by name or number) in the slicer
+    ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
@@ -28,8 +29,11 @@ them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
 
 plates groups the print files viewer.json lists onto the fewest plates of
-the printer's bed, as the page's Plates panel shows them, and writes each
-plate's 3MF into FOLDER/plates/. Each plate and part has a rough time and
+the printer's bed, as the page's Plates panel shows them, one filament a
+plate unless a part needs more, and writes each plate's 3MF into
+FOLDER/plates/. Each plate says why it is a plate of its own, and a part
+needing more filaments than the printer holds at once (filament_slots) is
+flagged, with where to change by hand when that can work. Each plate and part has a rough time and
 weight from its mesh at once and, with Bambu Studio installed, Bambu
 Studio's own, sliced quietly (no window opens) and kept until the plate
 changes. --json gives it all to a script; --no-slice gives the rough
@@ -37,19 +41,34 @@ figures alone; --reslice asks Bambu Studio again for every one.
 
 settings shows the project's settings file, plynth.json (in FOLDER, or up
 to three folders above it), and sets its keys: printer, bed, exclude,
-spacing, process, plate_type, filaments, slicer and plates. The page's cog
-edits the same file. A value is JSON, or else a string:
+spacing, filament_slots, process, plate_type, filaments, slicer and plates.
+The page's cog edits the same file. A value is JSON, or else a string:
 
     ${CMD} settings out printer="Bambu Lab X1 Carbon 0.4 nozzle"
     ${CMD} settings out bed=[256,256] spacing=8
+    ${CMD} settings out filament_slots=4      # one AMS; 1 is no filament changer
 
-open opens a plate's 3MF, by its name, or a print that viewer.json lists,
+open opens a plate's 3MF, by its name or number ("2", or "test 2" for a
+print test, as plates numbers them), or a print that viewer.json lists,
 in the app --slicer names, else plynth.json's or viewer.json's "slicer",
 else the app the computer opens that kind of file with. The Plates panel's
 Open button does the same. With PLYNTH_OPEN_DRYRUN=1 set, plynth says what
 it would run and opens nothing. --slicer is the app's name: on a Mac, as in
 /Applications, such as BambuStudio for Bambu Studio; elsewhere, a command or
 a program's path.
+
+filaments lists the filament library, the reels you own: one file for
+every project, ~/.config/plynth/filaments.json (under XDG_CONFIG_HOME if
+set, %APPDATA% on Windows, or the file PLYNTH_FILAMENTS names). The
+Filaments panel edits the same file, and so may an agent, directly or so:
+
+    ${CMD} filaments set ID left=40 notes="Nearly out"
+    ${CMD} filaments add material=PETG colour=Black hex=#1A1A1A brand=Acme
+    ${CMD} filaments remove ID
+    ${CMD} filaments --import ORDERS.json   # add the reels a list of orders
+                                            # brought, once each; left unknown
+
+The Plates card says whether each plate's filament is in it.
 
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
@@ -256,8 +275,8 @@ function sendJSON(res, status, o) {
 async function plateFile(folder, name) {
   const j = await project().state(folder, { slice: false });
   await j.ready;
-  const want = String(name || "").toLowerCase();
-  const pl = j.plan.plates.find((p) => p.id === want || p.name.toLowerCase() === want);
+  const pm = await import(require("url").pathToFileURL(path.join(__dirname, "..", "viewer", "plates.mjs")).href);
+  const pl = pm.findPlate(j.plan.plates, name);
   if (!pl) return null;
   const f = j.files[pl.id];
   if (!f) return { status: 500, error: `the 3MF of ${pl.name} could not be made: ${j.errors.join("; ") || "nothing on it"}` };
@@ -328,7 +347,31 @@ async function servePlates(req, res, byName, url) {
 function settingsReport(folder) {
   const P = project(), s = P.settingsFor(folder);
   return { file: s.file, exists: s.exists, own: s.own, used: { printer: s.printer, bed: s.bed, exclude: s.exclude, spacing: s.spacing,
-    process: s.process, plate_type: s.plate_type, filaments: s.filaments, slicer: slicerFor(folder, null) }, choices: P.choices(folder) };
+    process: s.process, plate_type: s.plate_type, filaments: s.filaments, filament_slots: s.filament_slots, slicer: slicerFor(folder, null) }, choices: P.choices(folder) };
+}
+
+// GET filaments: the filament library, as plynth filaments --json gives it. POST filaments {op, id, set | reel, stamp}:
+// a change from the Filaments panel, refused if the file changed since the page read it (stamp)
+let lib = null;
+const library = () => lib || (lib = require(path.join(__dirname, "..", "lib", "filaments.js")));
+function libraryReport() {
+  const L = library().read(), { extra, ...out } = L;
+  return out;
+}
+function serveFilaments(req, res) {
+  if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "plynth answers only its own page, on this computer" });
+  if (req.method === "GET") return sendJSON(res, 200, libraryReport());
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "GET or POST" });
+  if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJSON(res, 415, { error: "send JSON" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 65536) req.destroy(); });
+  req.on("end", () => {
+    let q; try { q = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "send JSON" }); }
+    let r; try { r = library().edit(q || {}); } catch (e) { return sendJSON(res, 500, { error: e.message }); }
+    if (r.error) return sendJSON(res, r.status || 400, { error: r.error, library: r.library ? libraryReport() : undefined });
+    const { extra, ...out } = r;
+    sendJSON(res, 200, out);
+  });
 }
 
 // the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Plates panel's
@@ -341,6 +384,7 @@ function makeServer(folders, onPost = null, opens = null) {
     try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
     if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (opens && (where === "/plates" || where === "/settings")) return servePlates(req, res, byName, new URL(req.url, "http://x"));
+    if (opens && where === "/filaments") return serveFilaments(req, res);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
       req.on("data", (c) => { n += c.length; if (n < 256e6) chunks.push(c); });
@@ -597,13 +641,16 @@ async function platesCli(args) {
     : e ? `  ${pm.aboutDuration(e.seconds)}, about ${Math.round(e.grams)} g, ${e.metres.toFixed(1)} m (rough)${sl && sl.error ? `; Bambu Studio: ${sl.error}` : ""}` : "";
   const nt = r.totals.print_tests.count;
   console.log(`${r.totals.plates.count} plate${r.totals.plates.count === 1 ? "" : "s"}${nt ? ` and ${nt} print test${nt === 1 ? "" : "s"}` : ""} on a ${r.bed[0]} x ${r.bed[1]} mm bed` + (r.printer ? ` (${r.printer}${r.process ? ", " + r.process : ""})` : "")
+    + `, ${r.filament_slots} filament slot${r.filament_slots === 1 ? "" : "s"}${r.filament_slots_default ? (r.printer ? " (the printer's)" : " (default)") : ""}`
     + `; settings: ${tilde(r.settings_file)}${r.settings_exist ? "" : " (none yet)"}`);
   if (r.slicer.error) console.log(`No times: ${r.slicer.error}.`);
   const tot = (t, what) => t.count ? `${t.count} ${what}${t.count === 1 ? "" : "s"}: ${t.rough ? pm.aboutDuration(t.seconds) : pm.duration(t.seconds)}, ${Math.round(t.grams)} g, ${t.spool_percent}% of 1 kg` : null;
   console.log([tot(r.totals.plates, "plate"), tot(r.totals.print_tests, "print test")].filter(Boolean).join("; ") + (r.totals.plates.rough || r.totals.print_tests.rough ? " (rough until Bambu Studio has sliced them all)" : ""));
   for (const pl of r.plates) {
-    const fil = pl.filaments.map((f) => f.label).join(" and ");
-    console.log(`\n${pl.name}${pl.test ? " (print test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
+    const fl = pl.filaments.map((f) => f.label), fil = fl.length < 3 ? fl.join(" and ") : fl.slice(0, -1).join(", ") + " and " + fl[fl.length - 1];
+    console.log(`\n${pl.test ? "Print test" : "Plate"} ${pl.number}: ${pl.name}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
+    if (pl.why_separate && pl.why_separate.why !== "test") console.log(`  ${pl.why_separate.text}${pl.why_separate.fits_on ? `: it would fit on ${pl.why_separate.fits_on}` : ""}`);
+    for (const f of pl.filaments) if (f.stock) console.log(`  ${pl.filaments.length > 1 ? f.label + ": " : ""}${f.stock.text} (filament library)`);
     for (const [k, v] of pm.settingWords(pl.settings)) console.log(`  ${k}: ${v}`);
     for (const x of pl.parts) {
       const own = pm.settingWords(x.settings).map(([k, v]) => `${k.toLowerCase()} ${v}`).join("; ");
@@ -633,10 +680,58 @@ async function settingsCli(args) {
   const r = settingsReport(folder);
   console.log(`${tilde(r.file)}${r.exists ? "" : " (not written yet)"}`);
   const from = (k, v) => (k in r.own || v === null || v === undefined ? "" : k === "slicer" ? " (from viewer.json)"
-    : ["bed", "exclude"].includes(k) && r.used.printer ? " (the printer's)" : " (default)");
+    : ["bed", "exclude", "filament_slots"].includes(k) && r.used.printer ? " (the printer's)" : " (default)");
   for (const [k, v] of Object.entries(r.used)) console.log(`  ${k}: ${v === null || v === undefined ? "not set" : JSON.stringify(v)}${from(k, v)}`);
   if (!r.choices.bambu) console.log("Bambu Studio is not installed, so there are no profiles to choose from.");
   else console.log(`Bambu Studio ${r.choices.bambu}: ${r.choices.printers.length} printers` + (r.used.printer ? `, ${r.choices.processes.length} processes for this one` : ""));
+  process.exit(0);
+}
+
+// ---------- plynth filaments: the filament library, as the Filaments panel shows and edits it ----------
+async function filamentsCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const L = library(), json = args.includes("--json");
+  args = args.filter((a) => a !== "--json");
+  const pairs = (list) => {
+    const o = {};
+    for (const a of list) {
+      const eq = a.indexOf("=");
+      if (eq < 1) fail(`filaments: ${a}: give KEY=VALUE, such as left=40`);
+      const v = a.slice(eq + 1);
+      o[a.slice(0, eq)] = v === "" ? null : /^-?\d+(\.\d+)?$/.test(v) ? +v : /^\[/.test(v) ? (() => { try { return JSON.parse(v); } catch { return v; } })() : v;
+    }
+    return o;
+  };
+  const done = (r) => { if (r.error) fail(`filaments: ${r.error}`); return r; };
+  if (args[0] === "--import") {
+    if (!args[1]) fail("filaments: --import FILE: which file?");
+    const r = done(L.importFile(path.resolve(args[1].replace(/^~(?=$|\/)/, os.homedir()))));
+    console.log(`${r.added} reel${r.added === 1 ? "" : "s"} added to ${tilde(r.file)}` + (r.had ? `; ${r.had} there already` : "") + (r.bad ? `; ${r.bad} not understood` : ""));
+    if (!json) process.exit(0);
+  } else if (args[0] === "set") {
+    if (!args[1]) fail("filaments: set ID KEY=VALUE ...: which reel?");
+    done(L.edit({ op: "set", id: args[1], set: pairs(args.slice(2)) }));
+  } else if (args[0] === "add") {
+    const r = done(L.edit({ op: "add", reel: pairs(args.slice(1)) }));
+    console.log(`Added ${r.added}`);
+  } else if (args[0] === "remove") {
+    if (!args[1]) fail("filaments: remove ID: which reel?");
+    done(L.edit({ op: "remove", id: args[1] }));
+    console.log(`Removed ${args[1]}`);
+  } else if (args.length) fail(`filaments: ${args[0]}? ${CMD} --help lists what it takes`);
+  const r = libraryReport();
+  if (json) { console.log(JSON.stringify(r, null, 1)); process.exit(0); }
+  if (r.error) fail(`filaments: ${r.error}`);
+  console.log(`${tilde(r.file)}${r.exists ? "" : " (none yet: the Filaments panel, plynth filaments add or --import makes it)"}: ${r.reels.length} reel${r.reels.length === 1 ? "" : "s"}`);
+  const groups = new Map();
+  for (const x of r.reels) { const m = (x.material || "Material not set").toUpperCase(); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(x); }
+  const money = (x) => (Number.isFinite(x.price) ? `${x.currency ? x.currency + " " : ""}${x.price.toFixed(2)}` : null);
+  for (const [m, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    console.log(`\n${m}`);
+    for (const x of list.sort((a, b) => String(a.colour || "").localeCompare(String(b.colour || ""))))
+      console.log(`  ${x.id}  ${x.colour || "colour not set"}${x.brand || x.product ? ", " + [x.brand, x.product].filter(Boolean).join(" ") : ""}: `
+        + [x.left == null ? "left not recorded" : `${x.left}% left`, money(x), x.bought ? "bought " + x.bought : null].filter(Boolean).join(", "));
+  }
   process.exit(0);
 }
 
@@ -667,6 +762,7 @@ function main() {
   if (args[0] === "open") return openCli(args.slice(1));
   if (args[0] === "plates") return platesCli(args.slice(1));
   if (args[0] === "settings") return settingsCli(args.slice(1));
+  if (args[0] === "filaments") return filamentsCli(args.slice(1));
   const noOpen = args.includes("--no-open");
   args = args.filter((a) => a !== "--no-open");
   const slicer = slicerFlag(args);

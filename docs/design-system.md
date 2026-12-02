@@ -20,7 +20,7 @@ new hue and a line in these tables.
 |---|---|---|---|
 | `--stage` | `#dde1e6` | `#2b2f35` | Behind the model |
 | `--panel` | `#ffffff` | `#1f2328` | Panels, the toolbar, notes |
-| `--panel-2` | `#eef1f4` | `#2a3037` | Hover, and inputs |
+| `--panel-2` | `#eef1f4` | `#2a3037` | Hover, inputs, a panel's summary band and a section's count |
 | `--line` | `#cdd3da` | `#3b424b` | Borders and dividers |
 | `--fg` | `#1c2127` | `#e8ebef` | Text |
 | `--muted` | `#5b6571` | `#a3acb6` | Titles, labels, hints, hidden parts' names |
@@ -60,8 +60,9 @@ The script reads these with `css("--token")`. A colour literal in the script
 is allowed only where no meaning is carried: materials, textures and lights,
 the view cube's own drawing, and the neutral edge lines. A filament's colour
 is the project's data, not the page's: it colours the parts on a plate and
-the swatch beside the filament's name on the plate card, and means only
-"this colour of plastic".
+the swatch beside the filament's name on the plate card and before a
+plate's name in the list, and means only "this colour of plastic". A
+colour that is not known is a hatched swatch, never a guessed one.
 
 Two pairs share a hue on purpose: Z and the accent are both blue, and the
 accent and `--accent-mark` are one meaning in two forms. Blue is never used
@@ -86,11 +87,12 @@ green says only "this is the next step".
   that stays crisp at 100 % on an ordinary screen; below it, letters run
   together. The check fails on anything smaller, and on a size it cannot
   read, so give sizes in px or as a token.
-- A panel's title is its name, in the small capitals above. The readout and
-  the plate card are the exceptions: the readout's title is the picked
-  part's name, in `--fg` and 600 weight, or a hint in `--muted` while nothing
-  is picked, and the plate card's is the plate's name, or the part picked on
-  it, the same way.
+- A panel's title is its name, in the small capitals above, and only its
+  name: a count goes in its summary or a section's header, never the title.
+  The readout and the plate card are the exceptions: the readout's title is
+  the picked part's name, in `--fg` and 600 weight, or a hint in `--muted`
+  while nothing is picked, and the plate card's is the plate's number and
+  name, "Plate 2 · Knob", or the part picked on it, the same way.
 - **Labels are plain noun phrases**, as a person would write them on a form:
   "Printer bed size", "Gap between parts (mm)", "Spool share", "Print
   tests", "Not allocated to a plate". Never inverted ("Bed, the
@@ -105,7 +107,9 @@ green says only "this is the next step".
   filament length, spool share) names the Bambu Studio version and the
   process; "Rough estimate" holds the same rows, written "about 1 h 40 min",
   until the slice is in, and says why it is not yet; "Project" (plate,
-  filament, slicer settings, note) names the files they come from. A figure
+  filament, slicer settings, note) names the files they come from; and
+  "Filament library" (stock) names the library's file, and shows only when
+  there is a library. A figure
   never sits outside its group, so nothing reads as the slicer's that is
   not. In a list a rough figure has a `~`.
 - **What is seen is what prints.** A part's filament colour is the project's;
@@ -114,6 +118,51 @@ green says only "this is the next step".
   the project marks as not agreed reads "Filament not agreed yet", a
   question for the person rather than a fault, with what it is sliced as
   meanwhile. Only where there is truly nothing does the card say "not set".
+
+## Hierarchy: summaries, sections and disclosure
+
+A panel's parts must read as what they are at a glance: the title, its
+summary, its sections, its rows. Black text on white in one size does not
+do it, and a person looks straight past a section in small grey capitals.
+Every panel follows these, and the check by looking reads for them:
+
+- **The summary** is a panel's total or state: Plates' time and grams for
+  everything, Clashes' "1 to check · 2 expected", Filaments' reels and what
+  they cost. It sits pinned under the title on a band of `--panel-2`, edge
+  to edge, with a `--line` rule above and below, its lead in `--fg` (600
+  weight for the word that names it) and the rest in `--muted`. One per
+  panel; never a row of the list. No accent and no green: the band is a
+  tone, not a meaning.
+- **Sections.** A list in parts is in sections, and each section's header
+  is plainly a header: a full-width button on a `--line` rule with 10 px
+  of space above it, its disclosure chevron, its name in `--fg` at `--fs`
+  and 600 weight, its count in a `--panel-2` chip in `--mono`, and its
+  total, if it has one, at the right in `--mono` and `--muted`. A click
+  opens or closes it. The main section starts open; the others start
+  closed: Plates open, Print tests and Not allocated to a plate closed; To
+  check open, Expected closed; each material in Filaments open. What the
+  person opens or closes is remembered in their browser (localStorage, in
+  a try/catch, so the page works without it), across projects. The small
+  capitals stay for a panel's title and for the plate card's groups of
+  figures, which do not fold; on the card each group after the first sits
+  on a `--line` rule.
+- **Disclosure.** Anything that opens and closes has a chevron that says
+  which it is: right when closed, down when open, turning in 120 ms. Tree
+  groups, sections and plates all have it. On a row the chevron is its own
+  24 px target, before the row, so opening a plate to see its parts and
+  picking the plate are separate clicks. A plate picked opens by itself;
+  its chevron can close it again.
+- **Numbers.** Plates are numbered 1 to N in their section, and print
+  tests 1 to M in theirs, in `--mono` and `--muted` before the swatches.
+  The card's title, `plynth plates` and `plynth open` use the same
+  numbers, so "plate 2" means one plate to the person and the agent.
+- **The foot.** What the list is for, rather than what it adds up to,
+  sits pinned at the panel's foot over a `--line` rule, in `--muted` at
+  11 px: the printer, bed and filament slots in Plates, the settings file
+  in Project settings.
+- **A count on the toolbar** goes in the button's label, "Plates (4)", so
+  the number is there before the panel is opened. It counts plates, not
+  print tests.
 
 ## Spacing and corners
 
@@ -139,24 +188,37 @@ list stays short.
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings and Help, under the view cube |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library and Help, under the view cube |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
-| List row | Words left, a number right | Clashes, Plates; a plate's parts under it, indented 16 px more |
+| List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
 
 A **chip** is the 10 px swatch inside a small button that names its colour:
 an axis on Flat, Front and Side, violet and slanted on Face. On the plate
-card a chip before a filament's name shows its colour.
+card a chip before a filament's name shows its colour. In the plate list a
+plate's row starts with a chip for each filament, 2 px apart: up to four,
+and past four, three and how many more ("+5"), so a row of eight
+filaments stays one line.
 
 **Settings** are a label in `--muted` over its control, full width, since a
 printer's or a process's name is long and the column narrow. A change is
 saved as it is made, with a line under them saying so; there is no Save.
+A reel's details in Filaments are the same: a label over each field, saved
+as it changes. A change to a reel someone else changed meanwhile, such as
+the agent, is not saved; the panel shows the reel as it now is and says
+so.
 
-**The Plates panel** totals its plates at the top, under the printer, a
-row each for the plates and for the print tests (which are not counted in
-the plates' row): how many, then the time and grams, with the spool share
-in brackets, all with a `~` while any is still a rough figure. Its list's
-sections are the plates, "Print tests" and "Not allocated to a plate".
+**The Plates panel**: its summary is the total of everything to print,
+the time and grams with the spool share in brackets, and under it how
+many plates and print tests that is, all with a `~` while any figure is
+still rough. Its sections are Plates, Print tests and Not allocated to a
+plate, each header with its count and, for the first two, its own total.
+A plate's row is its chevron, its number, its filaments' chips and its
+name, its time at the right. Under the name, in `--muted` at 11 px, a line
+says why it is a plate of its own where its parts would have fitted on a
+plate above it: "Own plate: blue PETG", or "Own plate for its filament"
+where the name already says which. Its parts, when it is open, are
+indented under the name. The printer is at the foot.
 
 **The toolbar holds at most seven tools, and Plates** when the build lists
 print files. A new tool goes in the Display menu, or replaces one.
@@ -177,7 +239,11 @@ States, the same on every kind:
 The model fills the window. Panels float over it in three places, and
 nothing that stays open overlaps anything else that stays open:
 
-- **The left column:** the Browser, or Plates in its place, then Clashes.
+- **The left column:** the Browser, or Plates in its place, then Clashes,
+  then Filaments, the filament library. A reel picked in Filaments opens
+  its details under its row, as a plate's parts open under it, rather than
+  taking a place of its own: the library is a list that is edited, and
+  the plate card keeps the foot of the right column.
 - **The right column:** the view cube and its buttons, then Help, then the
   readout. In Plates, the plate card sits at its foot in the readout's
   place: the plate showing, or the part picked on it, its time, filament and
@@ -202,8 +268,8 @@ Every panel is planned for too much content, from a short window (1280 x
 700) to a project of thirty plates and more:
 
 - **The title row is pinned, and so is what belongs with it**: the
-  Plates panel's printer and its totals, the settings' file line. Only the
-  body under them scrolls.
+  summary band under it and the foot under the list (the Plates panel's
+  printer, the settings' file line). Only the body between them scrolls.
 - **The body shows that it scrolls.** A thin scrollbar in `--line`
   (`--muted` on hover) is always drawn, not only while scrolling, and the
   edge where more content continues fades into the panel: the bottom while
@@ -217,8 +283,9 @@ Every panel is planned for too much content, from a short window (1280 x
   never covers another. Where two would fight for the same place, the
   layout above says which shows (the settings and the plate card take
   turns).
-- **Totals sit above the list they total**, pinned, so the sum of thirty
-  plates is in view however far the list is scrolled.
+- **Totals sit above the list they total**, pinned in the summary band,
+  so the sum of forty plates is in view however far the list is scrolled.
+  A section's own total is in its header, which scrolls with it.
 
 - **Every panel has a ×** at its top right, and Esc closes the one opened
   last. The Browser is always there, so it has a **fold** instead, at its top
@@ -245,7 +312,7 @@ One icon per meaning, and one meaning per icon:
 | Icon | Means |
 |---|---|
 | × | Close a panel, or stop what it does (Section, Explode; the plate card lets go of the part picked, then goes back to the assembly) |
-| Bin | Delete. Nothing in Plynth deletes today; anything that does gets the bin, never the × |
+| Bin | Delete: Remove reel, in a reel's details in Filaments, which asks for a second click. Never the × |
 | Chevron | Fold or unfold: right when folded, down when open |
 | Camera | Save the view as an image |
 | ? in a circle | Help |
@@ -257,6 +324,7 @@ One icon per meaning, and one meaning per icon:
 | Two squares | Copy |
 | A printer: a box with a nozzle over a print on its bed | Open the plate in your slicer |
 | Cog | Project settings: the printer and its bed |
+| A spool: a reel side on, with its strand run off along the bottom | The filament library |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
 Plates) each mean their tool and appear nowhere else. The printer is boxed so
