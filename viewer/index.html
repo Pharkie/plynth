@@ -111,6 +111,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #units { position: fixed; right: 14px; bottom: 18px; font: 11px var(--mono); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
   font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; }
+/* plynth shot: the model and the view cube, nothing else */
+.shot #items, .shot #side, .shot #home, .shot #tools, .shot #bars, .shot #readout, .shot #clashPanel, .shot #units, .shot #tag, .shot .pop { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
 @media (max-width: 760px) {
   #items { width: 200px; max-height: 40%; }
@@ -234,6 +236,9 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
 let OUT = "./", opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
+// plynth shot opens the page with ?shot and the view, explode and isolate it wants
+const Q = new URLSearchParams(location.search), SHOT = Q.has("shot");
+if (SHOT) document.documentElement.classList.add("shot");
 async function chooseFolder() {
   let folders = [];
   try { const r = await fetch("folders.json", { cache: "no-store" }); if (r.ok) folders = await r.json(); } catch {}
@@ -283,7 +288,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.3); scene.add(sun); scene.add
 const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(160, -260, -420); scene.add(fill);   // from below and in front: the underside
 sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.radius = 4;
 
+let shotSize = null;                          // plynth shot's picture size, which the window does not decide
 function resize() {
+  if (shotSize) return;
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;                       // a page opened hidden has no size yet; 0/0 would make the camera NaN
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -443,13 +450,50 @@ ready.then(() => Promise.all([
   levelChoices();
   setOff(opts.hidden || []); renderTree(); changed();
   setMode("edges"); applyLights(); view("home", false);
+  $("loading").hidden = true;
+  if (SHOT) { shotReady(); return; }
   const prints = fingerprints();
   restoreAfterRebuild();
   compareBuild(prints);
   clashesOnLoad();
   push();
-  $("loading").hidden = true;
-}).catch((e) => { $("loading").textContent = "Could not load the model: " + ((e && e.message) || e) + ". Is there an assembly.glb in the folder yet?"; });
+}).catch((e) => {
+  const msg = "Could not load the model: " + ((e && e.message) || e) + ". Is there an assembly.glb in the folder yet?";
+  $("loading").textContent = msg;
+  if (SHOT) shotStatus(msg);
+});
+// ---------- plynth shot: set the view from the address, draw, and send plynth the picture ----------
+// the page copies its own pixels straight after drawing them: a browser's screenshot of a WebGL canvas
+// came out blank one time in five
+function shotStatus(error) {
+  return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
+}
+function shotPicture() {
+  renderer.render(scene, camera); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
+  const src = renderer.domElement, c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = src.width; c.height = src.height;
+  g.drawImage(src, 0, 0); g.drawImage(cubeCanvas, c.width - 164, 4, 160, 160);   // the cube where the page has it
+  c.toBlob((b) => fetch("shot.png", { method: "POST", body: b }).catch(() => {}), "image/png");
+}
+function shotReady() {
+  let error = null;
+  const want = (Q.get("isolate") || "").toLowerCase();
+  if (want) {
+    const all = [...nodes.values()];
+    const r = all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
+    if (r) { isolated = r; isolate(r); } else error = `no part called "${Q.get("isolate")}"; the names are: ` + all.map((x) => x.name).join(", ");
+  }
+  const sz = /^(\d+)x(\d+)$/.exec(Q.get("size") || "");
+  if (sz) {
+    shotSize = [+sz[1], +sz[2]]; renderer.setPixelRatio(1); renderer.setSize(...shotSize, false);
+    camera.aspect = shotSize[0] / shotSize[1]; camera.updateProjectionMatrix();
+  }
+  if (Q.has("explode")) { const lv = Q.get("explode"); ex.lv = /^\d+$/.test(lv) ? +lv : 0; setExplode(true, false); }
+  const dir = { iso: "home", underside: "bottom" }[Q.get("view")] || Q.get("view") || "home";
+  aim(DIRS[dir] || DIRS.home, false, visibleBox());
+  if (error) { shotStatus(error); return; }
+  requestAnimationFrame(() => requestAnimationFrame(shotPicture));   // once two frames are drawn
+}
 
 // ---------- browser tree ----------
 const expanded = new Set();
@@ -1470,7 +1514,7 @@ async function builtStamp() {
   }
   return "";
 }
-ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
+if (!SHOT) ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
 setInterval(async () => {
   if (builtAt === undefined || drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
   const t = await builtStamp();
@@ -1719,7 +1763,8 @@ clashBtn.onclick = async () => {
 async function clashesOnLoad() {
   const list = await runClashes();
   if (!list.length || !clashPanel.hidden) return;
-  const b = document.createElement("b"), names = list.slice(0, 3).map(pairName).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : "");
+  const short = (c) => label(c.a) + " × " + label(c.b);
+  const b = document.createElement("b"), names = list.slice(0, 2).map(short).join(", ") + (list.length > 2 ? ` and ${list.length - 2} more` : "");
   b.textContent = list.length === 1 ? "1 clash " : `${list.length} clashes `;
   clashNote.textContent = ""; clashNote.append(b, names); clashNote.hidden = false;
   clashNote.onclick = () => showClashes(true);

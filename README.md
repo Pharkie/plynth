@@ -61,6 +61,26 @@ Plynth watches them. Point the agent at this README, whose sections on
 running. Each rebuild reloads the page and keeps the camera, the parts you
 hid, the section and the style.
 
+The agent can look at its own work too. After each rebuild it can run
+`plynth shot`, which draws the model to a PNG with nobody at the screen, and
+then open the picture:
+
+```sh
+npx plynth shot ./out                            # writes plynth-iso.png here
+npx plynth shot ./out --view top --out top.png
+npx plynth shot ./out --explode --size 1200x800
+npx plynth shot ./out --isolate knob --view front
+```
+
+`--view` is iso, front, back, left, right, top or underside. `--explode`
+spreads every level of the tree and `--explode=2` two of them. `--isolate`
+shows one part or group, by its name in `assembly.glb` or its label. The
+picture fits whatever shows. `plynth shot` draws with Chrome, Chromium, Edge
+or Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to
+its path if it is somewhere unusual.
+
+To show the agent a place on the model, click it, press C and paste.
+
 ## Why Plynth
 
 There are good viewers already. This is how they compare for one job: looking
@@ -129,6 +149,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   eased between keyframes.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
+- **Pictures for the agent.** `plynth shot` draws the model to a PNG from
+  the command line, so an agent can check its own work.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
