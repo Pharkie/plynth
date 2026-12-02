@@ -1,0 +1,423 @@
+// The print plates: a project's print files grouped onto the fewest bed-sized plates, and laid out on each.
+// Shared by the page and by plynth, which writes each plate's 3MF and slices it, so both see the same plates.
+// Plain JavaScript, no dependencies; the README's "Plates" section is the schema.
+//
+// Three ways a project says what goes where, the strongest first:
+//   1. plates, declared in plynth.json or viewer.json: each plate's parts, with or without their place on the bed;
+//   2. a print's "plate": the name of the plate it goes on, which plynth lays out;
+//   3. nothing: plynth puts together prints of the same filament and plate settings, never a test with anything,
+//      and packs each group onto the fewest plates.
+// A print with "plate": false is not printed, and is listed as such.
+
+export const EDGE = 2;                 // mm a part keeps from the bed's edge
+export const SPACING = 6;              // mm between parts, unless the project's settings say otherwise
+export const DEFAULT_BED = [256, 256];
+
+// ---------- the prints, made regular ----------
+const nice = (n) => String(n).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+export const printName = (p) => p.label || nice(p.name);
+
+// a filament as given, "black PETG" or {material, colour, profile}, as {material, colour, profile, label, key}
+export function filamentOf(f) {
+  if (f == null || f === "") return { material: null, colour: null, profile: null, label: "Filament not set", key: "" };
+  if (typeof f === "string") return { material: null, colour: null, profile: null, label: f, key: f.trim().toLowerCase() };
+  const material = f.material || null, colour = f.colour || f.color || null, profile = f.profile || null;
+  const label = f.label || (material ? (colour ? `${colour} ${material}` : `${material}, colour not set`) : colour ? `${colour}, material not set` : "Filament not set");
+  // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart
+  return { material, colour, profile, label, key: [material, colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
+}
+
+// the names people give filament colours, as Bambu Studio's swatches; a colour may also be given as #rrggbb
+export const COLOURS = { black: "#161616", white: "#FFFFFF", grey: "#8E9089", gray: "#8E9089", silver: "#A6A9AA", red: "#C12E1F",
+  orange: "#FF6A13", yellow: "#F4EE2A", green: "#00AE42", blue: "#0A2989", "light blue": "#0086D6", purple: "#5E43B7",
+  pink: "#F55A74", brown: "#9D432C", beige: "#F7E6DE", gold: "#E4BD68", clear: "#FFFFFF", transparent: "#FFFFFF", natural: "#F2E8D5" };
+export const colourHex = (c) => (!c ? null : /^#[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : COLOURS[String(c).toLowerCase()] || null);
+
+// slicer settings a slicer sets per object, so parts that differ in them can share a plate; any other setting is the
+// whole plate's. The names are Bambu Studio's (and Orca's): enable_support, support_type, brim_type and so on
+const PER_OBJECT = /^(enable_support|support_|tree_support_|raft_|brim_|wall_loops$|top_shell|bottom_shell|sparse_infill|infill_|seam_|ironing|outer_wall|inner_wall|only_one_wall|wall_generator|detect_|fuzzy_skin|xy_|elefant_foot|enable_overhang|make_overhang|extruder$)/;
+export const perObject = (k) => PER_OBJECT.test(k);
+const sortObj = (o) => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+const split = (s) => {
+  const obj = {}, plate = {};
+  for (const [k, v] of Object.entries(s || {})) (perObject(k) ? obj : plate)[k] = v;
+  return { obj, plate };
+};
+
+export function normalPrint(p) {
+  const fil = Array.isArray(p.filaments) ? p.filaments : p.filament != null ? [p.filament] : [];
+  const { obj, plate } = split(p.settings);
+  return {
+    name: String(p.name), label: p.label || null, file: p.file, grams: p.grams ?? null, support: p.support || null,
+    filaments: (fil.length ? fil : [null]).map(filamentOf), settings: sortObj(obj), plateSettings: sortObj(plate),
+    test: !!p.test, plate: p.plate === false ? false : typeof p.plate === "string" && p.plate.trim() ? p.plate.trim() : null,
+    note: p.note || null,
+  };
+}
+
+// ---------- the footprint of a part as laid: its outline from above ----------
+// the convex hull of its points, from x, y pairs; a box is enough to pack, the hull to turn it any amount
+export function hull2d(xy) {
+  const pts = [];
+  for (let i = 0; i < xy.length; i += 2) pts.push([xy[i], xy[i + 1]]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } return h; };
+  if (pts.length < 3) return pts;
+  const lo = half(pts), hi = half(pts.slice().reverse());
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+// from a mesh's vertex positions (x, y, z, ...): its box from above, centred, and its hull about that centre
+export function footprintOf(pos) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const xy = new Float64Array((pos.length / 3) * 2);
+  for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    xy[j] = x; xy[j + 1] = y;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = (v) => Math.round(v * 1000) / 1000;
+  return { w: r(x1 - x0), d: r(y1 - y0), h: r(z1 - z0), cx: r(cx), cy: r(cy), z0: r(z0),
+    hull: hull2d(xy).map(([x, y]) => [r(x - cx), r(y - cy)]) };
+}
+// its size from above turned rot degrees about its centre
+export function turnedSize(fp, rot) {
+  const a = ((rot % 360) + 360) % 360;
+  if (a === 0 || a === 180) return [fp.w, fp.d];
+  if (a === 90 || a === 270) return [fp.d, fp.w];
+  const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of fp.hull) { const u = x * c - y * s, v = x * s + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+  return [x1 - x0, y1 - y0];
+}
+
+// ---------- packing rectangles onto a bed: MaxRects, best short side fit, turned 90 degrees when that fits better ----------
+// rects are {x, y, w, d} with x, y the corner nearest the bed's origin
+const inside = (a, b) => a.x >= b.x - 1e-9 && a.y >= b.y - 1e-9 && a.x + a.w <= b.x + b.w + 1e-9 && a.y + a.d <= b.y + b.d + 1e-9;
+const meets = (a, b) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.d - 1e-9 && b.y < a.y + a.d - 1e-9;
+export class Bin {
+  constructor(area, taken = []) { this.free = [area]; for (const t of taken) this.take(t); }
+  take(r) {
+    const out = [];
+    for (const f of this.free) {
+      if (!meets(f, r)) { out.push(f); continue; }
+      if (r.x > f.x) out.push({ x: f.x, y: f.y, w: r.x - f.x, d: f.d });
+      if (r.x + r.w < f.x + f.w) out.push({ x: r.x + r.w, y: f.y, w: f.x + f.w - r.x - r.w, d: f.d });
+      if (r.y > f.y) out.push({ x: f.x, y: f.y, w: f.w, d: r.y - f.y });
+      if (r.y + r.d < f.y + f.d) out.push({ x: f.x, y: r.y + r.d, w: f.w, d: f.y + f.d - r.y - r.d });
+    }
+    this.free = out.filter((a, i) => a.w > 1e-6 && a.d > 1e-6 && !out.some((b, j) => j !== i && inside(a, b) && (!inside(b, a) || j < i)));
+  }
+  // the best place for a w x d rect, turned or not: {x, y, w, d, turned} or null
+  find(w, d, turn = true) {
+    let best = null, bs = Infinity, bl = Infinity;
+    for (const f of this.free) for (const [W, D, t] of turn && Math.abs(w - d) > 1e-6 ? [[w, d, false], [d, w, true]] : [[w, d, false]]) {
+      if (W > f.w + 1e-9 || D > f.d + 1e-9) continue;
+      const s = Math.min(f.w - W, f.d - D), l = Math.max(f.w - W, f.d - D);
+      if (s < bs - 1e-9 || (Math.abs(s - bs) < 1e-9 && l < bl)) { best = { x: f.x, y: f.y, w: W, d: D, turned: t }; bs = s; bl = l; }
+    }
+    return best;
+  }
+}
+
+// ---------- the plan ----------
+// prints: viewer.json's list. declared: plates from plynth.json, then viewer.json (the first of a name wins).
+// settings: plynth.json's {bed, exclude, spacing}. footprint(name): the print's footprint as laid, or null if its
+// file cannot be read. Returns { plates, unplaced, bed, exclude, spacing }
+export function planPlates({ prints = [], declared = [], settings = {}, footprint }) {
+  const bed = Array.isArray(settings.bed) && settings.bed.length === 2 && settings.bed.every((v) => +v > 0) ? settings.bed.map(Number) : DEFAULT_BED;
+  const spacing = Number.isFinite(+settings.spacing) && +settings.spacing >= 0 ? +settings.spacing : SPACING;
+  // the bed's no-go areas, such as a Bambu printer's flow calibration corner: [[x0, y0], [x1, y1]] each
+  const exclude = (Array.isArray(settings.exclude) ? settings.exclude : []).filter((r) => Array.isArray(r) && r.length === 2)
+    .map(([[a, b], [c, d]]) => ({ x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), d: Math.abs(d - b) }));
+  const all = prints.filter((p) => p && typeof p.name === "string").map(normalPrint);
+  const byName = new Map(all.map((p) => [p.name, p]));
+  const used = new Set(), plates = [], unplaced = [];
+  const fpOf = new Map();
+  const fp = (n) => { if (!fpOf.has(n)) fpOf.set(n, footprint ? footprint(n) : null); return fpOf.get(n); };
+  // each part takes its own box plus half the spacing all round; the bed loses EDGE, the half-spacing given back
+  const h = spacing / 2;
+  const area = { x: EDGE - h, y: EDGE - h, w: bed[0] - 2 * EDGE + spacing, d: bed[1] - 2 * EDGE + spacing };
+  const keepOut = exclude.map((r) => ({ x: r.x - h, y: r.y - h, w: r.w + spacing, d: r.d + spacing }));
+  const fits = (f) => { const a = area.w - spacing, b = area.d - spacing; return (f.w <= a + 1e-9 && f.d <= b + 1e-9) || (f.d <= a + 1e-9 && f.w <= b + 1e-9); };
+
+  function newPlate(name, how, extra = {}) {
+    const pl = { name, how, test: false, parts: [], filaments: [], settings: {}, warnings: [], note: null, ...extra };
+    pl.bin = new Bin(area, keepOut); plates.push(pl); return pl;
+  }
+  function addPart(pl, p, x, y, rot, f) {
+    const [w, d] = turnedSize(f, rot);
+    // on a plate that names its filament, a part whose own is not recorded, or has no colour, prints in the plate's
+    let filaments = p.filaments, inherits = false;
+    if (p.onPlate && p.filaments.length === 1) {
+      const own = p.filaments[0], pf = p.onPlate[0];
+      const vague = !own.key || (own.material && !own.colour && pf.material && own.material.toLowerCase() === pf.material.toLowerCase());
+      if (vague && own.key !== pf.key) { filaments = p.onPlate; inherits = true; }
+      else if (own.key !== pf.key) pl.warnings.push(`${printName(p)} is recorded as ${own.label}, not the plate's ${pf.label}`);
+    }
+    pl.parts.push({ name: p.name, label: printName(p), file: p.file, x: round(x), y: round(y), rot, w: round(w), d: round(d),
+      cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, filaments, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
+      grams: p.grams, test: p.test, note: p.note });
+    used.add(p.name);
+  }
+  function place(pl, p) {                      // into the plate's free space, or false
+    const f = fp(p.name);
+    if (!f) return false;
+    const at = pl.bin.find(f.w + spacing, f.d + spacing);
+    if (!at) return false;
+    pl.bin.take(at);
+    addPart(pl, p, at.x + at.w / 2, at.y + at.d / 2, at.turned ? 90 : 0, f);
+    return true;
+  }
+  const missing = (p) => (!fp(p.name) ? `its file ${p.file} could not be read` : null);
+  const tooBig = (p) => { const f = fp(p.name); return f && !fits(f) ? `${fmt(f.w)} x ${fmt(f.d)} mm: bigger than the ${fmt(bed[0])} x ${fmt(bed[1])} mm bed` : null; };
+
+  // 1. declared plates: those with a place keep it, the rest are packed round them
+  const seenPlate = new Set();
+  for (const dp of declared) {
+    if (!dp || typeof dp.name !== "string" || seenPlate.has(dp.name)) continue;
+    seenPlate.add(dp.name);
+    const pl = newPlate(dp.name, "declared", { note: dp.note || null, declaredSettings: sortObj(dp.settings) });
+    // the plate's filament, for parts on it whose own is not recorded, or is the same material with no colour
+    const pf = (Array.isArray(dp.filaments) ? dp.filaments : dp.filament != null ? [dp.filament] : []).map(filamentOf);
+    const later = [];
+    // its parts: those it lists, then the prints that name it as their plate
+    const listed = Array.isArray(dp.parts) ? dp.parts : [];
+    const named = all.filter((p) => p.plate === dp.name && !listed.some((it) => (typeof it === "string" ? it : it && it.print) === p.name)).map((p) => p.name);
+    for (const it of [...listed, ...named]) {
+      const n = typeof it === "string" ? it : it && it.print;
+      const p = byName.get(n);
+      if (!p) { pl.warnings.push(`no print called "${n}"`); continue; }
+      if (used.has(p.name)) { pl.warnings.push(`${printName(p)} is on another plate already`); continue; }
+      const f = fp(p.name);
+      if (!f) { pl.warnings.push(`${printName(p)}: ${missing(p)}`); continue; }
+      if (pf.length) p.onPlate = pf;
+      if (typeof it === "object" && Number.isFinite(+it.x) && Number.isFinite(+it.y)) {
+        const rot = Number.isFinite(+it.rot) ? +it.rot : 0, [w, d] = turnedSize(f, rot);
+        const r = { x: +it.x - w / 2 - h, y: +it.y - h - d / 2, w: w + spacing, d: d + spacing };
+        pl.bin.take(r); addPart(pl, p, +it.x, +it.y, rot, f); pl.fixed = true;
+      } else later.push(p);
+    }
+    for (const p of later.sort(bigFirst(fp))) if (!place(pl, p)) pl.warnings.push(`${printName(p)} does not fit on it`);
+  }
+  // 2. prints that name their plate; 3. the rest, by filament and plate settings, each test alone
+  const rest = all.filter((p) => !used.has(p.name));
+  for (const p of rest) {
+    if (p.plate === false) { unplaced.push({ name: p.name, label: printName(p), why: p.note || "not printed: its print says plate false" }); used.add(p.name); continue; }
+    const why = missing(p) || tooBig(p);
+    if (why) { unplaced.push({ name: p.name, label: printName(p), why }); used.add(p.name); }
+  }
+  const groups = new Map();                    // key -> {name, how, prints}
+  for (const p of all.filter((x) => !used.has(x.name))) {
+    let key, name, how;
+    if (p.plate) { key = "plate:" + p.plate; name = p.plate; how = "named"; }
+    else if (p.test) { key = "test:" + p.name; name = printName(p); how = "test"; }
+    else {
+      key = "auto:" + p.filaments.map((f) => f.key).join("+") + "|" + JSON.stringify(p.plateSettings);
+      name = p.filaments.map((f) => f.label).join(" and "); how = "grouped";
+    }
+    if (!groups.has(key)) groups.set(key, { name, how, prints: [] });
+    groups.get(key).prints.push(p);
+  }
+  const order = { named: 0, grouped: 1, test: 2 };
+  for (const g of [...groups.values()].sort((a, b) => order[a.how] - order[b.how])) {
+    const mine = [];
+    for (const p of g.prints.sort(bigFirst(fp))) {
+      let pl = mine.find((x) => place(x, p));
+      if (!pl) { pl = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); mine.push(pl); place(pl, p); }
+    }
+    if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; });
+  }
+  // each plate: centred on the bed where it can be, and what it prints with
+  const names = new Map();
+  for (const pl of plates) {
+    centre(pl, bed, exclude, spacing);
+    pl.test = pl.test || (pl.parts.length > 0 && pl.parts.every((x) => x.test));
+    const fil = new Map();
+    for (const x of pl.parts) for (const f of x.filaments) if (!fil.has(f.key)) fil.set(f.key, f);
+    pl.filaments = [...fil.values()];
+    // the whole plate's settings: the declaration's, then its prints', and a clash between two prints is named
+    const s = { ...(pl.declaredSettings || {}) };
+    for (const x of pl.parts) for (const [k, v] of Object.entries(byName.get(x.name).plateSettings)) {
+      if (k in s && JSON.stringify(s[k]) !== JSON.stringify(v) && !(pl.declaredSettings && k in pl.declaredSettings))
+        pl.warnings.push(`${x.label} wants ${k} ${JSON.stringify(v)}, another part ${JSON.stringify(s[k])}`);
+      else if (!(k in s)) s[k] = v;
+    }
+    pl.settings = sortObj(s);
+    for (let i = 0; i < pl.parts.length; i++) for (let j = i + 1; j < pl.parts.length; j++) {
+      const a = pl.parts[i], b = pl.parts[j];
+      if (meets(box(a), box(b))) pl.warnings.push(`${a.label} and ${b.label} overlap`);
+    }
+    for (const a of pl.parts) {
+      const r = box(a);
+      if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > bed[0] + 1e-6 || r.y + r.d > bed[1] + 1e-6) pl.warnings.push(`${a.label} runs off the bed`);
+      for (const e of exclude) if (meets(r, e)) pl.warnings.push(`${a.label} is in the bed's no-go area`);
+    }
+    let id = slug(pl.name), k = 2;
+    while (names.has(id)) id = slug(pl.name) + "-" + k++;
+    names.set(id, pl); pl.id = id;
+    delete pl.bin; delete pl.declaredSettings; delete pl.fixed;
+  }
+  return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: exclude.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing };
+}
+const round = (v) => Math.round(v * 1000) / 1000;
+const fmt = (v) => (Math.round(v * 10) / 10).toString();
+const box = (a) => ({ x: a.x - a.w / 2, y: a.y - a.d / 2, w: a.w, d: a.d });
+const bigFirst = (fp) => (a, b) => {
+  const fa = fp(a.name) || { w: 0, d: 0 }, fb = fp(b.name) || { w: 0, d: 0 };
+  return fb.w * fb.d - fa.w * fa.d || Math.max(fb.w, fb.d) - Math.max(fa.w, fa.d) || (a.name < b.name ? -1 : 1);
+};
+export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plate";
+// move a plate's parts together so the group is centred on the bed, if it stays on the bed and out of the no-go areas
+function centre(pl, bed, exclude, spacing) {
+  if (pl.fixed || !pl.parts.length) return;   // a part the project placed stays where it put it
+  const b = pl.parts.map(box), x0 = Math.min(...b.map((r) => r.x)), x1 = Math.max(...b.map((r) => r.x + r.w));
+  const y0 = Math.min(...b.map((r) => r.y)), y1 = Math.max(...b.map((r) => r.y + r.d));
+  const dx = bed[0] / 2 - (x0 + x1) / 2, dy = bed[1] / 2 - (y0 + y1) / 2, h = spacing / 2;
+  const ok = (mx, my) => b.every((r) => {
+    const s = { x: r.x + mx, y: r.y + my, w: r.w, d: r.d };
+    return s.x >= EDGE - 1e-9 && s.y >= EDGE - 1e-9 && s.x + s.w <= bed[0] - EDGE + 1e-9 && s.y + s.d <= bed[1] - EDGE + 1e-9
+      && !exclude.some((e) => meets(s, { x: e.x - h, y: e.y - h, w: e.w + 2 * h, d: e.d + 2 * h }));
+  });
+  for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) if (ok(mx, my)) { for (const p of pl.parts) { p.x = round(p.x + mx); p.y = round(p.y + my); } return; }
+}
+
+// ---------- a rough time and filament, from the mesh alone, at once ----------
+// The card shows this while Bambu Studio slices in the background, and then Bambu Studio's own figures. The mesh is
+// measured in 0.1 mm bands up its height: how much side it has in each (its walls' length, layer by layer), how much
+// faces up and down (its tops and bottoms), and so how much area each layer cuts. Each layer is then walls (side times
+// the wall count and line width), solid tops and bottoms (a few layers under each top and over each bottom) and infill
+// (its share of what is left), each extruded at its speed and no faster than the filament flows, slowed by
+// acceleration (EFFICIENCY), and no layer quicker than the filament's least layer time, as a slicer slows for cooling.
+// The first layer goes at its own slower speed. A project's cached Bambu Studio slices then scale it (calibration)
+const BAND = 0.1;
+// a mesh's measure, from triangle corners, 9 numbers a triangle (pos), or corners and indices (pos, idx):
+// {volume, h, side, up, down, net}, the last four per BAND from the bottom
+export function meshStats(pos, idx = null) {
+  const n = idx ? idx.length / 3 : pos.length / 9, at = (i, k) => (idx ? idx[i * 3 + k] * 3 : i * 9 + k * 3);
+  let z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const z = pos[at(i, k) + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  if (!Number.isFinite(z0)) return { volume: 0, h: 0, side: [], up: [], down: [], net: [] };
+  const nb = Math.max(1, Math.ceil((z1 - z0) / BAND) + 1);
+  const side = new Float64Array(nb), up = new Float64Array(nb), down = new Float64Array(nb), net = new Float64Array(nb);
+  let vol = 0;
+  for (let i = 0; i < n; i++) {
+    const a = at(i, 0), b = at(i, 1), c = at(i, 2);
+    const ax = pos[a], ay = pos[a + 1], az = pos[a + 2], bx = pos[b], by = pos[b + 1], bz = pos[b + 2], cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
+    vol += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const sa = Math.hypot(nx, ny) / 2, fa = nz / 2;
+    if (sa < 1e-12 && Math.abs(fa) < 1e-12) continue;
+    // spread the triangle over the bands it spans, evenly up its height
+    const lo = (Math.min(az, bz, cz) - z0) / BAND, hi = (Math.max(az, bz, cz) - z0) / BAND;
+    const add = (k, w) => { side[k] += sa * w; net[k] += fa * w; if (fa > 0) up[k] += fa * w; else down[k] -= fa * w; };
+    if (hi - lo < 1e-9) { add(Math.min(nb - 1, Math.floor(lo)), 1); continue; }
+    for (let k = Math.floor(lo); k <= Math.min(nb - 1, Math.floor(hi)); k++) {
+      const w = (Math.min(hi, k + 1) - Math.max(lo, k)) / (hi - lo);
+      if (w > 0) add(k, w);
+    }
+  }
+  return { volume: Math.abs(vol) / 6, h: z1 - z0, side, up, down, net };
+}
+// a 0.4 mm nozzle's usual process and PETG, for a project with no slicer profiles to go on
+export const ROUGH = { layer_height: 0.2, first_layer: 0.2, line_width: 0.45, wall_loops: 2, top_layers: 5, bottom_layers: 3, infill: 0.15,
+  wall_speed: 250, solid_speed: 250, infill_speed: 270, first_speed: 50, first_infill_speed: 105, max_flow: 12, min_layer_time: 12,
+  density: 1.27, diameter: 1.75 };
+export const EFFICIENCY = 0.5, PER_LAYER = 1.0, AT_START = 120;
+export const ROUGH_MODEL = 2;                  // a calibration from another version of this model is not used
+// {seconds, grams, metres} for parts printed together on one plate: [{stats, profile}]. Their layers are printed
+// together, so the least layer time is for each layer of the plate, not each part
+export function roughEstimate(parts) {
+  let mm3 = 0, g = 0, metres = 0;
+  const layerT = [], layerN = [];
+  for (const { stats: s, profile } of parts) {
+    if (!s || !s.side || !s.side.length) continue;
+    const p = { ...ROUGH, ...Object.fromEntries(Object.entries(profile || {}).filter(([, v]) => Number.isFinite(v) && v > 0)) };
+    const lh = p.layer_height, lw = p.line_width, per = Math.max(1, Math.round(lh / BAND));
+    const nl = Math.max(1, Math.ceil(s.h / lh - 1e-6)), rate = (v) => Math.min(v * lw * lh, p.max_flow) * EFFICIENCY;
+    // each layer's side, up and down areas, and the area it cuts (what faces down below it, less what faces up)
+    const end = (i) => (i === nl - 1 ? s.side.length : Math.min(s.side.length, (i + 1) * per));   // the top face is in the last layer
+    const L = (arr, i) => { let t = 0; for (let k = i * per; k < end(i); k++) t += arr[k]; return t; };
+    const sideL = [], upL = [], downL = [], areaL = [];
+    let cut = 0;
+    for (let i = 0; i < nl; i++) {
+      let mid = 0;
+      for (let k = i * per; k < end(i); k++) { cut -= s.net[k]; if (k === i * per + Math.floor(per / 2)) mid = cut; }
+      sideL.push(L(s.side, i)); upL.push(L(s.up, i)); downL.push(L(s.down, i)); areaL.push(Math.max(0, mid || cut));
+    }
+    let made = 0;
+    for (let i = 0; i < nl; i++) {
+      const area = areaL[i], wallA = Math.min(area, (sideL[i] / lh) * p.wall_loops * lw);
+      let flat = 0;
+      for (let k = i; k < Math.min(nl, i + p.top_layers); k++) flat += upL[k];
+      for (let k = Math.max(0, i - p.bottom_layers + 1); k <= i; k++) flat += downL[k];
+      const solidA = Math.min(area - wallA, flat), infillA = Math.max(0, area - wallA - solidA) * p.infill;
+      let t;
+      if (i === 0) t = (wallA + solidA + infillA) / (p.first_infill_speed * lw) + (sideL[0] / lh) * p.wall_loops / p.first_speed;
+      else t = (wallA * lh) / rate(p.wall_speed) + (solidA * lh) / rate(p.solid_speed) + (infillA * lh) / rate(p.infill_speed);
+      layerT[i] = (layerT[i] || 0) + t; layerN[i] = (layerN[i] || 0) + 1;
+      made += (wallA + solidA + infillA) * lh;
+    }
+    // the bands sum to the layers' areas only roughly; the volume they make is held to the solid's own at most
+    const e = Math.min(made, s.volume);
+    mm3 += e; g += (e / 1000) * p.density; metres += e / (Math.PI * (p.diameter / 2) ** 2) / 1000;
+  }
+  const minT = Math.max(...parts.map(({ profile }) => (profile && profile.min_layer_time) || ROUGH.min_layer_time));
+  let t = AT_START;
+  for (let i = 0; i < layerT.length; i++) t += Math.max(layerT[i] || 0, i < 3 ? 0 : minT) + PER_LAYER * (layerN[i] || 0);
+  return { seconds: Math.round(t), grams: Math.round(g * 10) / 10, metres: Math.round(metres * 100) / 100, mm3: Math.round(mm3) };
+}
+// several meshes, one part: their bands added, from the lowest
+export function addStats(list) {
+  list = list.filter((x) => x && x.side && x.side.length);
+  if (list.length === 1) return list[0];
+  const nb = Math.max(1, ...list.map((x) => x.side.length)), out = { volume: 0, h: 0, side: new Float64Array(nb), up: new Float64Array(nb), down: new Float64Array(nb), net: new Float64Array(nb) };
+  for (const x of list) { out.volume += x.volume; out.h = Math.max(out.h, x.h); for (const k of ["side", "up", "down", "net"]) for (let i = 0; i < x[k].length; i++) out[k][i] += x[k][i]; }
+  return out;
+}
+// how much to scale the rough figures by, from pairs of [rough, Bambu Studio's] a project has sliced: their totals' ratio
+export function calibration(pairs) {
+  const ok = (pairs || []).filter((p) => p && p.model === ROUGH_MODEL && p.rough_s > 0 && p.bambu_s > 0 && p.rough_g > 0 && p.bambu_g > 0);
+  if (!ok.length) return { time: 1, grams: 1, n: 0 };
+  const sum = (k) => ok.reduce((a, p) => a + p[k], 0);
+  return { time: sum("bambu_s") / sum("rough_s"), grams: sum("bambu_g") / sum("rough_g"), n: ok.length };
+}
+// "about 1 h 40 min": to 5 minutes over an hour, to the minute under
+export function aboutDuration(s) {
+  if (!Number.isFinite(s)) return "";
+  const m = Math.round(s / 60);
+  return "about " + (m < 60 ? duration(s) : duration(Math.round(m / 5) * 300));
+}
+
+// ---------- words for the card and the CLI ----------
+export function duration(s) {
+  if (!Number.isFinite(s)) return "";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${Math.max(1, m)} min`;
+  const hh = Math.floor(m / 60), mm = m % 60;
+  return mm ? `${hh} h ${mm} min` : `${hh} h`;
+}
+// a plate's or a part's own slicer settings, in plain words: [[name, value], ...]
+const SUPPORT_TYPE = { "tree(auto)": "tree (auto)", "normal(auto)": "normal (auto)", "tree(manual)": "tree (painted only)", "normal(manual)": "normal (painted only)" };
+const BRIM = { auto_brim: "auto", no_brim: "none", outer_only: "outer", inner_only: "inner", outer_and_inner: "outer and inner", brim_ears: "mouse ears", painted: "painted" };
+const yes = (v) => v === true || v === 1 || v === "1" || v === "true";
+export function settingWords(s) {
+  s = s || {};
+  const out = [], done = new Set(["enable_support", "support_type", "support_on_build_plate_only", "brim_type", "brim_width", "reduce_crossing_wall"]);
+  if ("enable_support" in s || "support_type" in s || "support_on_build_plate_only" in s) {
+    if ("enable_support" in s && !yes(s.enable_support)) out.push(["Supports", "off"]);
+    else out.push(["Supports", [SUPPORT_TYPE[s.support_type] || s.support_type || "on", yes(s.support_on_build_plate_only) ? "build plate only" : null].filter(Boolean).join(", ")]);
+  }
+  if ("brim_type" in s || "brim_width" in s) out.push(["Brim", [BRIM[s.brim_type] || s.brim_type || "on", s.brim_width != null ? `${s.brim_width} mm` : null].filter(Boolean).join(", ")]);
+  if ("reduce_crossing_wall" in s) out.push(["Avoid crossing walls", yes(s.reduce_crossing_wall) ? "on" : "off"]);
+  const plain = { layer_height: ["Layer height", (v) => `${v} mm`], wall_loops: ["Walls", (v) => String(v)], sparse_infill_density: ["Infill", (v) => String(v)],
+    sparse_infill_pattern: ["Infill pattern", (v) => String(v)], seam_position: ["Seam", (v) => String(v)], raft_layers: ["Raft layers", (v) => String(v)],
+    top_shell_layers: ["Top layers", (v) => String(v)], bottom_shell_layers: ["Bottom layers", (v) => String(v)], ironing_type: ["Ironing", (v) => String(v)] };
+  for (const [k, v] of Object.entries(s)) {
+    if (done.has(k)) continue;
+    if (plain[k]) out.push([plain[k][0], plain[k][1](v)]);
+    else out.push([k.replace(/_/g, " "), typeof v === "object" ? JSON.stringify(v) : String(v)]);
+  }
+  return out;
+}

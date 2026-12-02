@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// Check the plates before each release: the planner, the 3MF plynth writes for a plate, and, where Bambu Studio is
+// installed, that Bambu Studio reads that 3MF's settings.
+//
+//     node scripts/check-plates.mjs
+//
+// It fails, naming the check, when:
+//   1. two parts on a plate overlap, a part is off the bed or in its no-go corner, or a test shares a plate;
+//   2. prints of different filaments share a plate the project did not declare, or a declared plate loses a part;
+//   3. a part on a declared plate whose filament is not recorded does not take the plate's;
+//   4. the rough estimate of a plain box is not the box's walls, tops and bottoms and infill;
+//   5. a plate's 3MF does not carry each part's own settings, the printer, process and filament, and the moves
+//      the plan gives (read back from the ZIP, not from what was meant to go in);
+//   6. with Bambu Studio installed: its own slice of that 3MF does not put support where the 3MF asks for it, or
+//      keep the parts where the plan put them.
+// Plain Node, no dependencies.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import * as P from "../viewer/plates.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(import.meta.url);
+const mesh = require(path.join(root, "lib", "mesh.js")), bambu = require(path.join(root, "lib", "bambu.js"));
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); };
+
+// a box, w x d x h, as STL triangles, its corner at x0, y0
+function box(w, d, h, x0 = 0, y0 = 0) {
+  const v = [[0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0], [0, 0, h], [w, 0, h], [w, d, h], [0, d, h]].map(([x, y, z]) => [x + x0, y + y0, z]);
+  const f = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  return new Float64Array(f.flatMap((t) => t.flatMap((i) => v[i])));
+}
+const boxes = (r) => r.parts.map((x) => ({ x: x.x - x.w / 2, y: x.y - x.d / 2, w: x.w, d: x.d, label: x.label }));
+const meets = (a, b) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.d - 1e-6 && b.y < a.y + a.d - 1e-6;
+
+// ---------- 1 to 3: the plan ----------
+const sizes = { big: [200, 120, 20], half: [60, 140, 15], key: [10, 23, 4], pod: [50, 43, 36], knob: [50, 50, 22], test1: [40, 40, 5], test2: [20, 20, 5], huge: [300, 100, 5] };
+const fp = (n) => (sizes[n] ? P.footprintOf(box(...sizes[n])) : null);
+const prints = [
+  { name: "big", file: "big.stl", filament: { material: "PETG", colour: "black" } },
+  { name: "half", file: "half.stl", filament: { material: "PETG", colour: "black" }, settings: { enable_support: true, support_type: "tree(auto)" } },
+  { name: "key", file: "key.stl", filament: { material: "PETG", colour: "black" } },
+  { name: "pod", file: "pod.stl", plate: "Top" },
+  { name: "knob", file: "knob.stl", filament: { material: "PETG", colour: "red" } },
+  { name: "test1", file: "test1.stl", filament: { material: "PETG", colour: "black" }, test: true },
+  { name: "test2", file: "test2.stl", filament: { material: "PETG", colour: "black" }, test: true },
+  { name: "huge", file: "huge.stl" },
+  { name: "skip", file: "skip.stl", plate: false },
+];
+const settings = { bed: [256, 256], exclude: [[[0, 0], [18, 28]]], spacing: 5 };
+let plan = P.planPlates({ prints, declared: [{ name: "Top", filament: { material: "PETG", colour: "white" } }], settings, footprint: fp });
+for (const pl of plan.plates) {
+  const b = boxes(pl);
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) check(!meets(b[i], b[j]), `1: ${b[i].label} and ${b[j].label} overlap on ${pl.name}`);
+  for (const r of b) {
+    check(r.x >= 0 && r.y >= 0 && r.x + r.w <= 256 && r.y + r.d <= 256, `1: ${r.label} is off the bed on ${pl.name}`);
+    check(!meets(r, { x: 0, y: 0, w: 18, d: 28 }), `1: ${r.label} is in the no-go corner on ${pl.name}`);
+  }
+  check(pl.warnings.length === 0, `1: ${pl.name} has warnings: ${pl.warnings.join("; ")}`);
+  if (pl.test) check(pl.parts.length === 1, `1: the test plate ${pl.name} holds ${pl.parts.length} parts`);
+}
+const on = (n) => plan.plates.find((pl) => pl.parts.some((x) => x.name === n));
+check(on("big") && on("big") === on("half") && on("half") === on("key"), "2: big, half and key are one black PETG and fit one plate, so share it");
+check(on("knob") && on("knob") !== on("big"), "2: the red knob shares a plate with black parts");
+check(on("test1") && on("test1") !== on("test2") && on("test1") !== on("big"), "1: a test shares a plate");
+check(on("pod") && on("pod").name === "Top", "2: the declared plate Top lost the print that names it");
+check(plan.unplaced.some((u) => u.name === "huge") && plan.unplaced.some((u) => u.name === "skip"), "2: the print too big for the bed, or the one not printed, is on a plate");
+const pod = on("pod") && on("pod").parts.find((x) => x.name === "pod");
+check(pod && pod.inherits && pod.filaments[0].colour === "white", "3: a part with no filament on a white plate does not print in white");
+// a declared place is kept
+plan = P.planPlates({ prints, declared: [{ name: "Placed", parts: [{ print: "big", x: 128, y: 100, rot: 90 }] }], settings, footprint: fp });
+const big = plan.plates.find((pl) => pl.name === "Placed").parts[0];
+check(big.x === 128 && big.y === 100 && big.rot === 90 && big.w === 120 && big.d === 200, "2: a part placed by the project moved, or did not turn");
+
+// ---------- 4: the rough estimate of a 20 x 20 x 10 box ----------
+// at the defaults: walls 80 mm round x 2 x 0.45 x 0.2 on 50 layers, 8 layers of the rest solid, 15% of the rest infill
+const e = P.roughEstimate([{ stats: P.meshStats(box(20, 20, 10)), profile: {} }]);
+const want = 72 * 0.2 * 50 + 8 * 328 * 0.2 + 42 * 328 * 0.2 * 0.15;
+check(Math.abs(e.mm3 - want) < 2, `4: the box's rough volume is ${e.mm3} mm3, not ${Math.round(want)}`);
+
+// ---------- 5: a plate's 3MF, read back ----------
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-check-"));
+let bytes;
+try {
+  const tri = (pos) => { const v = Float64Array.from(pos), t = Uint32Array.from({ length: pos.length / 3 }, (_, i) => i); return { v, t }; };
+  const centred = (pos, f) => { const q = Float64Array.from(pos); for (let i = 0; i < q.length; i += 3) { q[i] -= f.cx; q[i + 1] -= f.cy; q[i + 2] -= f.z0; } return tri(q); };
+  const a = box(60, 140, 15), b2 = box(10, 23, 4);
+  const objects = [
+    { name: "Half", x: 60, y: 128, rot: 90, settings: { enable_support: true, support_type: "tree(auto)", support_on_build_plate_only: true }, volumes: [{ mesh: centred(a, P.footprintOf(a)), slot: 1 }] },
+    { name: "Key", x: 200, y: 128, rot: 0, settings: {}, volumes: [{ mesh: centred(b2, P.footprintOf(b2)), slot: 1 }] },
+  ];
+  const fake = { printer_settings_id: "Printer X", print_settings_id: "Process Y", filament_settings_id: ["Filament Z"], filament_colour: ["#161616"] };
+  const files = mesh.unzip(bambu.project3MF({ title: "Check", objects, settings: fake, appVersion: "02.09.02.62" }));
+  const ms = files.get("Metadata/model_settings.config").toString(), ps = JSON.parse(files.get("Metadata/project_settings.config").toString());
+  const model = files.get("3D/3dmodel.model").toString();
+  const block = (name) => (ms.match(/<object id="\d+">[\s\S]*?<\/object>/g) || []).find((o) => o.includes(`key="name" value="${name}"`)) || "";
+  const half = block("Half"), key = block("Key");
+  check(/key="enable_support" value="1"/.test(half) && /key="support_type" value="tree\(auto\)"/.test(half) && /key="support_on_build_plate_only" value="1"/.test(half),
+    "5: the 3MF's model_settings.config does not carry the part's own support settings");
+  check(key && !/enable_support/.test(key), "5: the key, with no settings of its own, got the half's");
+  check(ps.printer_settings_id === "Printer X" && ps.print_settings_id === "Process Y" && ps.filament_settings_id[0] === "Filament Z" && ps.filament_colour[0] === "#161616",
+    "5: project_settings.config does not carry the printer, process and filament");
+  check(/name="Application">BambuStudio-02\.09\.02\.62</.test(model), "5: the 3MF does not say it is a Bambu Studio project, so Bambu Studio would ignore its settings");
+  check(/transform="0 1 0 -1 0 0 0 0 1 60 128 0"/.test(model) && /transform="1 0 0 -0 1 0 0 0 1 200 128 0"|transform="1 0 0 0 1 0 0 0 1 200 128 0"/.test(model),
+    "5: the 3MF's moves are not the plan's: the half turned 90 degrees to (60, 128), the key at (200, 128)");
+  const plain = mesh.unzip(bambu.project3MF({ title: "Plain", objects, settings: null }));
+  check(!plain.has("Metadata/project_settings.config") && /Application">Plynth</.test(plain.get("3D/3dmodel.model").toString()),
+    "5: with no Bambu Studio settings, the 3MF still claims to be a Bambu Studio project");
+
+  // ---------- 6: Bambu Studio's own slice of a plate's 3MF, quietly ----------
+  const printer = "Bambu Lab X1 Carbon 0.4 nozzle", proc = "0.20mm Standard @BBL X1C";
+  let skip = !bambu.locate() ? "Bambu Studio is not installed" : null;
+  if (!skip) { try { bambu.flatten("machine", printer); bambu.flatten("process", proc); } catch { skip = "this Bambu Studio has no X1 Carbon profiles"; } }
+  if (skip) console.log(`check-plates: 6 skipped: ${skip}`);
+  else {
+    // a post and a 35 mm shelf out over air at its top, which needs support; with support on it gets it, off it does not
+    const arch = new Float64Array([...box(5, 20, 10), ...box(40, 20, 3, 0, 0).map((v, i) => (i % 3 === 2 ? v + 10 : v))]);
+    const f = P.footprintOf(arch);
+    const settingsZ = await bambu.projectSettings({ machine: printer, process: proc, plateType: "Textured PEI Plate", filaments: [{ profile: bambu.filamentFor("PETG", printer), colour: "black" }] });
+    const one = (sup) => bambu.project3MF({ title: "Arch", appVersion: bambu.version(), settings: settingsZ, objects: [
+      { name: "Arch", x: 100, y: 140, rot: 0, settings: sup ? { enable_support: true, support_type: "normal(auto)" } : {}, volumes: [{ mesh: centred(arch, f), slot: 1 }] }] });
+    const [withS, without] = [await bambu.slice(one(true), { fresh: true }), await bambu.slice(one(false), { fresh: true })];
+    check(!withS.error && !without.error, `6: Bambu Studio could not slice the check's plate: ${withS.error || without.error}`);
+    if (!withS.error && !without.error) {
+      check(withS.support_seconds > 0 && without.support_seconds === 0, `6: support is not where the 3MF asks: ${withS.support_seconds} s with it on, ${without.support_seconds} s off`);
+      check(withS.objects[0] && Math.abs(withS.objects[0].x - 100) < 1 && Math.abs(withS.objects[0].y - 140) < 1, `6: Bambu Studio moved the part: it is at ${JSON.stringify(withS.objects[0])}`);
+    }
+  }
+} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+
+if (fails.length) { console.error("check-plates: " + fails.length + " failed\n  " + fails.join("\n  ")); process.exit(1); }
+console.log(`check-plates: ok (${plan.plates.length} plates planned, the 3MF read back${bambu.locate() ? ", and sliced by Bambu Studio" : ""})`);

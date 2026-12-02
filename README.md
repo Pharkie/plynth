@@ -43,21 +43,33 @@ page open beside its chat, in any browser.
 
 ## From the model to what you print
 
-Press **Prints** and the assembly gives way to the files you will actually
-print. Pick one in the list at the top left and it sits alone on a bed in
-the middle, laid the way it prints. You see what you're about to print, in
-the orientation you'll print it, without opening a slicer to find out. When
-the model changes, the prints change with it.
+A project of twenty print files rarely needs twenty prints. Press **Plates**
+and the assembly gives way to the plates you will actually print: the parts
+grouped onto the fewest beds of your printer, kept apart only where they
+must be. Parts in different filaments go on different plates, and a test
+print gets a plate of its own, so it stays quick. Pick a plate in the list
+at the top left and it sits on your printer's bed in the middle, every part
+laid the way it prints.
 
-At the bottom right, a card gives the print's weight in grams and any
-support it needs, and when it looks right, the green **Open in Bambu
-Studio** opens its 3MF in your slicer, ready to slice. Name your slicer with
-`--slicer` or viewer.json's `slicer`; without one, the button reads Open in
-slicer and the file opens in whatever app your computer uses for it. With no
-`plynth` behind the page, the card shows the print without the button.
+Your agent decides the grouping, because it knows the project: which parts
+are black, which need support, which is only a test. It says so in the files
+the build writes, and Plynth lays each plate out and shows it. Where the
+project says nothing, Plynth groups the parts itself.
 
-Your build lists its print files in `viewer.json` (see below), so it works for
-any project that writes STL files.
+At the bottom right, a card gives the plate's print time, its filament in
+grams, metres and share of a 1 kg spool, the filament it is meant for, and
+any special slicer settings, such as supports on one part only. Click a part
+on the plate, or its row in the list, for that part's own figures. The time
+and filament appear at once, as a rough figure from the mesh, and with Bambu
+Studio installed Plynth slices each plate in the background, out of sight,
+and the card swaps to Bambu Studio's own figures when they arrive. The
+rough figures are scaled to what Bambu Studio has said about your project
+before, so they get closer the more you print.
+
+When the plate looks right, the green **Open in Bambu Studio** opens it
+there with its parts in place and its printer, process, filament and support
+settings already set. The cog by the view cube sets the printer and its bed
+for the project; the agent can set the same things.
 
 ## Quick start
 
@@ -93,6 +105,7 @@ npx plynth shot ./out --section face:knob=-2
 npx plynth shot ./out --hide box_lid --style xray
 npx plynth shot ./out --spread 2 --levels 2
 npx plynth shot ./out --motion Lid --at 50%
+npx plynth shot ./out --plate Panel
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
@@ -107,7 +120,8 @@ groups, and `--show` brings back ones viewer.json hides. `--style` is
 shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
 `--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
 Play's motions, by its label, at a moment in ms, in seconds or as a share
-of it. The picture fits whatever shows.
+of it. `--plate` draws one of the print plates on its bed. The picture fits
+whatever shows.
 
 The agent cannot watch the parts move, so `--frames` lays the moments out
 for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
@@ -133,11 +147,13 @@ npx plynth clashes ./out --json
 Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to its
 path if it is somewhere unusual.
 
-The agent can open a print in your slicer as the button does, by its name
-in `prints`:
+The agent sees the plates as the panel shows them, with each one's time,
+filament and settings, and can open one in your slicer as the button does:
 
 ```sh
-npx plynth open ./out cable_key
+npx plynth plates ./out              # --json for a script, --reslice to ask Bambu Studio again
+npx plynth open ./out "Panel"
+npx plynth settings ./out printer="Bambu Lab X1 Carbon 0.4 nozzle"
 ```
 
 To show the agent a place on the model, click it, press C and paste.
@@ -163,8 +179,9 @@ Where Plynth fits:
 - **Familiar CAD mouse controls and a view cube:** right-drag to orbit, middle-drag to pan, scroll to zoom, so it handles like the CAD you know.
 - **A tree grouped your way,** with your own names, finishes and moving parts
   set in a small JSON file.
-- **From the model to what you print,** each print file laid as it prints,
-  with its grams and any support, one click from the assembly.
+- **From the model to what you print:** the fewest plates for the project,
+  each with its time, filament and settings, and one click to open it in
+  Bambu Studio ready to print.
 - **It works offline.** Everything the page needs comes in the package.
 
 OCP CAD Viewer's studio render is better than Plynth's today.
@@ -183,9 +200,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   or O, draws without perspective, so sizes read true across the view, and
   keeps the framing when you switch.
 - **Panels that keep clear of each other,** even in a narrow pane beside
-  the chat. The Browser, or Prints, sits top left with Clashes under it;
-  help and the picked part's readout sit under the view cube, and in Prints
-  the print card sits at the bottom right; the section
+  the chat. The Browser, or Plates, sits top left with Clashes under it;
+  help, the project settings and the picked part's readout sit under the
+  view cube, and in Plates the plate card sits at the bottom right; the section
   and explode bars sit above the toolbar. Panels that share a side share
   its height, each scrolling inside itself. Every panel has a × to close
   it, and Esc closes the one opened last. The Browser folds to its title,
@@ -223,7 +240,7 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   to show or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
   you mark as expected, stay in the list, greyed, and are not counted.
   Marking a pair is remembered by your browser and copies the line to add
-  to `clash_ok`, since Plynth never writes your files. The agent gets the
+  to `clash_ok`, since viewer.json is your build's to write. The agent gets the
   same list from `plynth clashes`.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
@@ -239,9 +256,13 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   browser.
 - **Play.** Runs the motions in `viewer.json` in turn: parts slide and turn,
   eased between keyframes.
-- **Prints.** Each print file the build lists, alone on a bed and laid as
-  it prints, with its grams and the support it needs on a card at the
-  bottom right, and a green button there that opens it in your slicer.
+- **Plates.** The print files grouped onto the fewest plates of your
+  printer's bed, by filament, settings and whether a part is only a test,
+  each laid out as it prints. A card gives each plate's and each part's
+  time, grams, metres and spool share, its filament and its special slicer
+  settings: a rough figure at once, then Bambu Studio's own, sliced in the
+  background. A green button opens the plate in Bambu Studio with all of
+  that already set.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Pictures.** Save the view as a PNG with the camera button by the view
@@ -262,11 +283,13 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 
 ### What it is not
 
-- An editor. It shows the model and never changes it.
+- An editor. It never changes your model. The only files it writes are its
+  own: the project settings in `plynth.json`, and each plate's 3MF in a
+  `plates` folder beside the model.
 - A file importer. It reads the glTF your build writes, and the STLs of the
   print files it lists, not STEP or 3MF.
-- A slicer. It shows a print as it will lie on the bed, then hands the file
-  to yours.
+- A slicer. It lays out the plates and asks Bambu Studio how long they take;
+  the slicing is Bambu Studio's.
 - Exact on curves. It measures the mesh exactly, so a curved face is as
   accurate as the export's tessellation.
 - Hosted. It runs on your own machine, on localhost.
@@ -300,14 +323,18 @@ plynth plynth/example/out
 [docs/design-system.md](docs/design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the check:
+Before a release, run the checks:
 
 ```sh
 node scripts/check-design.mjs
+node scripts/check-plates.mjs
 ```
 
-It fails on a colour that is not one of the page's tokens, text under 11 px,
-and a panel with no way to close it.
+The first fails on a colour that is not one of the page's tokens, text under
+11 px, and a panel with no way to close it. The second checks the plates:
+nothing overlapping or off the bed, a test alone, a plate's 3MF carrying each
+part's own settings, and, where Bambu Studio is installed, Bambu Studio
+reading them.
 
 ### Updating three.js
 
@@ -368,9 +395,10 @@ Every key is optional.
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
-| `slicer` | your computer's app for the file | The app Prints' Open button opens a print in: on a Mac its name in Applications, such as `"BambuStudio"`; elsewhere a command or a program's path. `--slicer` overrides it |
+| `slicer` | your computer's app for the file | The app Plates' Open button opens a plate in: on a Mac its name in Applications, such as `"BambuStudio"`; elsewhere a command or a program's path. plynth.json's `slicer`, and `--slicer`, override it |
 | `motions` | none | What Play moves |
-| `prints` | none | The print files, for the Prints panel: see below |
+| `prints` | none | The print files, for the Plates panel: see below |
+| `plates` | none | The plates the project chooses, by name: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
@@ -389,18 +417,82 @@ through a point, `{"turn": [x, y, z], "at": [x, y, z]}`, in degrees. Each
 frame is `[ms, one value per joint]`. Directions and points are in the
 model's frame. Play runs the motions in turn, then puts everything back.
 
-`prints` lists the files you print. The Prints panel shows each one alone,
-laid on a bed as it will print, with its grams and its support note:
+`prints` lists the files you print, and says what each is printed in:
 
 ```json
-"prints": [{"name": "cable_key", "file": "cable_key.3mf", "grams": 0.8, "support": "none"}]
+"prints": [
+  {"name": "panel_right", "label": "Panel, right half", "file": "panel_right.3mf", "plate": "Panel",
+   "filament": {"material": "PETG", "colour": "black"},
+   "settings": {"enable_support": true, "support_type": "tree(auto)", "support_on_build_plate_only": true}},
+  {"name": "knob", "file": "knob.3mf", "filament": {"material": "PETG", "colour": "red"}},
+  {"name": "seam_test", "file": "seam_test.3mf", "test": true, "note": "Print before the halves"},
+  {"name": "panel", "file": "panel.3mf", "plate": false, "note": "Too big for the bed: print the halves"}
+]
 ```
 
-`file` is in the same folder. Plynth draws it from an STL: the file itself,
-or the STL of the same name beside a 3MF, so write one with each 3MF. The
-part keeps the file's orientation, with its lowest point on the bed and
-centred on it, and takes the colour of the part with the same `name` in
-`assembly.glb`, if there is one. `grams` and `support` are shown as given.
+`file` is in the same folder. Plynth reads each part's shape from it, or
+from the STL of the same name beside it, and draws it from the STL, so
+write one with each 3MF. A part keeps its file's orientation, its lowest
+point on the bed. Every other key is optional:
+
+| Key | What it does |
+|---|---|
+| `label` | Its name in the panel, if not its `name` tidied up |
+| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb`. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
+| `settings` | Its own slicer settings, in Bambu Studio's names. Supports, brims and the like are set for that part alone; anything else, such as `layer_height`, is the whole plate's, so a part that needs it gets a plate of its own |
+| `test` | A quick test print: it gets a plate of its own |
+| `plate` | The plate it goes on, by name, or `false` for a file that is not printed |
+| `grams`, `support` | Figures from the build, shown until Plynth has its own |
+| `note` | A line for the card |
+
+Where the prints name no plate, Plynth puts together those of the same
+filament and plate settings and packs them onto as few plates as fit. A
+plate in `plates` adds what the whole plate shares:
+
+```json
+"plates": [{"name": "Panel", "filament": {"material": "PETG", "colour": "black"}, "note": "The top"}]
+```
+
+A part on it whose own filament is not recorded prints in the plate's. A
+plate can also place its parts itself, `"parts": [{"print": "panel_right",
+"x": 98, "y": 128, "rot": 90}]`, in mm from the bed's front-left corner to
+the part's centre, and degrees about Z; parts it lists without a place are
+packed round them.
+
+## plynth.json
+
+The project's own settings, which no build writes: the printer and how it
+prints. The cog by the view cube edits it, and so can the agent, directly or
+with `plynth settings`. Plynth looks for it in the model's folder, then up
+to three folders above it within the project, so one file can serve every
+version of a project.
+
+```json
+{
+  "printer": "Bambu Lab X1 Carbon 0.4 nozzle",
+  "process": "0.20mm Standard @BBL X1C",
+  "plate_type": "Textured PEI Plate",
+  "filaments": {"PETG": "Generic PETG"},
+  "spacing": 6,
+  "slicer": "BambuStudio"
+}
+```
+
+| Key | What it does |
+|---|---|
+| `printer`, `process` | Bambu Studio's names for them, as in its menus. The printer gives the bed's size and the corner it keeps for calibration |
+| `bed`, `exclude` | The bed's size in mm, and its no-go areas, when no Bambu Studio printer gives them |
+| `plate_type` | The build plate Bambu Studio slices for |
+| `filaments` | The Bambu Studio filament profile for each material; without one, a generic one |
+| `spacing` | The gap between parts on a plate, in mm |
+| `slicer` | As viewer.json's |
+| `plates` | Plates, as in viewer.json, which win over the build's: where a plate's parts were moved by hand |
+
+With Bambu Studio installed, Plynth asks its command line, which opens no
+window, for the settings and for each plate's time and filament, and keeps
+each answer until the plate changes. It writes each plate's 3MF into
+`plates/` beside the model, as a Bambu Studio project with those settings
+in it.
 
 ## Like this project?
 
