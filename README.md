@@ -109,6 +109,10 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
   the angle between them.
+- **Clashes.** Finds pairs of parts whose solids overlap by more than
+  0.05 mm, from intersecting triangles or one part inside another, and says
+  how deep. Parts that only touch do not count. Both parts of each pair are
+  tinted; click a pair to show only those two. A line on load warns of any.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -228,6 +232,7 @@ Every key is optional.
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings |
 | `motions` | none | What Play moves |
+| `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`.

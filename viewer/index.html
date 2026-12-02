@@ -96,6 +96,13 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+#clashPanel { left: 12px; bottom: 80px; width: 300px; max-width: calc(100% - 24px); max-height: 45%; overflow: auto; padding: 8px; box-sizing: border-box; z-index: 4; }
+#clashPanel h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; }
+#clashPanel p { margin: 2px 6px 4px; font-size: 12.5px; color: var(--muted); }
+#clashPanel button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
+#clashPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
+#clashPanel button[aria-pressed="true"] span:last-child { color: inherit; }
+.note.warn b { color: var(--measure); }
 #readout { right: 12px; bottom: 80px; padding: 10px 14px; font: 12.5px var(--mono); min-width: 230px; }
 #readout b { display: block; font: 600 18px var(--mono); color: var(--measure); }
 #readout .h { font-family: var(--font); color: var(--muted); }
@@ -146,6 +153,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 
 <div id="bars">
 <div id="changes" class="panel note" role="status" title="Click to close" hidden></div>
+<div id="clashNote" class="panel note warn" role="status" title="Show the clashes" hidden></div>
 <div id="expbar" class="panel" hidden>
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0.2" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
   <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
@@ -159,6 +167,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <label>at <input id="s-off" type="number" step="0.5"> mm</label>
 </div>
 </div>
+
+<section id="clashPanel" class="panel" aria-label="Clashes" hidden></section>
 
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="h" id="rhint">Pick a face, an edge or a vertex</div><dl id="rlist"></dl>
@@ -193,6 +203,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Isolate</button>
   <button id="t-section" type="button" aria-pressed="false" title="Cut the model with a plane"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 16l9 5 9-5"/></svg>Section</button>
   <button id="t-measure" type="button" aria-pressed="false" title="Click two points"><svg class="i" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="m7 17 2 2M10 14l2 2M13 11l2 2M16 8l2 2"/></svg>Measure</button>
+  <button id="t-clash" type="button" aria-pressed="false" title="Find parts that overlap"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="1"/><rect x="9" y="9" width="12" height="12" rx="1"/></svg>Clashes</button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg>Explode</button>
   <button id="t-play" type="button" aria-pressed="false" title="Play the moving parts" disabled><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>Play</button>
   <span class="sep"></span>
@@ -435,6 +446,7 @@ ready.then(() => Promise.all([
   const prints = fingerprints();
   restoreAfterRebuild();
   compareBuild(prints);
+  clashesOnLoad();
   push();
   $("loading").hidden = true;
 }).catch((e) => { $("loading").textContent = "Could not load the model: " + ((e && e.message) || e) + ". Is there an assembly.glb in the folder yet?"; });
@@ -484,7 +496,7 @@ let picked = null, isolated = null, preIso = null;
 const tag = $("tag"), isoBtn = $("t-isolate");
 function highlight(rec, on) {
   const seen = new Set();
-  rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? 0x5a4500 : 0); } });
+  rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? 0x5a4500 : restTint(o.material)); } });
 }
 function pick(rec, at = null) {
   if (picked) highlight(picked, false);
@@ -621,6 +633,7 @@ function endIsolate() {
   if (!isolated) return;
   isolated = null; isoBtn.setAttribute("aria-pressed", "false");
   if (preIso) setOff(preIso); preIso = null; changed();
+  if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
 isoBtn.onclick = () => {
   if (isolated) { endIsolate(); push(); return; }
@@ -1362,7 +1375,7 @@ function push() {
   bU.disabled = hist.length < 2; bR.disabled = !fut.length;
 }
 function applyState(s) {
-  isolated = null; preIso = null; isoBtn.setAttribute("aria-pressed", "false");
+  isolated = null; preIso = null; isoBtn.setAttribute("aria-pressed", "false"); clash.iso = -1; markClash();
   setOff(s.off); Object.assign(sec, s.sec);
   const want = s.ex || 0, wantL = s.exl || 0;
   if (want) { ex.k = want; showK(); }
@@ -1381,6 +1394,7 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (measuring()) { if (msel.length) { msel = []; drawSel(); report(); } else measureOn(false); }
     else if (picked) pick(picked);
+    else if (!clashPanel.hidden) showClashes(false);
     for (const p of document.querySelectorAll(".pop")) p.hidden = true;
     return;
   }
@@ -1478,6 +1492,240 @@ function restoreAfterRebuild() {
   renderTree();
 }
 
+// ---------- clash check: pairs of parts whose solids overlap by more than CLASH_TOL ----------
+// Each body's triangles, as assembled, go into a box tree. Two bodies clash when a triangle of one and a triangle
+// of the other cross: each passes through the other's plane by more than the tolerance on both sides, and the two
+// overlap along their line of crossing by more than it. Faces that only touch, at zero gap, never cross like that.
+// A pair that does not cross can still clash if one is inside the other, found by casting rays.
+const CLASH_TOL = 0.05;
+const clashBtn = $("t-clash"), clashPanel = $("clashPanel"), clashNote = $("clashNote");
+const clash = { pairs: null, mats: new Set(), iso: -1, running: null };
+const CLASH_TINT = 0x6e1a00;
+const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
+function bodyTris(rec) {                       // 9 numbers a triangle, in world mm as assembled
+  const ms = solids.filter((m) => m.userData.rec === rec), v = new THREE.Vector3();
+  let n = 0; for (const m of ms) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+  const T = new Float64Array(n * 9); let k = 0;
+  for (const m of ms) {
+    const pos = m.geometry.attributes.position, idx = m.geometry.index, c = idx ? idx.count : pos.count, off = exOffset(rec, m);
+    for (let i = 0; i < c; i++) { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld).sub(off); T[k++] = v.x; T[k++] = v.y; T[k++] = v.z; }
+  }
+  return T;
+}
+function triTree(T) {                          // a box tree over the triangles: split at the middle of the widest spread of centres
+  const n = T.length / 9, ix = new Uint32Array(n), c = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) { ix[i] = i; for (let a = 0; a < 3; a++) c[i * 3 + a] = (T[i * 9 + a] + T[i * 9 + 3 + a] + T[i * 9 + 6 + a]) / 3; }
+  const build = (lo, hi) => {
+    const nd = { mn: [Infinity, Infinity, Infinity], mx: [-Infinity, -Infinity, -Infinity], lo, hi, l: null, r: null };
+    const cm = [Infinity, Infinity, Infinity], cM = [-Infinity, -Infinity, -Infinity];
+    for (let i = lo; i < hi; i++) {
+      const t = ix[i] * 9;
+      for (let p = 0; p < 9; p += 3) for (let a = 0; a < 3; a++) { const x = T[t + p + a]; if (x < nd.mn[a]) nd.mn[a] = x; if (x > nd.mx[a]) nd.mx[a] = x; }
+      for (let a = 0; a < 3; a++) { const x = c[ix[i] * 3 + a]; if (x < cm[a]) cm[a] = x; if (x > cM[a]) cM[a] = x; }
+    }
+    if (hi - lo <= 8) return nd;
+    const e = [0, 1, 2].map((a) => cM[a] - cm[a]), ax = e[0] >= e[1] && e[0] >= e[2] ? 0 : e[1] >= e[2] ? 1 : 2, mid = (cm[ax] + cM[ax]) / 2;
+    let m = lo;
+    for (let i = lo; i < hi; i++) if (c[ix[i] * 3 + ax] < mid) { const t = ix[m]; ix[m] = ix[i]; ix[i] = t; m++; }
+    if (m === lo || m === hi) m = (lo + hi) >> 1;
+    nd.l = build(lo, m); nd.r = build(m, hi); return nd;
+  };
+  return { T, ix, root: build(0, n) };
+}
+const boxesMeet = (a, b) => a.mn[0] <= b.mx[0] + 1e-6 && b.mn[0] <= a.mx[0] + 1e-6 && a.mn[1] <= b.mx[1] + 1e-6 && b.mn[1] <= a.mx[1] + 1e-6
+  && a.mn[2] <= b.mx[2] + 1e-6 && b.mn[2] <= a.mx[2] + 1e-6;
+function triCross(T, i, U, j) {                // do triangle i of T and triangle j of U cross by more than the tolerance?
+  const t = i * 9, u = j * 9, tol = CLASH_TOL;
+  const nrm = (P, o) => {
+    const ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2], bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z);
+    return l < 1e-12 ? null : [x / l, y / l, z / l];
+  };
+  const side = (P, o, N, Q, q) => [0, 3, 6].map((k) => N[0] * (P[o + k] - Q[q]) + N[1] * (P[o + k + 1] - Q[q + 1]) + N[2] * (P[o + k + 2] - Q[q + 2]));
+  const nu = nrm(U, u); if (!nu) return false;
+  const dt = side(T, t, nu, U, u);
+  if (Math.max(...dt) <= tol || Math.min(...dt) >= -tol) return false;
+  const nt = nrm(T, t); if (!nt) return false;
+  const du = side(U, u, nt, T, t);
+  if (Math.max(...du) <= tol || Math.min(...du) >= -tol) return false;
+  let Dx = nt[1] * nu[2] - nt[2] * nu[1], Dy = nt[2] * nu[0] - nt[0] * nu[2], Dz = nt[0] * nu[1] - nt[1] * nu[0];
+  const Dl = Math.hypot(Dx, Dy, Dz); if (Dl < 1e-9) return false;
+  Dx /= Dl; Dy /= Dl; Dz /= Dl;
+  const span = (P, o, d) => {                  // where the triangle's edges pass through the other plane, along the line of crossing
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      const k2 = (k + 1) % 3; if ((d[k] > 0) === (d[k2] > 0)) continue;
+      const s = d[k] / (d[k] - d[k2]), a = o + k * 3, b = o + k2 * 3;
+      const w = Dx * (P[a] + s * (P[b] - P[a])) + Dy * (P[a + 1] + s * (P[b + 1] - P[a + 1])) + Dz * (P[a + 2] + s * (P[b + 2] - P[a + 2]));
+      if (w < lo) lo = w; if (w > hi) hi = w;
+    }
+    return [lo, hi];
+  };
+  const a = span(T, t, dt), b = span(U, u, du);
+  return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > tol;
+}
+function treesCross(A, B) {                    // any crossing pair between two trees
+  const stack = [A.root, B.root];
+  while (stack.length) {
+    const b = stack.pop(), a = stack.pop();
+    if (!boxesMeet(a, b)) continue;
+    if (!a.l && !b.l) {
+      for (let i = a.lo; i < a.hi; i++) for (let j = b.lo; j < b.hi; j++) if (triCross(A.T, A.ix[i], B.T, B.ix[j])) return true;
+    } else if (a.l && (!b.l || a.hi - a.lo >= b.hi - b.lo)) stack.push(a.l, b, a.r, b);
+    else stack.push(a, b.l, a, b.r);
+  }
+  return false;
+}
+function rayHits(B, o, d) {                    // how many times a ray from o crosses B's surface
+  const ts = [], inv = d.map((x) => 1 / x), stack = [B.root], T = B.T;
+  while (stack.length) {
+    const n = stack.pop();
+    let t0 = 0, t1 = Infinity;
+    for (let a = 0; a < 3; a++) {
+      let p = (n.mn[a] - o[a]) * inv[a], q = (n.mx[a] - o[a]) * inv[a]; if (p > q) [p, q] = [q, p];
+      t0 = Math.max(t0, p); t1 = Math.min(t1, q);
+    }
+    if (t0 > t1) continue;
+    if (n.l) { stack.push(n.l, n.r); continue; }
+    for (let i = n.lo; i < n.hi; i++) {        // Moller-Trumbore
+      const k = B.ix[i] * 9;
+      const e1 = [T[k + 3] - T[k], T[k + 4] - T[k + 1], T[k + 5] - T[k + 2]], e2 = [T[k + 6] - T[k], T[k + 7] - T[k + 1], T[k + 8] - T[k + 2]];
+      const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
+      const det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2]; if (Math.abs(det) < 1e-14) continue;
+      const s = [o[0] - T[k], o[1] - T[k + 1], o[2] - T[k + 2]], f = 1 / det;
+      const uu = f * (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]); if (uu < 0 || uu > 1) continue;
+      const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+      const vv = f * (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]); if (vv < 0 || uu + vv > 1) continue;
+      const tt = f * (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]); if (tt > 1e-9) ts.push(tt);
+    }
+  }
+  ts.sort((x, y) => x - y);
+  let n = 0; for (let i = 0; i < ts.length; i++) if (!i || ts[i] - ts[i - 1] > 1e-7) n++;   // a hit on a shared edge counts once
+  return n;
+}
+const RAYS = [[1, 0.0123, 0.0071], [-0.0093, 1, 0.0161], [0.0137, -0.0071, -1]].map((d) => { const l = Math.hypot(...d); return d.map((x) => x / l); });
+function depthIn(p, B) {                       // how far a point is inside B's solid; 0 when outside, by two rays in three
+  if (RAYS.filter((d) => rayHits(B, p, d) % 2).length < 2) return 0;
+  let best = Infinity; const P = new THREE.Vector3(...p), q = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const stack = [B.root];
+  while (stack.length) {
+    const n = stack.pop();
+    let d2 = 0; for (let k = 0; k < 3; k++) { const x = Math.max(n.mn[k] - p[k], 0, p[k] - n.mx[k]); d2 += x * x; }
+    if (d2 >= best * best) continue;
+    if (n.l) { stack.push(n.l, n.r); continue; }
+    for (let i = n.lo; i < n.hi; i++) {
+      const k = B.ix[i] * 9; a.fromArray(B.T, k); b.fromArray(B.T, k + 3); c.fromArray(B.T, k + 6);
+      best = Math.min(best, ptTri(P, a, b, c, q).distanceTo(P));
+    }
+  }
+  return best;
+}
+function deepest(A, B, box, most) {            // the deepest that A's corners reach into B, from up to "most" of them inside the box both share
+  const T = A.T, pts = [];
+  for (let k = 0; k < T.length; k += 3) {
+    if (T[k] < box.min.x || T[k] > box.max.x || T[k + 1] < box.min.y || T[k + 1] > box.max.y || T[k + 2] < box.min.z || T[k + 2] > box.max.z) continue;
+    pts.push(k);
+  }
+  const best = { d: 0, p: null }, step = Math.max(1, Math.floor(pts.length / most));
+  for (let i = 0; i < pts.length; i += step) {
+    const p = [T[pts[i]], T[pts[i] + 1], T[pts[i] + 2]], d = depthIn(p, B);
+    if (d > best.d) { best.d = d; best.p = p; }
+  }
+  return best;
+}
+const deeper = (x, y) => (y.d > x.d ? y : x);
+const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+async function findClashes() {                 // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
+  await yieldNow();                            // let the page draw first
+  const bodies = [], box = new Map(), tree = new Map();
+  for (const r of nodes.values()) {
+    if (r.kids.length || !shownRec(r)) continue;
+    const T = bodyTris(r); if (!T.length) continue;
+    const b = new THREE.Box3(); for (let k = 0; k < T.length; k += 3) b.expandByPoint(new THREE.Vector3(T[k], T[k + 1], T[k + 2]));
+    bodies.push(r); box.set(r, b); tree.set(r, T);
+  }
+  const rx = (x) => { try { return new RegExp(x); } catch { return /$^/; } };
+  const ok = (opts.clash_ok || []).map(([x, y]) => [rx(x), rx(y)]);    // viewer.json: pairs allowed to overlap
+  const allowed = (a, b) => ok.some(([x, y]) => (x.test(a.name) && y.test(b.name)) || (x.test(b.name) && y.test(a.name)));
+  const treeOf = (r) => { let t = tree.get(r); if (t instanceof Float64Array) tree.set(r, (t = triTree(t))); return t; };
+  const out = []; let t0 = performance.now();
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+    const A = bodies[i], B = bodies[j], both = box.get(A).clone().intersect(box.get(B));
+    if (allowed(A, B)) continue;
+    if (both.isEmpty() || [0, 1, 2].some((k) => both.max.getComponent(k) - both.min.getComponent(k) < 0)) continue;
+    if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
+    const ta = treeOf(A), tb = treeOf(B), wide = both.clone().expandByScalar(CLASH_TOL);
+    if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); out.push({ a: A, b: B, depth: d.d, at: d.p }); continue; }
+    const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
+    if (d.d > CLASH_TOL) out.push({ a: A, b: B, depth: d.d, at: d.p, inside: true });
+  }
+  return out;
+}
+const fullName = (r) => (r.parent ? label(r.parent) + " › " : "") + label(r);   // as the hover tag names it
+const pairName = (c) => fullName(c.a) + " × " + fullName(c.b);
+function setClashTint(on) {
+  for (const m of clash.mats) m.emissive.setHex(0);
+  clash.mats.clear();
+  if (on) for (const c of clash.pairs || []) for (const r of [c.a, c.b]) for (const m of solids) if (m.userData.rec === r) clash.mats.add(m.material);
+  markClash();
+  for (const m of clash.mats) m.emissive.setHex(CLASH_TINT);
+  if (picked) highlight(picked, true);
+}
+function showClashes(on) {
+  clashBtn.setAttribute("aria-pressed", on); clashPanel.hidden = !on; clashNote.hidden = true;
+  if (!on && clash.iso >= 0) { clash.iso = -1; endIsolate(); push(); }
+  setClashTint(on);
+  if (!on) return;
+  clashPanel.textContent = "";
+  const h = document.createElement("h2"), list = clash.pairs;
+  h.textContent = list.length ? `Clashes · ${list.length}` : "Clashes";
+  clashPanel.append(h);
+  const say = (t) => { const p = document.createElement("p"); p.textContent = t; clashPanel.append(p); };
+  if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
+  if (opts.clash_ok && opts.clash_ok.length) say("Pairs that viewer.json allows to overlap are left out.");
+  list.forEach((c, i) => {
+    const b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");
+    const at = c.at ? `, deepest at ${xyz(model.worldToLocal(new THREE.Vector3(...c.at)), 2)}` : "";
+    b.type = "button"; b.title = `${c.a.name} × ${c.b.name}${at}. Click to show only these two`; b.setAttribute("aria-pressed", i === clash.iso);
+    n.textContent = pairName(c); d.textContent = c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing";
+    b.append(n, d); b.onclick = () => isolatePair(i); clashPanel.append(b);
+  });
+}
+function isolatePair(i) {
+  if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
+  const c = clash.pairs[i], keep = new Set();
+  for (const r of [c.a, c.b]) for (let x = r; x; x = x.parent) keep.add(x);
+  if (!isolated) preIso = [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name);
+  for (const r of nodes.values()) r.obj.visible = keep.has(r);
+  isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
+  changed(); fit(); push(); showClashes(true);
+}
+const clashMark = new THREE.Group(); scene.add(clashMark);
+function markClash() {                         // a dot where the isolated pair overlaps deepest, as assembled
+  clashMark.clear();
+  const c = clash.iso >= 0 && clash.pairs && clash.pairs[clash.iso];
+  if (c && c.at && !ex.cur) clashMark.add(entityObj({ type: "vertex", p: new THREE.Vector3(...c.at) }, 0xff3b30));
+}
+async function runClashes() {                  // one check at a time; later callers wait for the one running
+  if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
+  return clash.running;
+}
+clashBtn.onclick = async () => {
+  if (!clashPanel.hidden) { showClashes(false); return; }
+  if (clash.iso < 0) clash.pairs = null;      // look again, at what shows now
+  if (!clash.pairs) { flash("Looking for clashes…"); await runClashes(); }
+  showClashes(true);
+};
+async function clashesOnLoad() {
+  const list = await runClashes();
+  if (!list.length || !clashPanel.hidden) return;
+  const b = document.createElement("b"), names = list.slice(0, 3).map(pairName).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : "");
+  b.textContent = list.length === 1 ? "1 clash " : `${list.length} clashes `;
+  clashNote.textContent = ""; clashNote.append(b, names); clashNote.hidden = false;
+  clashNote.onclick = () => showClashes(true);
+  setTimeout(() => { clashNote.hidden = true; }, 12000);
+}
+
 // ---------- what changed since the last build: tint those parts for a few seconds and name them ----------
 // each body's fingerprint, in the model's own frame: vertex and triangle counts, its box and the sum of its vertices, to 0.01 mm
 function fingerprints() {
@@ -1527,7 +1775,7 @@ function tickGlow(now) {                         // the accent, full for two sec
   const own = new Set(); if (picked) picked.obj.traverse((o) => { if (o.isMesh) own.add(o.material); });
   glow.mats.forEach((m, i) => {
     m.color.copy(glow.base[i]).lerp(glow.col, 0.8 * k);
-    if (!own.has(m)) m.emissive.copy(glow.col).multiplyScalar(0.3 * k);
+    if (!own.has(m)) k ? m.emissive.copy(glow.col).multiplyScalar(0.3 * k) : m.emissive.setHex(restTint(m));
   });
   if (k === 0) glow = null;
 }
