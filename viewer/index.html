@@ -98,9 +98,9 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 .note b { color: var(--accent); font-weight: 600; }
 #secbar, #expbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; flex-wrap: wrap; }
 #expbar input { accent-color: var(--accent); width: 120px; }
-#x-kv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
-#expbar label + select { font: 12px var(--font); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+#x-kv, #x-lvv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
 #expbar .grp { display: flex; align-items: center; gap: 6px; }
+#expbar .grp + .grp { margin-left: 8px; }
 #secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
@@ -174,7 +174,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="clashNote" class="panel note warn" role="button" aria-pressed="false" hidden></div>
 <div id="expbar" class="panel" hidden>
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
-  <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
+  <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="2" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">All</span></span>
 </div>
 <div id="secbar" class="panel" hidden>
   <span>Plane</span>
@@ -1374,6 +1374,7 @@ function tickPlay(now) {
 // screws exported as one, into its connected pieces. The whole spread is lifted so the lowest part showing stays on the floor
 const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k"), lvIn = $("x-lv");
 const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null };     // lv 0 is All
+let lvTop = 2;                        // the Levels slider's last stop, which is All
 // a body's faces in connected pieces, joined where they share a vertex; from the assembled model, once per load
 function piecesOf(r) {
   if (r.pieces) return r.pieces;
@@ -1460,13 +1461,15 @@ function setExplode(on, animate = true, done = null) {
   if (!D) ex.anim(t0);
 }
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
-function levelChoices() {             // 1 to the tree's depth, then All
+const showLv = () => { lvIn.value = ex.lv || lvTop; $("x-lvv").textContent = ex.lv || "All"; };
+function levelChoices() {             // the slider's stops: 1 to the tree's depth, then All
   let deep = 0; for (const r of nodes.values()) deep = Math.max(deep, r.depth);
-  lvIn.textContent = "";
-  for (let n = 1; n <= deep; n++) lvIn.add(new Option(n, n));
-  lvIn.add(new Option("All", 0));
+  lvTop = deep + 1; lvIn.max = lvTop;
+  const marks = $("x-lvs"); marks.textContent = "";
+  for (let n = 1; n <= lvTop; n++) marks.append(new Option("", n));
+  $("x-lvg").hidden = !deep;          // a flat tree has one stop, All: nothing to choose
   if (ex.lv > deep) ex.lv = 0;
-  lvIn.value = ex.lv;
+  showLv();
 }
 exBtn.onclick = () => { setExplode(!ex.on); push(); };
 exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 settled() drops the base, so rebuild it
@@ -1474,9 +1477,12 @@ exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 s
   if (ex.on) { ex.anim = null; if (!ex.base) ex.base = explodeBase(); spread(ex.k); }
 });
 exIn.addEventListener("change", () => { if (ex.on) settled(); push(); });
-lvIn.addEventListener("change", () => {
-  ex.lv = +lvIn.value;
-  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });   // close up, then open again at the new level
+lvIn.addEventListener("input", () => {
+  const v = +lvIn.value, lv = v >= lvTop ? 0 : v;
+  if (lv === ex.lv) return;
+  ex.lv = lv; showLv();
+  // close up, then open again at the new level; a drag across several stops restarts the closing, so only the last opens
+  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });
   else push();
 });
 
