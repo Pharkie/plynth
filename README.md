@@ -114,11 +114,12 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Simple and quick.** One page and a small Node launcher with no
   dependencies. `npx plynth ./out` and it is running.
 - **Navigation.** Right-drag rotates, middle-drag pans, scroll zooms to the
-  cursor. The view cube's faces, edges and corners aim the view. Fit, with
-  Home, Top, Front, Right and Underside in the menu beside it, and undo and
-  redo of the view. Orthographic, in the same menu or O, draws without
-  perspective, so sizes read true across the view, and keeps the framing
-  when you switch.
+  cursor. The view cube's faces, edges and corners aim the view, and a click
+  on the face you are already looking at turns the model over, so Top and
+  Top again is the underside. Home is by the cube, Fit is in the toolbar,
+  and undo and redo of the view are under the cube. Orthographic, in Display
+  or O, draws without perspective, so sizes read true across the view, and
+  keeps the framing when you switch.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.

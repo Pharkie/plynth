@@ -71,10 +71,6 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 /* 5 to 7 big buttons, icon over label; the labels go below 560 px */
 #tools button { min-width: 58px; padding: 8px 6px 7px; gap: 4px; font-size: 12.5px; }
 #tools svg.i { width: 22px; height: 22px; }
-#tools .split { display: flex; flex: none; }
-#tools #t-fit { border-radius: 8px 0 0 8px; min-width: 48px; padding-right: 2px; }
-#tools .chev { min-width: 0; padding: 0 4px; border-radius: 0 8px 8px 0; justify-content: center; }
-#tools .chev svg.i { width: 16px; height: 16px; }
 #t-display .lb::after { content: "\a0▴"; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
 .pop { bottom: 80px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 220px; z-index: 5;
@@ -146,7 +142,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 </section>
 
 <div id="cubewrap">
-  <canvas id="cube" aria-label="View cube: click a face, an edge or a corner"></canvas>
+  <canvas id="cube" aria-label="View cube: click a face, an edge or a corner" title="Click a face, an edge or a corner. Click the face you are looking at to turn the model over"></canvas>
   <button id="home" type="button" title="Home view (H)" aria-label="Home view"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
 </div>
 <div id="side">
@@ -163,6 +159,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>Click</dt><dd>pick a part (or its row)</dd>
     <dt>C</dt><dd>copy where the pick is, for the agent</dd>
     <dt>⌘Z / ⇧⌘Z</dt><dd>undo / redo the view</dd>
+    <dt>View cube</dt><dd>aim at a face, an edge or a corner</dd>
+    <dt>The face in front</dt><dd>turn over: top to underside</dd>
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
@@ -204,6 +202,9 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button type="button" data-mode="hidden"><span class="dot"></span>Shaded with hidden edges</button>
   <button type="button" data-mode="wire"><span class="dot"></span>Wireframe</button>
   <button type="button" data-mode="xray"><span class="dot"></span>X-ray</button>
+  <h2>Camera</h2>
+  <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
+  <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
   <h2>Show</h2>
   <button type="button" id="o-grid" aria-pressed="true"><span class="dot"></span>Ground grid</button>
   <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
@@ -216,23 +217,10 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <h2>Theme</h2>
   <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
 </div>
-<div id="viewsPop" class="panel pop" hidden>
-  <button type="button" data-view="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home (H)</button>
-  <button type="button" data-view="top"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>Top</button>
-  <button type="button" data-view="front"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="9" rx="1"/></svg>Front</button>
-  <button type="button" data-view="right"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="1"/></svg>Right</button>
-  <button type="button" data-view="bottom"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="2 2"/></svg>Underside</button>
-  <h2>Camera</h2>
-  <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
-  <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
-</div>
 
 <nav id="tools" class="panel" aria-label="Tools">
-  <span class="split">
-    <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
-    <button id="t-views" class="chev" type="button" aria-pressed="false" aria-label="Views" title="Home, the standard views and orthographic"><svg class="i" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-  </span>
-  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
+  <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
+  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
@@ -782,11 +770,16 @@ function tween(to) {
     place({ pos: from.pos.clone().lerp(to.pos, e), target: from.target.clone().lerp(to.target, e) });
     if (k >= 1) { anim = null; push(); }
   };
+  anim.to = to;
+}
+// is the view, or the one it is turning to, straight at this face? Then the view cube turns it over
+function facing(d) {
+  const at = anim ? anim.to : { pos: camera.position, target: controls.target };
+  return d.filter(Boolean).length === 1 && at.pos.clone().sub(at.target).normalize().dot(new THREE.Vector3(...d)) > 0.9998;
 }
 const view = (kind, animate = true) => aim(DIRS[kind], animate);
 function fit() { const v = camera.position.clone().sub(controls.target); aim([v.x, v.y, v.z], true, visibleBox()); }
-for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { closePops(); view(b.dataset.view); };
-for (const b of document.querySelectorAll("[data-proj]")) b.onclick = () => { closePops(); setOrtho(b.dataset.proj === "ortho"); };
+for (const b of document.querySelectorAll("[data-proj]")) b.onclick = () => setOrtho(b.dataset.proj === "ortho");
 $("t-fit").onclick = fit; $("home").onclick = () => view("home");
 
 // ---------- ground grid and origin axes ----------
@@ -840,8 +833,8 @@ function setMode(m) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// the menus: Views beside Fit and Display, each above its button, and help under the cube
-const MENUS = [["t-views", "viewsPop"], ["t-display", "dispPop"], ["b-help", "helpPop"]];
+// the menus: Display above its button, and help under the cube
+const MENUS = [["t-display", "dispPop"], ["b-help", "helpPop"]];
 function closePops() {
   for (const p of document.querySelectorAll(".pop")) p.hidden = true;
   for (const [b] of MENUS) $(b).setAttribute("aria-pressed", "false");
@@ -851,7 +844,7 @@ function popToggle(btn, pop) {
   if (!on) return;
   pop.hidden = false; btn.setAttribute("aria-pressed", "true");
   if (!btn.closest("#tools")) return;          // help keeps its place under the cube
-  const r = (btn.closest(".split") || btn).getBoundingClientRect();   // Views opens from Fit's edge
+  const r = btn.getBoundingClientRect();
   pop.style.left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12)) + "px";
 }
 for (const [b, p] of MENUS) $(b).onclick = () => popToggle($(b), $(p));
@@ -1554,6 +1547,17 @@ const faces = FACES.map(([text, n, u]) => {
 cubeScene.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)), new THREE.LineBasicMaterial({ color: 0x8a939d })));
 const hover = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x4f8ff7, transparent: true, opacity: 0.45, depthTest: false }));
 hover.visible = false; cubeScene.add(hover);
+// on the face in front, the hover carries a turning arrow: a click there turns the model over
+const turnTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  g.fillStyle = "rgba(79,143,247,.5)"; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = g.fillStyle = "#123a8a"; g.lineWidth = 10; g.lineCap = "round";
+  g.beginPath(); g.arc(64, 64, 34, -0.35 * Math.PI, 1.25 * Math.PI); g.stroke();
+  const a = -0.35 * Math.PI, x = 64 + 34 * Math.cos(a), y = 64 + 34 * Math.sin(a);   // the arrowhead, at the start of the arc
+  g.beginPath(); g.moveTo(x + 17, y - 9); g.lineTo(x - 9, y - 15); g.lineTo(x + 4, y + 13); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const hoverMat = hover.material, turnMat = new THREE.MeshBasicMaterial({ map: turnTex, transparent: true, depthTest: false });
 {
   const o = new THREE.Vector3(-0.84, -0.84, -0.84), L = 2.15;
   for (const [k, dir] of [["x", [1, 0, 0]], ["y", [0, 1, 0]], ["z", [0, 0, 1]]]) {
@@ -1577,9 +1581,15 @@ cubeCanvas.addEventListener("pointermove", (e) => {
   const n = new THREE.Vector3(...d).normalize(), count = d.filter(Boolean).length;
   hover.position.set(...d.map((v) => v * 0.81)); hover.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
   hover.scale.setScalar(count === 1 ? 1.0 : count === 2 ? 0.5 : 0.36);
+  hover.material = facing(d) ? turnMat : hoverMat;
 });
 cubeCanvas.addEventListener("pointerleave", () => { hover.visible = false; });
-cubeCanvas.addEventListener("click", (e) => { const d = cubeHit(e); if (d) aim(d); });
+// a face, an edge or a corner aims the view at it; the face already in front turns the model over, so Top then Top again is the underside
+cubeCanvas.addEventListener("click", (e) => {
+  const d = cubeHit(e); if (!d) return;
+  aim(facing(d) ? d.map((v) => -v) : d);
+  hover.visible = false;
+});
 
 // ---------- theme ----------
 // light or dark, or the system's; remembered by the browser, for every model
