@@ -39,6 +39,8 @@ These change with the theme, so that text in them passes WCAG AA on a panel.
 | `--warn-bg`, `--warn-line` | `#fff3e0`, `#f0b46b` | `#3a2c17`, `#8a5a1c` | | The clash line's fill and border |
 | `--measure` | `#b93a09` | `#ff9a5c` | A measured number | The readout's values, a clash's depth |
 | `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild |
+| `--go` | `#1a7f37` | `#3fb950` | The next step: open in your slicer | The fill of Open in slicer on the print card, and nothing else |
+| `--on-go` | `#ffffff` | `#0b1220` | | Text and icon on the go green |
 
 ### Marks in the model
 
@@ -61,6 +63,10 @@ the view cube's own drawing, and the neutral edge lines.
 Two pairs share a hue on purpose: Z and the accent are both blue, and the
 accent and `--accent-mark` are one meaning in two forms. Blue is never used
 for a direction other than Z, which is why a plane at an angle is violet.
+Green is Y in the model and the next step on a panel, the same way: the one
+is a mark drawn on the model, the other only ever the fill of one button.
+Green means nothing else on a panel, not "done", "on" or "good": the go
+green says only "this is the next step".
 
 ## Type
 
@@ -77,9 +83,10 @@ for a direction other than Z, which is why a plane at an angle is violet.
   that stays crisp at 100 % on an ordinary screen; below it, letters run
   together. The check fails on anything smaller, and on a size it cannot
   read, so give sizes in px or as a token.
-- A panel's title is its name, in the small capitals above. The readout is
-  the exception: its title is the picked part's name, in `--fg` and 600
-  weight, or a hint in `--muted` while nothing is picked.
+- A panel's title is its name, in the small capitals above. The readout and
+  the print card are the exceptions: the readout's title is the picked
+  part's name, in `--fg` and 600 weight, or a hint in `--muted` while nothing
+  is picked, and the print card's is the print's name, the same way.
 
 ## Spacing and corners
 
@@ -102,7 +109,8 @@ list stays short.
 | Kind | Looks | Where |
 |---|---|---|
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Open in slicer |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights |
+| Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the print card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
 | Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG and Help, under the view cube |
 | Menu row | A dot and words, full width | The Display menu |
@@ -117,7 +125,9 @@ print files. A new tool goes in the Display menu, or replaces one.
 
 States, the same on every kind:
 
-- **Hover:** `--panel-2` fill and a `--line` border.
+- **Hover:** `--panel-2` fill and a `--line` border. The primary button
+  keeps its green and moves 15 % towards `--fg`: darker in light, lighter in
+  dark, so its label gains contrast.
 - **Pressed** (`aria-pressed="true"`): `--accent` fill, `--on-accent` text.
   The clash line is the one switch that keeps its own colours when pressed
   and gains a stronger amber border, since amber is its message.
@@ -131,7 +141,12 @@ nothing that stays open overlaps anything else that stays open:
 
 - **The left column:** the Browser, or Prints in its place, then Clashes.
 - **The right column:** the view cube and its buttons, then Help, then the
-  readout.
+  readout. In Prints, the print card sits at its foot in the readout's place
+  (nothing can be picked in a print): the print showing, its grams and
+  support, and Open in slicer. It takes the height it needs and Help gives
+  way; in a column too short for both, its grams and support scroll and its
+  title and button stay. The page reads left to right and down: pick a print
+  in the list, look at it in the middle, open it at the bottom right.
 - **The bottom stack:** the note after a rebuild, the clash line, the explode
   bar, the section bar, then the toolbar.
 
@@ -165,7 +180,7 @@ One icon per meaning, and one meaning per icon:
 
 | Icon | Means |
 |---|---|
-| × | Close a panel, or stop what it does (Section, Explode) |
+| × | Close a panel, or stop what it does (Section, Explode; the print card goes back to the assembly) |
 | Bin | Delete. Nothing in Plynth deletes today; anything that does gets the bin, never the × |
 | Chevron | Fold or unfold: right when folded, down when open |
 | Camera | Save the view as an image |
@@ -176,10 +191,12 @@ One icon per meaning, and one meaning per icon:
 | House | Home view |
 | Warning triangle | Needs checking |
 | Two squares | Copy |
-| Arrow out of a box | Open in another app |
+| A printer: a box with a nozzle over a print on its bed | Open the print in your slicer |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
-Prints) each mean their tool and appear nowhere else.
+Prints) each mean their tool and appear nowhere else. The printer is boxed so
+it reads apart from Prints' bare nozzle. Never draw a slicer's or a printer
+maker's logo: those are their trademarks, and Plynth names the app in words.
 
 ## Motion
 
@@ -214,6 +231,9 @@ Prints) each mean their tool and appear nowhere else.
 | `--measure` on `--panel` | 5.7 | 7.5 |
 | `--warn` on `--warn-bg` | 5.5 | 7.7 |
 | `--changed` on `--panel` | 5.0 | 8.3 |
+| `--on-go` on `--go` | 5.1 | 7.4 |
+| `--on-go` on `--go`, hovered | 6.1 | 8.2 |
+| `--go` on `--panel` (the button's edge, 3:1 needed) | 5.1 | 6.2 |
 | `--fg` on the picked row | 12.8 | 10.2 |
 
 ## Checking
@@ -232,5 +252,6 @@ takes a colour literal that cannot be a token, with the reason.
 
 The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
 480 px wide, in light and dark, with the Browser, Clashes, Help, the readout
-and both bars open, then again with the Display menu open, and read every
-one.
+and both bars open, then again with the Display menu open, then in Prints
+with a print showing, with Help open and without a slicer server behind the
+page, and read every one.

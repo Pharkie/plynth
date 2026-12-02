@@ -44,15 +44,17 @@ page open beside its chat, in any browser.
 ## From the model to what you print
 
 Press **Prints** and the assembly gives way to the files you will actually
-print, each one alone on a bed, laid the way it prints, with its weight in
-grams and any support it needs. You see what you're about to print, in the
-orientation you'll print it, without opening a slicer to find out. When the
-model changes, the prints change with it.
+print. Pick one in the list at the top left and it sits alone on a bed in
+the middle, laid the way it prints. You see what you're about to print, in
+the orientation you'll print it, without opening a slicer to find out. When
+the model changes, the prints change with it.
 
-When it looks right, **Open in Bambu Studio** under the print opens its 3MF
-in your slicer, ready to slice. Name your slicer with `--slicer` or
-viewer.json's `slicer`; without one, the button reads Open in slicer and the
-file opens in whatever app your computer uses for it.
+At the bottom right, a card gives the print's weight in grams and any
+support it needs, and when it looks right, the green **Open in Bambu
+Studio** opens its 3MF in your slicer, ready to slice. Name your slicer with
+`--slicer` or viewer.json's `slicer`; without one, the button reads Open in
+slicer and the file opens in whatever app your computer uses for it. With no
+`plynth` behind the page, the card shows the print without the button.
 
 Your build lists its print files in `viewer.json` (see below), so it works for
 any project that writes STL files.
@@ -182,7 +184,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   keeps the framing when you switch.
 - **Panels that keep clear of each other,** even in a narrow pane beside
   the chat. The Browser, or Prints, sits top left with Clashes under it;
-  help and the picked part's readout sit under the view cube; the section
+  help and the picked part's readout sit under the view cube, and in Prints
+  the print card sits at the bottom right; the section
   and explode bars sit above the toolbar. Panels that share a side share
   its height, each scrolling inside itself. Every panel has a × to close
   it, and Esc closes the one opened last. The Browser folds to its title,
@@ -237,8 +240,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Play.** Runs the motions in `viewer.json` in turn: parts slide and turn,
   eased between keyframes.
 - **Prints.** Each print file the build lists, alone on a bed and laid as
-  it prints, with its grams and the support it needs, and a button that
-  opens it in your slicer.
+  it prints, with its grams and the support it needs on a card at the
+  bottom right, and a green button there that opens it in your slicer.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Pictures.** Save the view as a PNG with the camera button by the view
