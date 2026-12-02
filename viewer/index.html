@@ -1972,7 +1972,7 @@ function tickPlay(now) {
 // levels below the one chosen move as units. "All" also splits a body that holds separate solids, such as a set of
 // screws exported as one, into its connected pieces. The whole spread is lifted so the lowest part showing stays on the floor
 const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k"), lvIn = $("x-lv");
-const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null };     // lv 0 is All
+const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null, glide: false };     // lv 0 is All
 let lvTop = 2;                        // the Levels slider's last stop, which is All
 // a body's faces in connected pieces, joined where they share a vertex; from the assembled model, once per load
 function piecesOf(r) {
@@ -2021,7 +2021,8 @@ function explodeBase() {              // from the assembled model: where each bo
       units.push({ bz: pb.min.z, dz: dir.z + pdir.z, shown });
     }
   }
-  return { items, units, d, pd, z0: b.min.z };
+  const vis = solids.filter((m) => shownRec(m.userData.rec));     // and where the showing solids are, together, for the view
+  return { items, units, d, pd, z0: b.min.z, vis, pts0: corners(vis) };
 }
 function exOffset(rec, mesh = null) { // how far a body, or one piece of it, has moved, in world mm
   const v = new THREE.Vector3();
@@ -2039,25 +2040,142 @@ function spread(f) {
 }
 function settled() {                  // the parts have stopped: refit the ground and section, forget measure's cached positions
   model.updateMatrixWorld(true);
-  if (!ex.cur) ex.base = null;
+  if (!ex.cur) { ex.base = null; exView.own = 0; }       // together, the view is the person's own again
   edgeCache.clear(); for (const s of solids) s.userData.face = null;
   if (spot) { spot = null; drawSpot(); showProps(); }      // the spot stayed where the part was
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
   changed();
 }
+const exTime = (animate) => (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 650 : 0);
 function setExplode(on, animate = true, done = null) {
   if (play) stopPlay();
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }   // the picks would be left behind
-  if (on && !ex.cur) ex.base = explodeBase();
+  if (on && !ex.cur && !ex.glide) ex.base = explodeBase();
   ex.on = on; exBtn.setAttribute("aria-pressed", on); exbar.hidden = !on;
-  const from = ex.cur, to = on ? ex.k : 0, t0 = performance.now();
-  const D = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 650 : 0;
+  freshView(); follow();                               // the view in hand before anything moves
+  const from = ex.cur, to = on ? ex.k : 0, t0 = performance.now(), D = exTime(animate);
+  if (ex.glide) { glideTo(to, D, done); return; }      // midway between levels: on from where each part is
   ex.anim = (now) => {
-    const k = D ? Math.min(1, (now - t0) / D) : 1;
-    spread(from + (to - from) * k * k * (3 - 2 * k));
-    if (k >= 1) { ex.anim = null; settled(); if (done) done(); }
+    const k = D ? Math.min(1, Math.max(0, now - t0) / D) : 1;   // a frame can be stamped before t0, after a long task
+    spread(from + (to - from) * smooth(k)); follow();
+    if (k >= 1) { ex.anim = null; settled(); if (D) keepView(); if (done) done(); }
   };
   if (!D) ex.anim(t0);
+}
+// each part from where it is now straight to where the base puts it at spread `to`, eased as the spread is: a change of
+// level, or a close while one is under way. Straight, so a part going from level 3 to 4 never passes back through where
+// it sits assembled, and a part the new level groups or splits sets off from where it is, not from home
+const STAY = new THREE.Vector3();
+function glideTo(to, D, done = null) {
+  const c0 = ex.cur, from = ex.base.items.map((it) => it.o.position.clone());
+  spread(to);                                          // where each one is going, then each back where it is, in one task
+  const path = ex.base.items.map((it, i) => [it.o, from[i], it.o.position.clone()]);
+  path.forEach(([o, a]) => o.position.copy(a));
+  ex.cur = c0; follow();
+  if (path.every(([, a, b]) => a.distanceToSquared(b) < 1e-10)) {   // nothing to move, as at spread 0: change nothing
+    ex.cur = to; ex.glide = false; ex.anim = null;
+    if (!ex.cur) { ex.base = null; exView.own = 0; }
+    if (done) done();
+    return;
+  }
+  if (play) stopPlay();
+  if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
+  const t0 = performance.now();
+  ex.glide = true;
+  ex.anim = (now) => {
+    const k = D ? Math.min(1, Math.max(0, now - t0) / D) : 1, e = smooth(k);
+    for (const [o, a, b] of path) o.position.lerpVectors(a, b, e);
+    ex.cur = c0 + (to - c0) * e; follow();
+    if (k >= 1) { ex.anim = null; ex.glide = false; spread(to); settled(); if (D) keepView(); if (done) done(); }
+  };
+  if (!D) ex.anim(t0);
+}
+function relevel() {                  // the level changed: where each part goes at the new level, and the glide there
+  if (!ex.base) return;               // together and still: the next spread works out the new level's places
+  const old = ex.base.items, at = old.map((it) => it.o.position.clone());
+  old.forEach((it) => it.o.position.copy(it.p0));      // together for a moment, in this one task, so it is never drawn
+  const base = explodeBase(), mine = new Set(base.items.map((it) => it.o));
+  // a part or piece the old level moved and the new one does not: it glides home, and stays in the base so a spread keeps it there
+  for (const it of old) if (!mine.has(it.o)) base.items.push({ o: it.o, p0: it.p0, dl: STAY, ul: STAY });
+  old.forEach((it, i) => it.o.position.copy(at[i]));
+  ex.base = base; freshView();
+  glideTo(ex.on ? ex.k : 0, exTime(true));
+}
+
+// ---------- the view follows the spread: as the parts move apart the camera backs off along its line of sight, the
+// target where it was, so what the person could see before the parts moved stays in view and clear of the panels; as
+// they close it comes back to the person's own view. A part that was out of view, zoomed in, is left out of view. An
+// orbit, pan or zoom while the parts move stops it following until the next change, which then starts from the view as
+// the person left it: their move holds while the parts stay apart and fades out as they close
+const exView = { held: false, hands: false, started: false, own: 0, track: [], C: 1, F: 0 };
+// own: the person's distance with the parts together; track: the corners of the together model they could see from there,
+// of the solids whose middle they could see, so a part just poking into the picture does not push the view back;
+// C, F: the person's own move of the view while the parts were apart, C times the distance at spread F
+controls.addEventListener("start", () => { exView.held = exView.hands = true; });
+controls.addEventListener("end", () => { exView.hands = false; });
+const freshView = () => { exView.held = exView.started = false; };   // a change begins
+function corners(list) {              // the corners of these solids' boxes, in world mm, as the parts are now
+  model.updateMatrixWorld(true);
+  const pts = [];
+  for (const m of list) {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const { min, max } = m.geometry.boundingBox;
+    for (let c = 0; c < 8; c++) pts.push(new THREE.Vector3(c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z).applyMatrix4(m.matrixWorld));
+  }
+  return pts;
+}
+function viewRoom() {                 // how far from the middle of the picture to the panels each way, as a share of half of it
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, k = (x) => Math.max(0.4, Math.min(1, x)) * 0.92;
+  let l = 0, r = W, b = H;            // a panel counts when it stands beside the middle; past the middle (a narrow window) it is looked past
+  for (const p of [...$("colL").children, ...$("colR").children]) {
+    if (!p.classList.contains("panel") || !p.offsetParent) continue;
+    const q = p.getBoundingClientRect();
+    if (q.top < cy && q.bottom > cy) { if (q.right < cx + 40) l = Math.max(l, q.right); else if (q.left > cx - 40) r = Math.min(r, q.left); }
+  }
+  for (const p of [...$("bars").children, $("tools")]) {
+    if (!p.offsetParent) continue;
+    const q = p.getBoundingClientRect();
+    if (q.left < cx && q.right > cx) b = Math.min(b, q.top);
+  }
+  return { l: k((cx - l) / cx), r: k((r - cx) / cx), t: 0.92, b: k((b - cy) / cy) };
+}
+function sight(room) {                // for a point, how far back along the line of sight the camera must be to have it in the room
+  camera.updateMatrixWorld();
+  const T = controls.target.clone(), u = camera.position.clone().sub(T).normalize(), q = new THREE.Vector3();
+  const X = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), Y = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), th = tv * camera.aspect;
+  return (p) => {
+    q.copy(p).sub(T);
+    const x = q.dot(X), y = q.dot(Y), side = Math.max(Math.abs(x) / ((x < 0 ? room.l : room.r) * th), Math.abs(y) / ((y < 0 ? room.b : room.t) * tv));
+    return (orthoOn ? 0 : q.dot(u)) + side;          // orthographic draws a thing the same size at any depth
+  };
+}
+function follow() {                   // set the camera's distance for the parts as they are now
+  const v = exView;
+  if (v.hands) v.held = true;         // the person had hold of the view when the change began
+  if (v.held || anim || plating || SHOT || !ex.base) return;
+  const T = controls.target, off = camera.position.clone().sub(T), d = off.length();
+  if (!(d > 0)) return;
+  const at = sight(viewRoom()), now = corners(ex.base.vis);
+  const far = () => v.track.reduce((m, i) => Math.max(m, at(now[i])), v.own);
+  const theirs = () => (v.F > 0 ? Math.pow(v.C, Math.min(1, ex.cur / v.F)) : 1);
+  if (!v.started || v.vis !== ex.base.vis) {
+    if (!v.own) { v.own = d; v.C = 1; v.F = 0; }      // starting from together: this is the person's own view
+    v.track = []; v.vis = ex.base.vis;
+    const P = ex.base.pts0, mid = new THREE.Vector3();
+    for (let i = 0; i < P.length; i += 8) {         // a solid whose middle they could see; of it, the corners they could see
+      if (at(mid.addVectors(P[i], P[i + 7]).multiplyScalar(0.5)) > v.own) continue;
+      for (let j = i; j < i + 8; j++) if (at(P[j]) <= v.own) v.track.push(j);
+    }
+    // the view is not where the last change left it (moved, turned, the window resized): carry on from where it is
+    if (!v.started && Math.abs(far() * theirs() - d) > d * 1e-4) { v.C = d / far(); v.F = ex.cur; }
+    v.started = true;
+  }
+  camera.position.copy(T).addScaledVector(off.divideScalar(d), far() * theirs());
+}
+function keepView() {                 // the step undo records for this change: with the view it ended on
+  const t = hist[hist.length - 1];
+  if (t && t.ex === (ex.on ? ex.k : 0) && t.exl === ex.lv) hist[hist.length - 1] = snap();
 }
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
 const showLv = () => { lvIn.value = ex.lv || lvTop; $("x-lvv").textContent = ex.lv || "All"; };
@@ -2071,19 +2189,24 @@ function levelChoices() {             // the slider's stops: 1 to the tree's dep
   showLv();
 }
 exBtn.onclick = () => { setExplode(!ex.on); push(); };
+let exDrag = false;                   // a drag of the Spread slider is under way: one change, for the view's following
 exIn.addEventListener("input", () => {    // 0 is together, 3 the widest; at 0 settled() drops the base, so rebuild it
   ex.k = +exIn.value; showK();
-  if (ex.on) { ex.anim = null; if (!ex.base) ex.base = explodeBase(); spread(ex.k); }
+  if (!ex.on) return;
+  ex.anim = null; ex.glide = false;       // a glide's parts all have a place in its base, so the spread puts each one right
+  if (!ex.base) ex.base = explodeBase();
+  if (!exDrag) { exDrag = true; freshView(); follow(); }
+  spread(ex.k); follow();
 });
-exIn.addEventListener("change", () => { if (ex.on) settled(); push(); });
+exIn.addEventListener("change", () => { exDrag = false; if (ex.on) settled(); push(); });
+// a new level glides each part from where it is to where the level puts it; the bar stays, so a drag carries on
 lvIn.addEventListener("input", () => {
   const v = +lvIn.value, lv = v >= lvTop ? 0 : v;
   if (lv === ex.lv) return;
   ex.lv = lv; showLv();
-  // close up, then open again at the new level; a drag across several stops restarts the closing, so only the last opens
-  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });
-  else push();
+  if (ex.on) relevel();
 });
+lvIn.addEventListener("change", () => push());
 
 // ---------- undo / redo: the view, what is showing, the section, the explode ----------
 const hist = [], fut = [];
