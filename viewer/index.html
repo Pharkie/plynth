@@ -906,9 +906,16 @@ const giz = new THREE.Group(); giz.visible = false; scene.add(giz);
   add(new THREE.SphereGeometry(0.07, 16, 12), 0);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.1, 8), new THREE.MeshBasicMaterial({ visible: false })); giz.add(hit);
 }
+// the plane itself, as a sheet of perspex pushed through the model: 1 mm thick on the side cut away, a little larger than
+// what shows, so it can be seen where it cuts nothing. Lightly tinted, with a faint edge, never clipped and never picked
+const SHEET_T = 1;
+const sheet = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+const sheetEdge = new THREE.LineSegments(new THREE.EdgesGeometry(sheet.geometry), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }));
+sheet.add(sheetEdge); sheet.raycast = sheetEdge.raycast = () => {}; sheet.visible = false; scene.add(sheet);
 function applySection() {
   const on = sec.on;
-  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = giz.visible = on;
+  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = giz.visible = sheet.visible = on;
   for (const s of stencils) s.visible = on;
   for (const b of document.querySelectorAll("[data-ax]")) b.setAttribute("aria-pressed", b.dataset.ax === sec.axis);
   if (!on) { clip.normal.set(0, 0, -1); clip.constant = 1e7; return; }
@@ -918,12 +925,17 @@ function applySection() {
   const S = b.getSize(new THREE.Vector3()).length() * 2 + 20;
   cap.position.copy(c); cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), a); cap.scale.set(S, S, 1); hatch.repeat.set(S / 5, S / 5);
   giz.position.copy(c); giz.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
+  const sz = b.getSize(new THREE.Vector3()), i = AI[sec.axis];
+  sz.setComponent(i, 0); sz.addScalar(2 * Math.max(2, 0.05 * Math.max(sz.x, sz.y, sz.z))); sz.setComponent(i, SHEET_T);
+  sheet.scale.copy(sz); sheet.position.copy(c).setComponent(i, sec.off + (sec.flip ? -SHEET_T : SHEET_T) / 2);   // on the side cut away
+  const tint = css("--accent"); sheet.material.color.set(tint); sheetEdge.material.color.set(tint);
   if (document.activeElement !== offIn) offIn.value = sec.off.toFixed(1);
 }
 function sectionAt(axis) { sec.axis = axis; sec.off = +visibleBox().getCenter(new THREE.Vector3()).getComponent(AI[axis]).toFixed(1); applySection(); }
 secBtn.onclick = () => { sec.on = !sec.on; if (sec.on) sectionAt(sec.axis); else applySection(); push(); };
 for (const b of document.querySelectorAll("[data-ax]")) b.onclick = () => { sectionAt(b.dataset.ax); push(); };
 $("s-flip").onclick = () => { sec.flip = !sec.flip; applySection(); push(); };
+offIn.addEventListener("input", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); } });   // live as you type
 offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); push(); } });
 
 // ---------- measure: pick faces and edges, as Fusion and supergeometry do ----------
@@ -1607,7 +1619,7 @@ function setTheme(t) {
 for (const b of document.querySelectorAll("[data-theme-set]")) b.onclick = () => setTheme(b.dataset.themeSet);
 let theme0 = ""; try { theme0 = localStorage.getItem("plynth-theme") || ""; } catch {}
 setTheme(theme0);
-function paint() { scene.background = new THREE.Color(css("--stage")); if (nodes.size) { buildGround(); setMode(mode); } }
+function paint() { scene.background = new THREE.Color(css("--stage")); if (nodes.size) { buildGround(); setMode(mode); if (sec.on) applySection(); } }
 paint();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
 new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

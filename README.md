@@ -124,7 +124,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
 - **Section.** Cut across any axis, drag the arrow or type the offset, flip
-  the side kept. The cut faces are hatched.
+  the side kept. The plane shows as a faint sheet, like perspex pushed
+  through the model and a little larger than it, so you can see where it is
+  even where it cuts nothing. The cut faces are hatched.
 - **Explode.** Moves the parts out from the centre and back, with one slider
   for how far and another for how many tree levels open up, from 1 to All:
   1 moves the top-level parts as units, All moves every part and splits a
