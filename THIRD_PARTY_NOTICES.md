@@ -59,3 +59,11 @@ PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS 
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 OR OTHER DEALINGS IN THE SOFTWARE.```
+
+## Fraunces
+
+`brand/fonts/Fraunces-var.ttf` is Fraunces by Undercase Type
+(https://github.com/undercasetype/Fraunces), under the SIL Open Font License
+1.1, whose text is in `brand/fonts/OFL.txt`. `brand/logo.py` draws the letters
+of the logo in `assets/logo/` from its outlines. The font is in the
+repository only, not in the npm package.

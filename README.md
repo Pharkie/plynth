@@ -1,4 +1,11 @@
-<h1 align="center"><img src="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v0.1.0/assets/wordmark.svg" alt="Plynth" width="320"></h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v0.9.5/assets/logo/plynth-beside-dark.svg">
+    <img src="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v0.9.5/assets/logo/plynth-beside-light.svg" alt="Plynth" width="320">
+  </picture>
+</h1>
+
+<p align="center"><strong>Say it. See it. Print it.</strong><br>A 3D model viewer for AI agents</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/plynth"><img src="https://img.shields.io/npm/v/plynth" alt="npm version"></a>
@@ -21,7 +28,7 @@ measure it, watch the moving parts move, and see it change every time the
 agent rebuilds. Plynth is that viewer. It is built for working alongside an
 agent, and offered as an alternative to the viewers compared below.
 
-## Chat on the left, model on the right
+## Talk it into shape
 
 This is the point of Plynth. The chat is whatever agent app you already use,
 with everything it already does. Plynth sits beside it and shows the model.
