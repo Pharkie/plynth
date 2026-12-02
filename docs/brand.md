@@ -42,7 +42,7 @@ type the word in a font or rebuild the logo from parts.
 | `assets/logo/plynth-stacked-light.svg`, `-dark.svg` | Square spaces: an avatar, an app icon with its name, a sticker |
 | `assets/logo/plinth-mark-light.svg`, `-dark.svg` | The mark alone, where the logo would be smaller than its minimum |
 | `assets/logo/favicon.svg` | The browser tab. The light mark, and the dark one when the browser is dark |
-| `assets/social-card.png` | The card GitHub shows when the repository's link is shared, 1280 x 640: the logo, the line, the descriptor and "Free and open source · npx plynth" on the left, Plynth with the sofa console on the right. Uploaded by hand in the repository's Settings > General > Social preview. [The social card](#the-social-card) says how to rebuild it |
+| `brand/social-card.png` | The card GitHub shows when the repository's link is shared, 1280 x 640: the logo, the line, the descriptor and "Free and open source · npx plynth" on the left, Plynth with the sofa console on the right. Uploaded by hand in the repository's Settings > General > Social preview. [The social card](#the-social-card) says how to rebuild it |
 
 Light files go on light grounds and dark files on dark. On GitHub, give both
 through `<picture>` with `prefers-color-scheme`, as the README header does,
@@ -123,7 +123,7 @@ licence beside it.
 ## The social card
 
 `brand/social-card.html` is the card, and `brand/social_card.py` renders it
-to `assets/social-card.png` with headless Chrome:
+to `brand/social-card.png` with headless Chrome:
 
 ```
 uv run --with websockets python brand/social_card.py

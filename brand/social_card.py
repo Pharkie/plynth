@@ -1,4 +1,4 @@
-"""Render the social card, brand/social-card.html, to assets/social-card.png: the 1280 x 640 picture GitHub shows when
+"""Render the social card, brand/social-card.html, to brand/social-card.png: the 1280 x 640 picture GitHub shows when
 the repository's link is shared. It drives headless Google Chrome over the DevTools protocol, waits for the fonts and
 the picture to load, checks the text sits at least 40 px inside every edge, and takes the screenshot at device scale 1.
 
@@ -33,7 +33,7 @@ from websockets.sync.client import connect
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SRC = HERE / "social-card.html"
-OUT = ROOT / "assets" / "social-card.png"
+OUT = HERE / "social-card.png"
 PICTURE = HERE / "social-card-console.jpg"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 W, H = 1280, 640
