@@ -181,10 +181,11 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="units">units: mm</div>
 <div id="tag" hidden></div>
 
+<!-- three.js 0.160.0, kept in vendor/three so the page works offline; the README says how to update it -->
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/" } }
 </script>
 <script type="module">
 import * as THREE from "three";
