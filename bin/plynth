@@ -30,6 +30,7 @@ writes a PNG, so an agent can look at what it built:
     --size WIDTHxHEIGHT      (default 1600x1000)
     --explode, --explode=N   all levels, or N levels of the tree
     --isolate NAME           only that part or group, by its name or label
+    --ortho                  orthographic, so sizes read true across the picture
 
 PLYNTH_BROWSER names the browser to use, if it is somewhere unusual.`;
 
@@ -145,7 +146,7 @@ function findBrowser() {
   return list.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
 function shot(args) {
-  const o = { view: "iso", size: "1600x1000", out: null, explode: null, isolate: null, folder: null };
+  const o = { view: "iso", size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, folder: null };
   for (let i = 0; i < args.length; i++) {
     const a = args[i], [k, v] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, null];
     const val = () => v ?? args[++i] ?? fail(`${k} needs a value`);
@@ -154,6 +155,7 @@ function shot(args) {
     else if (k === "--size") o.size = val();
     else if (k === "--isolate") o.isolate = val();
     else if (k === "--explode") o.explode = v ?? "";
+    else if (k === "--ortho") o.ortho = true;
     else if (k === "-h" || k === "--help") { console.log(HELP); process.exit(0); }
     else if (k.startsWith("-")) fail(`shot: no option ${k}; ${CMD} --help lists them`);
     else if (o.folder) fail("shot: one folder at a time");
@@ -194,6 +196,7 @@ function shot(args) {
     const q = new URLSearchParams({ f: "model", shot: "", view: o.view, size: `${m[1]}x${m[2]}` });
     if (o.explode !== null) q.set("explode", o.explode);
     if (o.isolate) q.set("isolate", o.isolate);
+    if (o.ortho) q.set("ortho", "");
     const url = `http://127.0.0.1:${server.address().port}/?${q}`;
     profile = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-shot-"));
     try { fs.unlinkSync(out); } catch {}

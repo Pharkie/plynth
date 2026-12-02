@@ -69,15 +69,16 @@ then open the picture:
 npx plynth shot ./out                            # writes plynth-iso.png here
 npx plynth shot ./out --view top --out top.png
 npx plynth shot ./out --explode --size 1200x800
-npx plynth shot ./out --isolate knob --view front
+npx plynth shot ./out --isolate knob --view front --ortho
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
 spreads every level of the tree and `--explode=2` two of them. `--isolate`
-shows one part or group, by its name in `assembly.glb` or its label. The
-picture fits whatever shows. `plynth shot` draws with Chrome, Chromium, Edge
-or Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to
-its path if it is somewhere unusual.
+shows one part or group, by its name in `assembly.glb` or its label.
+`--ortho` draws without perspective. The picture fits whatever shows.
+`plynth shot` draws with Chrome, Chromium, Edge or Brave, whichever the
+machine has, run headless; set `PLYNTH_BROWSER` to its path if it is
+somewhere unusual.
 
 To show the agent a place on the model, click it, press C and paste.
 
@@ -113,8 +114,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Simple and quick.** One page and a small Node launcher with no
   dependencies. `npx plynth ./out` and it is running.
 - **Navigation.** Right-drag rotates, middle-drag pans, scroll zooms to the
-  cursor. The view cube's faces, edges and corners aim the view. Top, Front,
-  Right, Underside and Fit, with undo and redo of the view.
+  cursor. The view cube's faces, edges and corners aim the view. Fit, with
+  Home, Top, Front, Right and Underside in the menu beside it, and undo and
+  redo of the view. Orthographic, in the same menu or O, draws without
+  perspective, so sizes read true across the view, and keeps the framing
+  when you switch.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
@@ -132,7 +136,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Clashes.** Finds pairs of parts whose solids overlap by more than
   0.05 mm, from intersecting triangles or one part inside another, and says
   how deep. Parts that only touch do not count. Both parts of each pair are
-  tinted; click a pair to show only those two. A line on load warns of any.
+  tinted; click a pair to show only those two. A line above the toolbar
+  says how many; click it to show or hide the list.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -147,15 +152,18 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   browser.
 - **Play.** Runs the motions in `viewer.json` in turn: parts slide and turn,
   eased between keyframes.
+- **Prints.** Each print file the build lists, alone on a bed and laid as
+  it prints, with its grams and the support it needs.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
-- **Pictures for the agent.** `plynth shot` draws the model to a PNG from
-  the command line, so an agent can check its own work.
+- **Pictures.** Save the view as a PNG with the camera button by the view
+  cube, named after the model and the time. `plynth shot` draws one from the command line, so
+  an agent can check its own work.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
   and any that went.
-- **Light and dark** themes follow your system.
+- **Light and dark** themes follow your system, or pick one in Display.
 
 ### What it is for
 
@@ -166,7 +174,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 ### What it is not
 
 - An editor. It shows the model and never changes it.
-- A file importer. It reads the glTF your build writes, not STEP, STL or 3MF.
+- A file importer. It reads the glTF your build writes, and the STLs of the
+  print files it lists, not STEP or 3MF.
+- A slicer. It shows a print as it will lie on the bed, and goes no further.
 - Exact on curves. It measures the mesh exactly, so a curved face is as
   accurate as the export's tessellation.
 - Hosted. It runs on your own machine, on localhost.
@@ -205,7 +215,7 @@ page's import map and in `THIRD_PARTY_NOTICES.md`:
 V=0.160.0; T=viewer/vendor/three
 npm pack three@$V && tar xzf three-$V.tgz
 cp package/build/three.module.min.js package/LICENSE $T/
-for f in controls/OrbitControls loaders/GLTFLoader environments/RoomEnvironment \
+for f in controls/OrbitControls loaders/GLTFLoader loaders/STLLoader environments/RoomEnvironment \
          utils/BufferGeometryUtils lines/Line2 lines/LineSegments2 \
          lines/LineMaterial lines/LineGeometry lines/LineSegmentsGeometry; do
   cp package/examples/jsm/$f.js $T/addons/$f.js
@@ -254,6 +264,7 @@ Every key is optional.
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings |
 | `motions` | none | What Play moves |
+| `prints` | none | The print files, for the Prints panel: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes leaves them out |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
@@ -271,6 +282,19 @@ A joint is a slide, `{"slide": [x, y, z]}`, in mm, or a turn about an axis
 through a point, `{"turn": [x, y, z], "at": [x, y, z]}`, in degrees. Each
 frame is `[ms, one value per joint]`. Directions and points are in the
 model's frame. Play runs the motions in turn, then puts everything back.
+
+`prints` lists the files you print. The Prints panel shows each one alone,
+laid on a bed as it will print, with its grams and its support note:
+
+```json
+"prints": [{"name": "cable_key", "file": "cable_key.3mf", "grams": 0.8, "support": "none"}]
+```
+
+`file` is in the same folder. Plynth draws it from an STL: the file itself,
+or the STL of the same name beside a 3MF, so write one with each 3MF. The
+part keeps the file's orientation, with its lowest point on the bed and
+centred on it, and takes the colour of the part with the same `name` in
+`assembly.glb`, if there is one. `grams` and `support` are shown as given.
 
 ## Like this project?
 
