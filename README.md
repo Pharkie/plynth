@@ -8,7 +8,7 @@
 
 Plynth is a 3D viewer for models built in code. Point it at the folder your
 build writes and it shows the assembly in your browser, ready to turn,
-section, measure and play.
+section, explode, measure and play.
 
 ![The example model in Plynth](docs/screenshot.jpg)
 
@@ -19,6 +19,22 @@ was a way to look at what it built: turn it over, hide parts, cut through it,
 measure it, watch the moving parts move, and see it change every time the
 agent rebuilds. Plynth is that viewer. It is built for working alongside an
 agent, and offered as an alternative to the viewers compared below.
+
+<!-- TODO: add docs/claude-sidebar.png, a real screenshot of Plynth open in the Claude desktop app's browser pane beside the chat -->
+![Plynth in the Claude desktop app's browser pane, beside the chat](docs/claude-sidebar.png)
+
+## Beside the chat
+
+This is how I use it. Claude works in the Claude desktop app, and Plynth sits
+in the app's browser pane beside the chat. I ask for a change, Claude edits
+the build script and rebuilds, and the model reloads next to the conversation.
+
+To set it up, open the Code tab in the Claude desktop app and ask Claude to
+run `npx plynth ./out` and open http://localhost:8740 in its browser pane.
+Plynth works in any other browser too.
+
+You keep the chat app you already use, with all of its tools, and Plynth adds
+only the viewer.
 
 ## Quick start
 
@@ -61,9 +77,9 @@ Where Plynth fits:
 - **Fusion's mouse and view cube,** so it handles like the CAD you know.
 - **A tree grouped your way,** with your own names, finishes and moving parts
   set in a small JSON file.
+- **It works offline.** Everything the page needs comes in the package.
 
-OCP CAD Viewer's exact measuring and studio render are better than Plynth's
-today.
+OCP CAD Viewer's studio render is better than Plynth's today.
 
 ## Features
 
@@ -71,12 +87,17 @@ today.
   cursor. The view cube's faces, edges and corners aim the view. Top, Front,
   Right, Underside and Fit, with undo and redo of the view.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
-  Isolate. Click a part or its row to pick it.
+  Isolate. Click a part or its row to pick it and see its size, surface area
+  and volume.
 - **Section.** Cut across any axis, drag the arrow or type the offset, flip
   the side kept. The cut faces are hatched.
-- **Measure.** Pick a face or an edge for its area, length, radius, diameter
-  or arc angle. Pick two for the minimum distance, the distance between
-  centres, the offsets in x, y and z, and the angle between them.
+- **Explode.** Moves the parts out from the centre and back, with a slider
+  for how far. Hidden parts stay hidden, and Section and Measure work on the
+  exploded parts.
+- **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
+  diameter, arc angle or position. Pick two for the exact minimum distance
+  between them, the distance between centres, the offsets in x, y and z, and
+  the angle between them.
 - **Visual styles.** Shaded, with visible or hidden edges, wireframe and
   X-ray. The grid and origin axes switch on and off, and the grid sits at a
   floor height you choose.
@@ -102,15 +123,12 @@ today.
 
 - An editor. It shows the model and never changes it.
 - A file importer. It reads the glTF your build writes, not STEP, STL or 3MF.
-- Exact. It measures the mesh, so curved faces are as accurate as the
-  export's tessellation.
-- Offline. It loads three.js from jsDelivr, so it needs a connection.
+- Exact on curves. It measures the mesh exactly, so a curved face is as
+  accurate as the export's tessellation.
 - Hosted. It runs on your own machine, on localhost.
 
 ### Planned
 
-- Explode
-- Exact measuring
 - Studio lighting
 
 ## Running it
@@ -131,6 +149,29 @@ git clone https://github.com/Pharkie/plynth.git
 ln -s "$PWD/plynth/bin/plynth" ~/.local/bin/plynth   # any folder on your PATH
 plynth plynth/example/out
 ```
+
+### Updating three.js
+
+The page uses three.js 0.160.0, kept in `viewer/vendor/three` with only the
+files it imports. To change version, copy the same files from the new
+version's npm package, then change the version in the comment above the
+page's import map and in `THIRD_PARTY_NOTICES.md`:
+
+```sh
+V=0.160.0; T=viewer/vendor/three
+npm pack three@$V && tar xzf three-$V.tgz
+cp package/build/three.module.min.js package/LICENSE $T/
+for f in controls/OrbitControls loaders/GLTFLoader environments/RoomEnvironment \
+         utils/BufferGeometryUtils lines/Line2 lines/LineSegments2 \
+         lines/LineMaterial lines/LineGeometry lines/LineSegmentsGeometry; do
+  cp package/examples/jsm/$f.js $T/addons/$f.js
+done
+rm -r package three-$V.tgz
+```
+
+Newer versions split the build in two: if `three.module.min.js` imports
+`three.core.min.js`, copy that as well. Then check the page with the network
+off.
 
 ## assembly.glb
 
@@ -200,13 +241,17 @@ it on my own build123d projects. Check it for yourself before you rely on it.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+for the code Plynth includes from others.
 
 ## Credits
 
 - Built alongside [build123d](https://github.com/gumyr/build123d), whose
   `export_gltf` writes the models Plynth shows.
-- Drawn with [three.js](https://threejs.org).
+- Drawn with [three.js](https://threejs.org), which ships with it.
+- The exact minimum distance is adapted from
+  [three-cad-viewer](https://github.com/bernhard-42/three-cad-viewer) by
+  Bernhard Walter, the viewer inside OCP CAD Viewer.
 - The look and feel follow [supergeometry.app](https://supergeometry.app).
   None of its code is used.
 - The mouse and view cube follow Autodesk Fusion.
