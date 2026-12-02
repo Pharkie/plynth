@@ -69,13 +69,12 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; overflow-x: auto; }
 #tools .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
 /* 5 to 7 big buttons, icon over label; the labels go below 560 px */
-#tools button { min-width: 62px; padding: 8px 8px 7px; gap: 4px; font-size: 12.5px; }
+#tools button { min-width: 58px; padding: 8px 6px 7px; gap: 4px; font-size: 12.5px; }
 #tools svg.i { width: 22px; height: 22px; }
 #tools .split { display: flex; flex: none; }
 #tools #t-fit { border-radius: 8px 0 0 8px; min-width: 48px; padding-right: 2px; }
 #tools .chev { min-width: 0; padding: 0 4px; border-radius: 0 8px 8px 0; justify-content: center; }
-#tools .chev svg.i, #tools .more svg.i { width: 16px; height: 16px; }
-#tools .more { min-width: 0; padding: 7px 6px; justify-content: center; }
+#tools .chev svg.i { width: 16px; height: 16px; }
 #t-display .lb::after { content: "\a0▴"; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
 .pop { bottom: 80px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 220px; z-index: 5;
@@ -92,7 +91,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #readout dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; margin: 6px 0 0; }
 #readout dt { font-family: var(--font); color: var(--muted); }
 #readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
-#helpPop { font-size: 12.5px; line-height: 1.6; padding: 10px 14px; min-width: 0; }
+#helpPop { top: 206px; right: 14px; bottom: auto; font-size: 12.5px; line-height: 1.6; padding: 10px 14px; min-width: 0; }
 #helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0; }
 #helpPop dt { color: var(--muted); }
 #helpPop dd { margin: 0; }
@@ -117,6 +116,9 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #clashPanel button span:last-child, #printPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
 #clashPanel button[aria-pressed="true"] span:last-child, #printPanel button[aria-pressed="true"] span:last-child { color: inherit; }
 .note.warn b { color: var(--measure); }
+/* the clash line is a switch for the clash list: pressed while the list is open */
+#clashNote[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#clashNote[aria-pressed="true"] b { color: inherit; }
 #readout { right: 12px; bottom: 80px; padding: 10px 14px; font: 12.5px var(--mono); min-width: 230px; }
 #readout b { display: block; font: 600 18px var(--mono); color: var(--measure); }
 #readout .h { font-family: var(--font); color: var(--muted); }
@@ -150,6 +152,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 <div id="side">
   <button id="b-undo" class="panel" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
   <button id="b-redo" class="panel" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+  <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
 </div>
 <div id="helpPop" class="panel pop" hidden>
   <dl>
@@ -169,7 +173,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 
 <div id="bars">
 <div id="changes" class="panel note" role="status" title="Click to close" hidden></div>
-<div id="clashNote" class="panel note warn" role="status" title="Show the clashes" hidden></div>
+<div id="clashNote" class="panel note warn" role="button" aria-pressed="false" hidden></div>
 <div id="expbar" class="panel" hidden>
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
   <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
@@ -222,18 +226,13 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
   <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
 </div>
-<div id="morePop" class="panel pop" hidden>
-  <button type="button" id="o-png"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save the view as PNG</button>
-  <button type="button" id="t-prints" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M7 20v-5h10v5M10 3h4v5l-2 2-2-2z"/></svg>Prints</button>
-  <button type="button" id="t-clash" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="1"/><rect x="9" y="9" width="12" height="12" rx="1"/></svg>Clashes</button>
-  <button type="button" id="m-help"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>Mouse and keys</button>
-</div>
 
 <nav id="tools" class="panel" aria-label="Tools">
   <span class="split">
     <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
     <button id="t-views" class="chev" type="button" aria-pressed="false" aria-label="Views" title="Home, the standard views and orthographic"><svg class="i" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
   </span>
+  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
@@ -241,9 +240,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <span class="sep"></span>
   <button id="t-section" type="button" aria-pressed="false" title="Cut the model with a plane"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 16l9 5 9-5"/></svg><span class="lb">Section</span></button>
   <button id="t-measure" type="button" aria-pressed="false" title="Click two points"><svg class="i" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="m7 17 2 2M10 14l2 2M13 11l2 2M16 8l2 2"/></svg><span class="lb">Measure</span></button>
-  <span class="sep"></span>
-  <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
-  <button id="t-more" class="more" type="button" aria-pressed="false" aria-label="More" title="Save as PNG, prints, clashes, and mouse and keys"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+  <span class="sep" id="prints-sep" hidden></span>
+  <button id="t-prints" type="button" aria-pressed="false" title="The print files, each laid as printed" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M7 20v-5h10v5M10 3h4v5l-2 2-2-2z"/></svg><span class="lb">Prints</span></button>
 </nav>
 <div id="units">units: mm</div>
 <div id="tag" hidden></div>
@@ -292,7 +290,7 @@ function applyOptions(o) {
   opts = o || {};
   document.title = opts.title ? `${NAME} · ${opts.title}` : NAME;   // "Plynth · Sofa console"
   if (opts.play_hint) $("t-play").title = opts.play_hint;
-  $("t-prints").hidden = !(opts.prints || []).length;
+  $("t-prints").hidden = $("prints-sep").hidden = !(opts.prints || []).length;
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
@@ -529,7 +527,7 @@ function savePicture() {                       // "plynth-sofa-console-2026-12-0
     flash("Saved " + a.download);
   });
 }
-$("o-png").onclick = () => { closePops(); savePicture(); };
+$("o-png").onclick = savePicture;
 // ---------- plynth shot: set the view from the address, draw, and send plynth the picture ----------
 function shotStatus(error) {
   return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
@@ -842,8 +840,8 @@ function setMode(m) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// the toolbar's menus: Views beside Fit, Display, and ⋯; each opens above its button
-const MENUS = [["t-views", "viewsPop"], ["t-display", "dispPop"], ["t-more", "morePop"]];
+// the menus: Views beside Fit and Display, each above its button, and help under the cube
+const MENUS = [["t-views", "viewsPop"], ["t-display", "dispPop"], ["b-help", "helpPop"]];
 function closePops() {
   for (const p of document.querySelectorAll(".pop")) p.hidden = true;
   for (const [b] of MENUS) $(b).setAttribute("aria-pressed", "false");
@@ -852,11 +850,11 @@ function popToggle(btn, pop) {
   const on = pop.hidden; closePops();
   if (!on) return;
   pop.hidden = false; btn.setAttribute("aria-pressed", "true");
+  if (!btn.closest("#tools")) return;          // help keeps its place under the cube
   const r = (btn.closest(".split") || btn).getBoundingClientRect();   // Views opens from Fit's edge
   pop.style.left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12)) + "px";
 }
 for (const [b, p] of MENUS) $(b).onclick = () => popToggle($(b), $(p));
-$("m-help").onclick = () => popToggle($("t-more"), $("helpPop"));
 
 // ---------- render: soft shadows on the ground, tone mapping, no edge lines ----------
 let rendering = false;
@@ -1640,7 +1638,7 @@ function restoreAfterRebuild() {
 // overlap along their line of crossing by more than it. Faces that only touch, at zero gap, never cross like that.
 // A pair that does not cross can still clash if one is inside the other, found by casting rays.
 const CLASH_TOL = 0.05;
-const clashBtn = $("t-clash"), clashPanel = $("clashPanel"), clashNote = $("clashNote");
+const clashPanel = $("clashPanel"), clashNote = $("clashNote");
 const clash = { pairs: null, mats: new Set(), iso: -1, running: null };
 const CLASH_TINT = 0x6e1a00;
 const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
@@ -1814,7 +1812,7 @@ function setClashTint(on) {
   if (picked) highlight(picked, true);
 }
 function showClashes(on) {
-  clashBtn.setAttribute("aria-pressed", on); clashPanel.hidden = !on; clashNote.hidden = true;
+  clashPanel.hidden = !on; clashPill();
   if (!on && clash.iso >= 0) { clash.iso = -1; endIsolate(); push(); }
   setClashTint(on);
   if (!on) return;
@@ -1852,23 +1850,22 @@ async function runClashes() {                  // one check at a time; later cal
   if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
   return clash.running;
 }
-clashBtn.onclick = async () => {
-  closePops();
+// the clash line: how many, and the switch for the list, pressed while it is open; no clashes, no line
+function clashPill() {
+  const list = clash.pairs || [], open = !clashPanel.hidden;
+  clashNote.hidden = (!list.length && !open) || !!printing;
+  clashNote.setAttribute("aria-pressed", open);
+  const b = document.createElement("b"); b.textContent = list.length === 1 ? "1 clash" : `${list.length} clashes`;
+  clashNote.textContent = ""; clashNote.append(b);
+  clashNote.title = (open ? "Hide" : "Show") + " the clashes: " + list.map((c) => label(c.a) + " × " + label(c.b)).join(", ");
+}
+clashNote.onclick = async () => {
   if (!clashPanel.hidden) { showClashes(false); return; }
   if (clash.iso < 0) clash.pairs = null;      // look again, at what shows now
   if (!clash.pairs) { flash("Looking for clashes…"); await runClashes(); }
   showClashes(true);
 };
-async function clashesOnLoad() {
-  const list = await runClashes();
-  if (!list.length || !clashPanel.hidden || printing) return;
-  const short = (c) => label(c.a) + " × " + label(c.b);
-  const b = document.createElement("b"), names = list.slice(0, 2).map(short).join(", ") + (list.length > 2 ? ` and ${list.length - 2} more` : "");
-  b.textContent = list.length === 1 ? "1 clash " : `${list.length} clashes `;
-  clashNote.textContent = ""; clashNote.append(b, names); clashNote.hidden = false;
-  clashNote.onclick = () => showClashes(true);
-  setTimeout(() => { clashNote.hidden = true; }, 12000);
-}
+async function clashesOnLoad() { await runClashes(); clashPill(); }
 
 // ---------- prints: viewer.json's print files, each shown alone, laid as printed on a bed, with its grams and support ----------
 // each is drawn from an STL: the file itself, or the STL of the same name beside a 3MF
@@ -1886,12 +1883,13 @@ async function showPrint(p) {
     printBack = { pos: camera.position.clone(), target: controls.target.clone() };
     if (measuring()) measureOn(false); if (picked) pick(picked); if (sec.on) { sec.on = false; applySection(); }
     if (ex.on || ex.cur) setExplode(false, false); stopPlay(); if (!clashPanel.hidden) showClashes(false);
-    clashNote.hidden = $("changes").hidden = true;
+    $("changes").hidden = true;
     if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); }   // no pick to wait for in a print
   }
   const back = printing && !p;
   printing = p; model.visible = !p;
-  for (const b of [isoBtn, secBtn, mBtn, clashBtn, exBtn]) b.disabled = !!p;
+  for (const b of [isoBtn, secBtn, mBtn, exBtn]) b.disabled = !!p;
+  clashPill();
   playBtn.disabled = !!p || !motion.length;
   printG.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); printG.clear();
   if (p) {
