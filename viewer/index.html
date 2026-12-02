@@ -209,6 +209,8 @@ input[type="number"] { font-family: var(--mono); }
 .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
 .list button span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
 .list .pair span:last-child { color: var(--measure); }        /* how deep: a measured number */
+/* Open in slicer: a small button under the print showing */
+.list button.sm { width: auto; justify-content: flex-start; gap: 6px; padding: 4px 10px; margin: 4px 0 6px 6px; line-height: 1.3; }
 .list button[aria-pressed="true"] span:last-child { color: inherit; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
@@ -395,7 +397,7 @@ const markOpen = (el) => opened.set(el, ++openSeq);
 // ---------- the project: which folder, and its options from viewer.json ----------
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
-let OUT = "./", opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
+let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants
 const Q = new URLSearchParams(location.search), SHOT = Q.has("shot");
 if (SHOT) document.documentElement.classList.add("shot");
@@ -405,7 +407,7 @@ async function chooseFolder() {
   const want = new URLSearchParams(location.search).get("f");
   const cur = folders.find((f) => f.name === want) || folders[0];
   if (!cur) return;
-  OUT = "f/" + encodeURIComponent(cur.name) + "/";
+  OUT = "f/" + encodeURIComponent(cur.name) + "/"; FOLDER = cur.name;
   const ver = $("ver");
   if (folders.length < 2) { ver.textContent = cur.name; return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
@@ -2279,9 +2281,34 @@ function showPrints(on) {                      // the list, in the Browser's pla
     n.textContent = printName(p); g.textContent = p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "";
     b.append(n, g); b.onclick = () => showPrint(p); body.append(b);
     if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; body.append(t); }
+    if (p === printing && slicer) {
+      const o = document.createElement("button"), name = slicer.label;
+      o.type = "button"; o.className = "sm"; o.innerHTML = OPEN_ICON; o.append(name ? "Open in " + name : "Open in slicer");
+      o.title = `Open ${p.file} in ${name || "the app this computer opens it with"}`;
+      o.onclick = () => openInSlicer(p, o); body.append(o);
+    }
   }
 }
 printBtn.onclick = () => { closePops(); showPrints(printPanel.hidden); };
+// Open in slicer: plynth opens the print's file in the app --slicer or viewer.json's "slicer" names, or the system's own
+// for it, since a page cannot start an app. GET open says which app; with no plynth behind the page, there is no button
+const OPEN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+let slicer = null;
+if (!SHOT) ready.then(async () => {
+  if (!FOLDER) return;
+  try { const r = await fetch("open?f=" + encodeURIComponent(FOLDER), { cache: "no-store" }); if (r.ok) slicer = await r.json(); } catch {}
+  if (slicer && !printPanel.hidden) showPrints(true);
+});
+async function openInSlicer(p, b) {
+  const into = slicer.label ? " in " + slicer.label : "";
+  b.disabled = true;
+  let r;
+  try { r = await (await fetch("open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ f: FOLDER, print: p.name }) })).json(); }
+  catch { r = { error: "plynth is not running" }; }
+  b.disabled = false;
+  if (r.error) flash(`Could not open ${p.file}: ${r.error}`, 6000);
+  else flash((r.dry ? "Dry run: plynth would open " : "Opened ") + r.file + into, 2500);
+}
 
 // ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
 // a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts

@@ -6,7 +6,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const { spawn } = require("child_process");
+const { spawn, execFileSync } = require("child_process");
 
 const PAGE = path.join(path.dirname(fs.realpathSync(__filename)), "..", "viewer");
 const CMD = path.basename(process.argv[1] || "plynth");
@@ -15,12 +15,21 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} FOLDER [FOLDER ...]
     ${CMD} V1=out V3=out/v3           # name each folder for the page's switch
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
+    ${CMD} --slicer APP FOLDER        # the app Prints' Open button opens files in
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
+    ${CMD} open FOLDER PRINT          # open a print's file in the slicer
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
 them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
+
+open opens a print that viewer.json lists, by its name, in the app --slicer
+names, else viewer.json's "slicer", else the app the computer opens that
+kind of file with. The Prints panel's Open button does the same. With
+PLYNTH_OPEN_DRYRUN=1 set, plynth says what it would run and opens nothing.
+--slicer is the app's name: on a Mac, as in /Applications, such as
+BambuStudio for Bambu Studio; elsewhere, a command or a program's path.
 
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
@@ -110,11 +119,130 @@ function sendFile(req, res, file) {
   });
 }
 
-// the page and the folders; onPost, if given, takes the POSTs (plynth shot's status)
-function makeServer(folders, onPost = null) {
+// ---------- open a print in the slicer: the Prints panel's button, and plynth open ----------
+// Only a print viewer.json lists, only a model file, and only inside its folder once links are followed: a page, or a
+// viewer.json, can never make plynth open anything else. The app is --slicer's, else viewer.json's "slicer", else the
+// system's own for the file
+const OPENABLE = /\.(3mf|stl|step|stp|obj|amf)$/i;
+function readOptions(folder) {
+  try { const o = JSON.parse(fs.readFileSync(path.join(folder, "viewer.json"), "utf8")); return o && typeof o === "object" ? o : {}; }
+  catch { return {}; }
+}
+function slicerFor(folder, flag) {
+  const s = readOptions(folder).slicer;
+  return flag || (typeof s === "string" && s.trim()) || null;
+}
+// the app's own name, for the button: on a Mac, its Info.plist says "BambuStudio" is "Bambu Studio"; elsewhere, as given
+const labels = new Map();
+function slicerLabel(app) {
+  if (!app) return null;
+  if (labels.has(app)) return labels.get(app);
+  let label = path.basename(app).replace(/\.(app|exe)$/i, "");
+  if (process.platform === "darwin") {
+    const at = /\.app$/i.test(app) ? [app] : ["/Applications", path.join(os.homedir(), "Applications"), "/System/Applications"]
+      .map((d) => path.join(d, app + ".app"));
+    const plist = at.map((a) => path.join(a, "Contents", "Info.plist")).find((p) => fs.existsSync(p));
+    if (plist) {
+      try {
+        const n = execFileSync("plutil", ["-extract", "CFBundleName", "raw", "-o", "-", plist], { encoding: "utf8", timeout: 3000 }).trim();
+        if (n) label = n;
+      } catch {}
+    }
+  }
+  labels.set(app, label);
+  return label;
+}
+const tilde = (p) => (p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.homedir().length) : p);
+// the print's file, checked; or why not, with the HTTP status that says so
+function printFile(folder, name) {
+  const all = readOptions(folder).prints, list = (Array.isArray(all) ? all : []).filter((p) => p && typeof p.name === "string");
+  const want = String(name || "").toLowerCase();
+  const p = list.find((x) => x.name === name) || list.find((x) => x.name.toLowerCase() === want);
+  if (!p) return { status: 404, error: list.length ? `no print called "${name}"; the prints are: ${list.map((x) => x.name).join(", ")}`
+    : `viewer.json in ${tilde(folder)} lists no prints` };
+  const f = typeof p.file === "string" ? p.file : "";
+  if (!f || path.isAbsolute(f) || /^[a-z]:/i.test(f) || f.split(/[\\/]/).includes("..")) return { status: 403, error: `"${f}": a print's file must be in its folder` };
+  if (!OPENABLE.test(f)) return { status: 403, error: `${f}: plynth opens only 3MF, STL, STEP, OBJ and AMF files` };
+  let root, real;
+  try { root = fs.realpathSync(folder); real = fs.realpathSync(path.join(folder, f)); }
+  catch { return { status: 404, error: `there is no ${f} in ${tilde(folder)} yet` }; }
+  if (!real.startsWith(root + path.sep)) return { status: 403, error: `${f} leads outside ${tilde(folder)}` };
+  if (!OPENABLE.test(real) || !fs.statSync(real).isFile()) return { status: 403, error: `${f} is not a model file` };
+  if (process.platform === "win32" && /["&|<>^%!]/.test(real)) return { status: 403, error: `${f}: its path has a character Windows' start cannot take` };
+  return { file: real, name: p.name };
+}
+function openCommand(file, app) {
+  if (process.platform === "darwin") return app ? ["open", ["-a", app, file]] : ["open", [file]];
+  if (process.platform === "win32") return ["cmd", ["/c", "start", "", ...(app ? [app] : []), file]];
+  return app ? [app, [file]] : ["xdg-open", [file]];
+}
+// run it, or with PLYNTH_OPEN_DRYRUN set, only say what would run
+function openFile(file, app) {
+  const [cmd, args] = openCommand(file, app);
+  const shown = [cmd, ...args].map((a) => (a === "" || /[\s"'\\$`]/.test(a) ? JSON.stringify(a) : a)).join(" ");
+  if (process.env.PLYNTH_OPEN_DRYRUN) {
+    console.log(`${CMD}: dry run, not opening: ${shown}`);
+    return Promise.resolve({ ok: true, dry: true, command: shown });
+  }
+  if (app && process.platform === "win32" && /["&|<>^%!]/.test(app)) return Promise.resolve({ error: `the slicer "${app}" has a character Windows' start cannot take` });
+  return new Promise((resolve) => {
+    let err = "", done = false, t = null;
+    const end = (r) => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
+    // open and start hand the file over and stop at once, so their errors can be read; an app run directly, on Linux, keeps running
+    const quick = cmd === "open" || cmd === "cmd";
+    const child = spawn(cmd, args, { stdio: quick ? ["ignore", "ignore", "pipe"] : "ignore", detached: !quick, windowsHide: true });
+    if (quick) child.stderr.on("data", (c) => { err = (err + c).slice(-2000); });
+    child.on("error", (e) => end({ error: `could not run ${cmd}: ${e.message}` }));
+    child.on("exit", (code) => end(code ? { error: err.trim() || `${cmd} stopped with code ${code}` } : { ok: true, command: shown }));
+    t = setTimeout(() => { child.unref(); end({ ok: true, command: shown }); }, quick ? 10000 : 1500);
+  });
+}
+// a request the page made, from this machine, to this server by the name it was opened at; never one from another site
+function fromThisPage(req, port) {
+  const host = String(req.headers.host || "").toLowerCase(), origin = req.headers.origin;
+  return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+    && [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(host)
+    && (origin === undefined || origin === `http://${host}`);
+}
+function sendJSON(res, status, o) {
+  const body = JSON.stringify(o);
+  res.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "Cache-Control": "no-store" });
+  res.end(body);
+}
+// GET open?f=NAME says which app, for the button; POST open {"f": NAME, "print": NAME} opens that print's file in it
+function serveOpen(req, res, byName, slicer) {
+  if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "plynth opens files only for its own page, on this computer" });
+  if (req.method === "GET") {
+    const f = new URL(req.url, "http://x").searchParams.get("f"), folder = byName.get(f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${f}"` });
+    const app = slicerFor(folder, slicer);
+    return sendJSON(res, 200, { app, label: slicerLabel(app) });
+  }
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "GET or POST" });
+  if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJSON(res, 415, { error: "send JSON" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 4096) req.destroy(); });
+  req.on("end", async () => {
+    let q;
+    try { q = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "send JSON" }); }
+    const folder = q && byName.get(q.f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${q && q.f}"` });
+    const p = printFile(folder, q.print);
+    if (p.error) return sendJSON(res, p.status, { error: p.error });
+    const app = slicerFor(folder, slicer), r = await openFile(p.file, app);
+    sendJSON(res, r.error ? 500 : 200, { ...r, file: path.basename(p.file), app, label: slicerLabel(app) });
+  });
+}
+
+// the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Prints panel's
+// Open in slicer works, in the app opens.slicer names
+function makeServer(folders, onPost = null, opens = null) {
   const byName = new Map(folders.map((f) => [f.name, f.path]));
   const listing = JSON.stringify(folders);
   return http.createServer((req, res) => {
+    let where;
+    try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
+    if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
       req.on("data", (c) => { n += c.length; if (n < 256e6) chunks.push(c); });
@@ -227,16 +355,47 @@ function shot(args) {
   });
 }
 
+// --slicer NAME, or --slicer=NAME, taken out of args
+function slicerFlag(args) {
+  let slicer = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--slicer") { slicer = args[i + 1] || fail("--slicer needs the app's name"); args.splice(i--, 2); }
+    else if (args[i].startsWith("--slicer=")) { slicer = args[i].slice(9) || fail("--slicer needs the app's name"); args.splice(i--, 1); }
+  }
+  return slicer;
+}
+
+// ---------- plynth open: a print's file in the slicer, as the Prints panel's button does ----------
+async function openCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const slicer = slicerFlag(args);
+  if (args.some((a) => a.startsWith("-"))) fail(`open: no option ${args.find((a) => a.startsWith("-"))}; ${CMD} --help lists them`);
+  if (args.length < 1) fail(`open: which folder? ${CMD} open FOLDER PRINT`);
+  const folder = path.resolve(args[0].replace(/^~(?=$|\/)/, os.homedir()));
+  if (args.length < 2) {
+    const list = (readOptions(folder).prints || []).map((p) => p && p.name).filter(Boolean);
+    fail(`open: which print? ${list.length ? "The prints are: " + list.join(", ") : `viewer.json in ${args[0]} lists no prints`}`);
+  }
+  if (args.length > 2) fail("open: one print at a time");
+  const p = printFile(folder, args[1]);
+  if (p.error) fail(`open: ${p.error}`);
+  const app = slicerFor(folder, slicer), r = await openFile(p.file, app);
+  if (r.error) fail(`open: could not open ${path.basename(p.file)}: ${r.error}`);
+  if (!r.dry) console.log(`Opened ${path.basename(p.file)} in ${slicerLabel(app) || "the app this computer opens it with"}`);
+}
+
 function main() {
   let args = process.argv.slice(2);
   if (args[0] === "shot") return shot(args.slice(1));
+  if (args[0] === "open") return openCli(args.slice(1));
   const noOpen = args.includes("--no-open");
   args = args.filter((a) => a !== "--no-open");
+  const slicer = slicerFlag(args);
   if (!args.length || args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(args.length ? 0 : 2); }
   const folders = foldersFrom(args);
   const port = parseInt(process.env.PORT || "8740", 10);
   const url = (name) => `http://localhost:${port}/?f=${encodeURIComponent(name)}`;
-  const server = makeServer(folders);
+  const server = makeServer(folders, null, { slicer });
 
   server.on("error", async (e) => {
     if (e.code !== "EADDRINUSE") fail(`cannot listen on port ${port}: ${e.message}`);
@@ -247,6 +406,7 @@ function main() {
       const next = await freePort(port + 1);
       fail(`port ${port} is busy with something else; port ${next} is free: PORT=${next} ${CMD} ...`);
     }
+    if (slicer) console.error(`${CMD}: a viewer already serves this folder, so --slicer is left as that one has it`);
     if (!noOpen) openBrowser(url(match.name));
     console.log(url(match.name));
   });
