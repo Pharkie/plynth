@@ -87,8 +87,10 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   gap: 6px; pointer-events: none; }
 #bars > .panel { position: static; pointer-events: auto; max-width: 100%; box-sizing: border-box; }
 #secbar, #expbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; flex-wrap: wrap; }
-#expbar input { accent-color: var(--accent); width: 140px; }
-#expbar span:last-child { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
+#expbar input { accent-color: var(--accent); width: 120px; }
+#x-kv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
+#expbar label + select { font: 12px var(--font); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+#expbar .grp { display: flex; align-items: center; gap: 6px; }
 #secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
@@ -142,7 +144,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 
 <div id="bars">
 <div id="expbar" class="panel" hidden>
-  <label for="x-k">Spread</label><input id="x-k" type="range" min="0.2" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span>
+  <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0.2" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
+  <span class="grp" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><select id="x-lv"></select></span>
 </div>
 <div id="secbar" class="panel" hidden>
   <span>Plane</span>
@@ -423,6 +426,7 @@ ready.then(() => Promise.all([
   motion = mo.motions || []; floorZ = mo.floor_z ?? null;
   $("t-play").disabled = !motion.length;
   for (const r of roots) expanded.add(r.name);
+  levelChoices();
   setOff(opts.hidden || []); renderTree(); changed();
   setMode("edges"); applyLights(); view("home", false);
   restoreAfterRebuild();
@@ -505,9 +509,10 @@ function partProps(rec) {
   for (const r of nodes.values()) {
     let up = r; while (up && up !== rec) up = up.parent;
     if (r.kids.length || !up) continue;          // only the bodies under rec
-    const off = exOffset(r); let v0 = 0, v1 = 0, first = true;
+    let v0 = 0, v1 = 0, first = true;
     for (const m of solids) {
       if (m.userData.rec !== r) continue;
+      const off = exOffset(r, m);
       const pos = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : pos.count, M = m.matrixWorld;
       const at = (i) => (idx ? idx.getX(i) : i);
       for (let i = 0; i < n; i += 3) {
@@ -545,7 +550,7 @@ const spotGroup = new THREE.Group(); scene.add(spotGroup);
 const copyBtn = $("r-copy");
 function fix(v, d) { const x = +v.toFixed(d); return (x === 0 ? 0 : x).toFixed(d); }   // no "-0.0"
 const xyz = (p, d = 1) => `x ${fix(p.x, d)}, y ${fix(p.y, d)}, z ${fix(p.z, d)}`;
-const toModel = (p, rec) => model.worldToLocal(p.clone().sub(exOffset(rec)));
+const toModel = (p, rec, mesh) => model.worldToLocal(p.clone().sub(exOffset(rec, mesh)));
 function dirInModel(v) { return v.clone().transformDirection(new THREE.Matrix4().copy(model.matrixWorld).invert()); }
 function axisName(v) {                         // "+Z" when a direction lies along an axis, else null
   for (const [k, c] of [["X", v.x], ["Y", v.y], ["Z", v.z]]) if (Math.abs(c) > 0.9999) return (c > 0 ? "+" : "-") + k;
@@ -554,8 +559,8 @@ function axisName(v) {                         // "+Z" when a direction lies alo
 // the tree's name, and the node's own name too when the label does not give it, since that is what the build script calls it
 function partRef(rec) { const l = label(rec); return l.toLowerCase().replace(/\s+/g, "_") === rec.name.toLowerCase() ? l : `${l} (${rec.name})`; }
 function spotText(s) {
-  if (s.type === "vertex") return { what: "corner", at: "at " + xyz(toModel(s.p, s.rec), 2) };
-  const at = "at " + xyz(toModel(s.at, s.rec));
+  if (s.type === "vertex") return { what: "corner", at: "at " + xyz(toModel(s.p, s.rec, s.mesh), 2) };
+  const at = "at " + xyz(toModel(s.at, s.rec, s.mesh));
   if (s.type === "face") {
     const f = faceData(s.mesh), i = info(s);
     if (f.normal) {
@@ -568,7 +573,7 @@ function spotText(s) {
     return { what: r ? `cylindrical face (r ${r[1].replace(" mm", "")})` : "curved face", at };
   }
   const e = s.edge;
-  if (e.kind === "circle") return { what: `circular edge (r ${fix(e.r, 2)})`, at: "centred at " + xyz(toModel(e.centre, s.rec), 2) };
+  if (e.kind === "circle") return { what: `circular edge (r ${fix(e.r, 2)})`, at: "centred at " + xyz(toModel(e.centre, s.rec, s.mesh), 2) };
   if (e.kind === "arc") return { what: `arc (r ${fix(e.r, 2)})`, at };
   if (e.kind === "line") { const a = axisName(dirInModel(e.dir)); return { what: (a ? `edge along ${a.slice(1)}` : "straight edge") + ` (${fix(e.len, 2)} long)`, at }; }
   return { what: "edge", at };
@@ -891,7 +896,7 @@ function faceData(mesh) {
 function info(ent) {
   if (ent.info) return ent.info;
   if (ent.type === "vertex") {                    // where it is in the model's own coordinates, as assembled
-    const m = model.worldToLocal(ent.p.clone().sub(exOffset(ent.rec)));
+    const m = model.worldToLocal(ent.p.clone().sub(exOffset(ent.rec, ent.mesh)));
     return (ent.info = { title: "Vertex", rows: [["X", mm(m.x)], ["Y", mm(m.y)], ["Z", mm(m.z)]], centre: ent.p, dir: null, line: false, pts: [ent.p] });
   }
   if (ent.type === "face") {
@@ -1062,10 +1067,13 @@ function cornerNear(e, h, edges) {
 function measurePick(e) {
   const h = hitAt(e); if (!h) return null;
   const rec = h.object.userData.rec, edges = edgesOf(rec);
-  const v = cornerNear(e, h, edges); if (v) return { type: "vertex", p: v, rec };
+  const v = cornerNear(e, h, edges); if (v) return { type: "vertex", p: v, rec, mesh: h.object };
   ray.params.Line.threshold = h.distance * 0.008;
   const lh = ray.intersectObjects(edges.map((x) => x.ray), false)[0];
-  if (lh && lh.distance <= h.distance + 1) return { type: "edge", edge: lh.object.userData.edge, rec, at: lh.point.clone() };
+  if (lh && lh.distance <= h.distance + 1) {
+    const edge = lh.object.userData.edge, mesh = solids.filter((m) => m.userData.rec === rec)[[...edge.faces][0]];
+    return { type: "edge", edge, rec, mesh, at: lh.point.clone() };
+  }
   return { type: "face", mesh: h.object, rec, at: h.point.clone() };
 }
 const same = (a, b) => a && b && a.type === b.type && (a.type === "face" ? a.mesh === b.mesh : a.type === "vertex" ? a.p === b.p : a.edge === b.edge);
@@ -1226,34 +1234,72 @@ function tickPlay(now) {
   if (t > play.total) stopPlay();
 }
 
-// ---------- explode: each body moves out from the centre of what shows, along the line to its own centre ----------
-// a body at d from the centre moves k·d, so nested parts spread within their groups as the groups spread;
-// the whole spread is lifted so the lowest part showing stays on the floor
-const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k");
-const ex = { on: false, k: 1, cur: 0, lift: 0, base: null, anim: null };
+// ---------- explode, by tree level: each level spreads its children about their parent's centre ----------
+// a child at d from its parent's centre moves k·d, so a sub-assembly opens up inside its own exploded position;
+// levels below the one chosen move as units. "All" also splits a body that holds separate solids, such as a set of
+// screws exported as one, into its connected pieces. The whole spread is lifted so the lowest part showing stays on the floor
+const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k"), lvIn = $("x-lv");
+const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null };     // lv 0 is All
+// a body's faces in connected pieces, joined where they share a vertex; from the assembled model, once per load
+function piecesOf(r) {
+  if (r.pieces) return r.pieces;
+  const ms = solids.filter((m) => m.userData.rec === r), up = ms.map((_, i) => i), seen = new Map(), v = new THREE.Vector3();
+  const find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  ms.forEach((m, i) => {
+    const pos = m.geometry.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      v.fromBufferAttribute(pos, j).applyMatrix4(m.matrixWorld);
+      const k = `${Math.round(v.x * 200)},${Math.round(v.y * 200)},${Math.round(v.z * 200)}`, o = seen.get(k);
+      if (o === undefined) seen.set(k, i); else { const x = find(o), y = find(i); if (x !== y) up[x] = y; }
+    }
+  });
+  const groups = new Map(); ms.forEach((m, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); });
+  return (r.pieces = [...groups.values()]);
+}
 function explodeBase() {              // from the assembled model: where each body starts and which way it goes
   model.updateMatrixWorld(true);
-  const b = visibleBox(), C = b.getCenter(new THREE.Vector3()), items = [], d = new Map(), wp = new THREE.Vector3();
-  const local = (P, v) => P.worldToLocal(wp.clone().add(v)).sub(P.worldToLocal(wp.clone()));   // a world step in P's frame
+  const b = visibleBox(), C = b.getCenter(new THREE.Vector3()), L = ex.lv || Infinity, wp = new THREE.Vector3();
+  const items = [], units = [], d = new Map(), pd = new Map(), centres = new Map(), zero = new THREE.Vector3();
+  const centre = (r) => {
+    if (!centres.has(r)) { const bb = new THREE.Box3().setFromObject(r.obj); centres.set(r, bb.isEmpty() ? null : bb.getCenter(new THREE.Vector3())); }
+    return centres.get(r);
+  };
+  const local = (P, v) => { P.getWorldPosition(wp); return P.worldToLocal(wp.clone().add(v)).sub(P.worldToLocal(wp.clone())); };   // a world step in P's frame
   for (const r of nodes.values()) {
-    const bb = r.kids.length ? null : new THREE.Box3().setFromObject(r.obj);
-    if (!bb || bb.isEmpty()) continue;
-    const dir = bb.getCenter(new THREE.Vector3()).sub(C), P = r.obj.parent;
-    r.obj.getWorldPosition(wp);
-    items.push({ o: r.obj, p0: r.obj.position.clone(), dl: local(P, dir), ul: local(P, new THREE.Vector3(0, 0, 1)),
-      bz: bb.min.z, dz: dir.z, shown: shownRec(r) });
+    if (r.kids.length) continue;
+    const bb = new THREE.Box3().setFromObject(r.obj);
+    if (bb.isEmpty()) continue;
+    const dir = new THREE.Vector3(), shown = shownRec(r);
+    for (let a = r; a; a = a.parent) {
+      const c = centre(a), pc = a.parent ? centre(a.parent) : C;
+      if (a.depth < L && c && pc) dir.add(c).sub(pc);
+    }
+    const P = r.obj.parent;
+    items.push({ o: r.obj, p0: r.obj.position.clone(), dl: local(P, dir), ul: local(P, new THREE.Vector3(0, 0, 1)) });
     d.set(r, dir);
+    const pieces = ex.lv ? [] : piecesOf(r);
+    if (pieces.length < 2) { units.push({ bz: bb.min.z, dz: dir.z, shown }); continue; }
+    const rc = bb.getCenter(new THREE.Vector3());
+    for (const ms of pieces) {
+      const pb = new THREE.Box3(); for (const m of ms) pb.expandByObject(m);
+      const pdir = pb.getCenter(new THREE.Vector3()).sub(rc);
+      for (const m of ms) { items.push({ o: m, p0: m.position.clone(), dl: local(m.parent, pdir), ul: zero }); pd.set(m, pdir); }
+      units.push({ bz: pb.min.z, dz: dir.z + pdir.z, shown });
+    }
   }
-  return { items, d, z0: b.min.z };
+  return { items, units, d, pd, z0: b.min.z };
 }
-function exOffset(rec) {             // how far a body has moved, in world mm
-  const v = new THREE.Vector3(), d = ex.base && ex.cur && ex.base.d.get(rec);
+function exOffset(rec, mesh = null) { // how far a body, or one piece of it, has moved, in world mm
+  const v = new THREE.Vector3();
+  if (!ex.base || !ex.cur) return v;
+  const d = ex.base.d.get(rec), p = mesh && ex.base.pd.get(mesh);
   if (d) { v.copy(d).multiplyScalar(ex.cur); v.z += ex.lift; }
+  if (p) v.addScaledVector(p, ex.cur);
   return v;
 }
 function spread(f) {
   ex.cur = f; if (!ex.base) return;
-  let low = Infinity; for (const it of ex.base.items) if (it.shown) low = Math.min(low, it.bz + f * it.dz);
+  let low = Infinity; for (const u of ex.base.units) if (u.shown) low = Math.min(low, u.bz + f * u.dz);
   ex.lift = isFinite(low) ? Math.max(0, ex.base.z0 - low) : 0;
   for (const it of ex.base.items) it.o.position.copy(it.p0).addScaledVector(it.dl, f).addScaledVector(it.ul, ex.lift);
 }
@@ -1280,9 +1326,22 @@ function setExplode(on, animate = true, done = null) {
   if (!D) ex.anim(t0);
 }
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
+function levelChoices() {             // 1 to the tree's depth, then All
+  let deep = 0; for (const r of nodes.values()) deep = Math.max(deep, r.depth);
+  lvIn.textContent = "";
+  for (let n = 1; n <= deep; n++) lvIn.add(new Option(n, n));
+  lvIn.add(new Option("All", 0));
+  if (ex.lv > deep) ex.lv = 0;
+  lvIn.value = ex.lv;
+}
 exBtn.onclick = () => { setExplode(!ex.on); push(); };
 exIn.addEventListener("input", () => { ex.k = +exIn.value; showK(); if (ex.on) { ex.anim = null; spread(ex.k); } });
 exIn.addEventListener("change", () => { if (ex.on) settled(); push(); });
+lvIn.addEventListener("change", () => {
+  ex.lv = +lvIn.value;
+  if (ex.on) setExplode(false, true, () => { setExplode(true); push(); });   // close up, then open again at the new level
+  else push();
+});
 
 // ---------- undo / redo: the view, what is showing, the section, the explode ----------
 const hist = [], fut = [];
@@ -1290,7 +1349,7 @@ const bU = $("b-undo"), bR = $("b-redo");
 const r1 = (a) => a.map((x) => Math.round(x * 10) / 10);
 function snap() {
   return { pos: r1(camera.position.toArray()), target: r1(controls.target.toArray()),
-    off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name), sec: { ...sec }, ex: ex.on ? ex.k : 0 };
+    off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name), sec: { ...sec }, ex: ex.on ? ex.k : 0, exl: ex.lv };
 }
 function push() {
   const s = snap();
@@ -1300,8 +1359,9 @@ function push() {
 function applyState(s) {
   isolated = null; preIso = null; isoBtn.setAttribute("aria-pressed", "false");
   setOff(s.off); Object.assign(sec, s.sec);
-  const want = s.ex || 0;
+  const want = s.ex || 0, wantL = s.exl || 0;
   if (want) { ex.k = want; showK(); }
+  if (ex.lv !== wantL) { if (ex.cur) setExplode(false, false); ex.lv = wantL; levelChoices(); }
   if (ex.on !== !!want || ex.cur !== want) setExplode(!!want, false);
   anim = null; place({ pos: new THREE.Vector3(...s.pos), target: new THREE.Vector3(...s.target) });
   changed(); applySection();

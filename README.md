@@ -101,8 +101,10 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Section.** Cut across any axis, drag the arrow or type the offset, flip
   the side kept. The cut faces are hatched.
 - **Explode.** Moves the parts out from the centre and back, with a slider
-  for how far. Hidden parts stay hidden, and Section and Measure work on the
-  exploded parts.
+  for how far and a choice of how many tree levels open up: 1 moves the
+  top-level parts as units, All moves every part and splits a body that holds
+  separate solids, such as a set of screws. Hidden parts stay hidden, and
+  Section and Measure work on the exploded parts.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
