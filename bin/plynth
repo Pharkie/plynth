@@ -15,6 +15,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} FOLDER [FOLDER ...]
     ${CMD} V1=out V3=out/v3           # name each folder for the page's switch
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
+    ${CMD} --open FOLDER              # open the browser even when an agent runs plynth
     ${CMD} --slicer APP FOLDER        # the app Plates' Open button opens files in
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
     ${CMD} clashes FOLDER [--json]    # list the parts that overlap
@@ -27,6 +28,13 @@ Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
 them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
+
+Run by an AI agent, plynth opens no browser window: the page is meant to be
+seen in the agent's own browser pane, beside the chat, so plynth prints the
+address for the agent to open there. It knows an agent runs it by
+CLAUDECODE=1 (Claude Code) or GEMINI_CLI=1 (Gemini CLI). --open opens the
+browser anyway. With PLYNTH_OPEN_DRYRUN=1 set, plynth says what it would
+open and opens nothing.
 
 plates groups the print files viewer.json lists onto the fewest plates of
 the printer's bed, as the page's Plates panel shows them, one filament a
@@ -134,8 +142,14 @@ function foldersFrom(args) {
 function openBrowser(url) {
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]]
     : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  if (process.env.PLYNTH_OPEN_DRYRUN) { console.log(`${CMD}: dry run, not opening: ${[cmd, ...args].join(" ")}`); return; }
   spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
+// the agent hosts that say so in the environment of what they run, as their documentation has it: Claude Code sets
+// CLAUDECODE=1, Gemini CLI GEMINI_CLI=1. Their person looks at the page in the agent's own browser pane, so a window
+// in the system browser, at every restart, only gets in the way
+const AGENT_ENV = ["CLAUDECODE", "GEMINI_CLI"];
+const agentRuns = () => AGENT_ENV.find((k) => process.env[k] && process.env[k] !== "0");
 
 function getJSON(url) {
   return new Promise((resolve) => {
@@ -763,8 +777,11 @@ function main() {
   if (args[0] === "plates") return platesCli(args.slice(1));
   if (args[0] === "settings") return settingsCli(args.slice(1));
   if (args[0] === "filaments") return filamentsCli(args.slice(1));
-  const noOpen = args.includes("--no-open");
-  args = args.filter((a) => a !== "--no-open");
+  if (args.includes("--open") && args.includes("--no-open")) fail("--open and --no-open: give one or the other");
+  const agent = !args.includes("--no-open") && !args.includes("--open") && agentRuns();   // an agent's, unless told
+  const noOpen = !!agent || args.includes("--no-open");
+  const told = () => agent && console.log(`${CMD}: run by an agent (${agent}=${process.env[agent]}), so no browser window: open the page in the agent's own browser pane, or pass --open`);
+  args = args.filter((a) => a !== "--no-open" && a !== "--open");
   const slicer = slicerFlag(args);
   if (!args.length || args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(args.length ? 0 : 2); }
   const folders = foldersFrom(args);
@@ -786,10 +803,12 @@ function main() {
     if (slicer) console.error(`${CMD}: a viewer already serves this folder, so --slicer is left as that one has it`);
     if (!noOpen) openBrowser(url(match.name));
     console.log(url(match.name));
+    told();
   });
 
   server.listen(port, "127.0.0.1", () => {
     console.log(url(folders[0].name), "  (Ctrl-C stops it)");
+    told();
     watchPlates();
     if (!noOpen) openBrowser(url(folders[0].name));
   });
