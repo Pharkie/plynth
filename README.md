@@ -250,10 +250,11 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   1 moves the top-level parts as units, All moves every part and splits a
   body that holds separate solids, such as a set of screws. Hidden parts stay hidden, and
   Section and Measure work on the exploded parts. The view keeps what you were
-  looking at in sight: it backs off as the parts spread, and comes back in as
-  they close, or as a lower level or a smaller spread needs less room. Once you
-  orbit, pan or zoom, the view is yours until the parts are together again. A
-  new level moves each part straight from where it is to its new place.
+  looking at in sight: it centres on the parts as they spread and fits them as
+  closely as the panels allow, comes back in as a lower level or a smaller
+  spread needs less room, and on closing returns to exactly your own view.
+  Once you orbit, pan or zoom, the view is yours until the parts are together
+  again. A new level moves each part straight from where it is to its new place.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
