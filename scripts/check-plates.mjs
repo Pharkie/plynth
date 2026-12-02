@@ -19,7 +19,9 @@
 //   7. a plate holds parts of different filaments where no one part needs them all, whatever the printer's filament
 //      slots (1, no changer; 4, one AMS); a part needing more filaments than the slots is not flagged, with where to
 //      change by hand when its filaments never share a layer; a plate the project fills with two filaments is not
-//      said so; or a plate that would fit beside one before it does not say why it is a plate of its own.
+//      said so; or a plate that would fit beside one before it does not say why it is a plate of its own;
+//   8. the plates are not numbered 1 to N as listed, and the print tests 1 to M, or "2", "plate 2" and "test 1" do
+//      not find those plates.
 // Plain Node, no dependencies.
 import fs from "node:fs";
 import os from "node:os";
@@ -154,6 +156,16 @@ check(plan.plates.length === 1 && plan.plates[0].parts.length === 5 && !plan.pla
     check(w("fine").why === "settings" && /layer height 0\.12/.test(w("fine").text), `7: the fine plate does not say it is its own for its layer height: ${JSON.stringify(w("fine"))}`);
     check(w("t").why === "test", `7: the test plate does not say it is a test: ${JSON.stringify(w("t"))}`);
   }
+}
+
+// ---------- 8: the numbers a person and an agent call the plates by ----------
+{
+  const pl = P.planPlates({ prints, declared: [{ name: "Top", filament: { material: "PETG", colour: "white" } }], settings, footprint: fp });
+  const real = pl.plates.filter((q) => !q.test), tests = pl.plates.filter((q) => q.test);
+  check(real.map((q) => q.number).join() === real.map((_, i) => i + 1).join() && tests.map((q) => q.number).join() === tests.map((_, i) => i + 1).join(),
+    `8: the plates are numbered ${real.map((q) => q.number)} and the tests ${tests.map((q) => q.number)}`);
+  check(P.findPlate(pl.plates, "2") === real[1] && P.findPlate(pl.plates, "Plate 2") === real[1] && P.findPlate(pl.plates, "test 1") === tests[0]
+    && P.findPlate(pl.plates, real[0].name) === real[0] && P.findPlate(pl.plates, "99") === null, "8: a plate is not found by its number, or its name");
 }
 
 // ---------- 4: the rough estimate of a 20 x 20 x 10 box ----------

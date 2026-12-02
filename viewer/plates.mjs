@@ -383,6 +383,10 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     return !got.lost.length;
   };
   live.forEach((a, i) => { a.why_separate = whySeparate(a, live.slice(0, i).filter((b) => !b.test), fitsWith); });
+  // numbered as listed, the plates 1 to N and the print tests 1 to M, so "plate 2" means one plate to the person, the
+  // page and the agent
+  let np = 0, nt = 0;
+  for (const pl of plates) pl.number = pl.test ? ++nt : ++np;
   for (const pl of plates) { delete pl.bin; delete pl.declaredSettings; delete pl.fixed; delete pl.spillOf; }
   return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: exclude.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing, slots };
 }
@@ -646,4 +650,16 @@ export function stockOf(f, reels) {
   if (near.length) return { status: "no match", reels: [], near: near.map((r) => r.id),
     text: "No match" + used + ". Closest: " + [...new Set(near.map((r) => `${r.colour} ${baseMaterial(r.material)}${r.brand ? ` (${r.brand})` : ""}`))].slice(0, 2).join(", ") };
   return { status: "not in stock", reels: [], near: [], text: "Not in stock" + used };
+}
+
+// a plate by what a person or an agent calls it: its id, its name, its number ("2", "plate 2") or a print test's
+// ("test 2", "print test 2", "t2")
+export function findPlate(plates, said) {
+  const w = String(said || "").trim().toLowerCase(), list = plates || [];
+  const byName = list.find((p) => p.id === w || p.name.toLowerCase() === w);
+  if (byName) return byName;
+  const n = /^(?:plate\s*)?(\d+)$/.exec(w), t = /^(?:(?:print\s*)?test\s*|t)(\d+)$/.exec(w);
+  if (n) return list.find((p) => !p.test && p.number === +n[1]) || null;
+  if (t) return list.find((p) => p.test && p.number === +t[1]) || null;
+  return null;
 }

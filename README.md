@@ -48,9 +48,12 @@ and the assembly gives way to the plates you will actually print: the parts
 grouped onto the fewest beds of your printer, kept apart only where they
 must be. Parts in different filaments go on different plates, since every
 filament change costs purge and time, and a test print gets a plate of its
-own, so it stays quick. Each plate in the list shows its filament's colour,
+own, so it stays quick. The plates are numbered, so "plate 2" means the
+same plate to you, the page and your agent, and the toolbar button says
+how many there are. Each plate in the list shows its filament's colour,
 and a plate that would have fitted beside another says why it did not:
-"Own plate: blue PETG". Pick a plate in the list
+"Own plate: blue PETG". Print tests and the files on no plate are in
+sections of their own, closed until you open them. Pick a plate in the list
 at the top left and it sits on your printer's bed in the middle, every part
 laid the way it prints.
 

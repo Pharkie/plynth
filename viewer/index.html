@@ -221,6 +221,40 @@ input[type="number"] { font-family: var(--mono); }
 #s-curved, #s-hint { color: var(--muted); }
 #secbar input { width: 78px; }
 
+/* a panel's summary: pinned under its title on a band of --panel-2, edge to edge, a rule under it, so it reads as the
+   panel's total and never as a row of its list; and its foot: what the list is for (the printer), pinned, muted, over a
+   rule */
+.panel > .band { margin: 0 -8px 0; padding: 7px 14px 8px; background: var(--panel-2); border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+.panel > .band:empty { display: none; }
+.panel > .foot { margin: 6px -8px -8px; padding: 7px 14px 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-s); line-height: 1.45; overflow-wrap: anywhere; }
+.panel > .foot:empty { display: none; }
+/* a section of a list: a header that reads as one, on a rule with room above it, its chevron saying whether it is open,
+   its name, a count and its total. A click opens or closes it, remembered for the person */
+.list .sec { flex-direction: row; justify-content: flex-start; gap: 6px; width: 100%; min-height: var(--hit); margin-top: 10px; padding: 6px 6px 6px 0;
+  border-radius: 0; border-color: var(--line) transparent transparent; font-weight: 600; text-align: left; }
+.list .sec:hover { border-color: var(--line) transparent transparent; }
+.list .sec:first-child { margin-top: 2px; border-top-color: transparent; }
+.list .sec > .car, .list .prow > .car { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; display: grid; place-items: center; justify-content: center; color: var(--muted); flex: none; }
+.list .sec > .car svg, .list .prow > .car svg { width: 14px; height: 14px; stroke-width: 2; }
+.list .sec > .c { font: 400 var(--fs-s) var(--mono); color: var(--muted); background: var(--panel-2); border-radius: var(--r-chip); padding: 1px 5px; }
+/* narrow, the total goes under the name, at the right, rather than squeezing it */
+.list .sec { flex-wrap: wrap; row-gap: 0; }
+.list .sec > span:nth-child(2) { flex: 0 1 auto; min-width: 0; }
+.list .sec > span:last-child:not(.c) { margin-left: auto; flex: 1 0 auto; text-align: right; white-space: nowrap; font-weight: 400; padding-left: 6px; }
+.list .sec[aria-expanded="true"] > .car svg { transform: rotate(90deg); }
+.list .sec > .car svg { transition: transform .12s; }
+.list .sec + .sec { margin-top: 4px; }
+/* a row that opens: its chevron, a target of its own, then the row; picking the row is a separate click */
+.list .prow { display: flex; align-items: center; gap: 0; }
+/* narrow, a plate's time goes under its name rather than breaking the name in the middle of a word */
+.list .prow > button:last-child { flex: 1; min-width: 0; gap: 0 6px; padding-left: 4px; flex-wrap: wrap; }
+.list .prow .pm { min-width: auto; }
+.list .prow .pt > span:last-child { overflow-wrap: break-word; }
+.list .prow > button:last-child > span:last-child { margin-left: auto; }
+.list .prow > .car:hover { background: var(--panel-2); border-color: transparent; color: var(--fg); }
+.list .prow > .car.none { visibility: hidden; }
+.list .no { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 14px; text-align: right; flex: none; }
+.list button[aria-pressed="true"] .no { color: inherit; }
 /* Clashes and Plates: the title stays, the list scrolls */
 #clashPanel, #platePanel { padding: 8px; }
 .list h2 { margin: 12px 6px 6px; }
@@ -240,18 +274,14 @@ input[type="number"] { font-family: var(--mono); }
 /* Plates: the printer under the title, a plate a row, the parts of the one showing under it, then the tests and
    what is not on a plate */
 /* pinned under the title: the printer, then the total for the plates and for the print tests */
-#p-head { margin: -2px 6px 6px; overflow-wrap: anywhere; }
-#p-head > div { line-height: 1.5; }
-#p-printer { color: var(--muted); margin-bottom: 4px; }
-/* a total a row, as the list's rows: what left, how long and how much right, in the numbers' font */
-#p-sum, #p-tests { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }
+/* a total a row: what left, how long and how much right, in the numbers' font */
+#p-sum, #p-tests { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; line-height: 1.5; }
 #p-sum > span:first-child, #p-tests > span:first-child { white-space: nowrap; }
-#p-head .n { margin-left: auto; }
 #p-sum:empty, #p-tests:empty { display: none; }
 #p-sum > span:first-child { font-weight: 600; }
-#p-head .n { font: var(--fs-s) var(--mono); white-space: nowrap; align-self: center; }
+#p-head .n { font: var(--fs-s) var(--mono); white-space: nowrap; align-self: center; margin-left: auto; }
 #p-tests { color: var(--muted); }
-#platePanel .list button.part { padding-left: 22px; }
+#platePanel .list button.part { padding-left: 50px; }
 /* a plate's row: its filaments' swatches before its name, and under it, muted, why it is a plate of its own where it
    would otherwise fit on one before it. More than four filaments: three swatches and how many more */
 .list .pm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -264,15 +294,15 @@ input[type="number"] { font-family: var(--mono); }
 .sws .sw.none { background: repeating-linear-gradient(135deg, var(--panel-2) 0 2px, var(--line) 2px 3px); }
 .sws .more { font: var(--fs-s) var(--mono); color: var(--muted); margin-left: 2px; }
 .list button[aria-pressed="true"] .sws .more { color: inherit; }
-#platePanel .list .off { padding: 4px 6px; }
+#platePanel .list .off { padding: 4px 6px 4px 30px; }
 #platePanel .list .off span { display: block; }
 #platePanel .list .off span:last-child { color: var(--muted); }
 
 /* the filament library: the reels a person owns, by material; a reel picked opens its details under it, each saved as
    it is changed. Pinned under the title: how many reels, what they cost, and Add a reel */
 #filPanel { padding: 8px; }
-#f-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: -2px 6px 6px; }
-#f-sum { color: var(--muted); }
+#f-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding-block: 4px; }
+#f-sum { font-weight: 600; }
 #f-sum .n { font: var(--fs-s) var(--mono); }
 #f-said { margin: 6px 6px 0; color: var(--muted); overflow-wrap: anywhere; }
 #f-said:empty { display: none; }
@@ -309,6 +339,7 @@ input[type="number"] { font-family: var(--mono); }
 #plateCard .h { color: var(--fg); font-weight: 600; margin: 0 6px; overflow-wrap: anywhere; }
 #plateCard h3 { font: 600 var(--fs-s)/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 6px 2px; }
 #plateCard h3:first-child { margin-top: 4px; }
+#plateCard h3:not(:first-child) { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; }
 #plateCard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 4px 6px 0; }
 #plateCard dt { color: var(--muted); }
 #plateCard dd { margin: 0; overflow-wrap: anywhere; }
@@ -331,7 +362,7 @@ input[type="number"] { font-family: var(--mono); }
 #setPanel .pair { display: flex; align-items: center; gap: 6px; }
 #setPanel .pair input { width: 70px; }
 #setPanel .h2 { grid-column: 1 / -1; margin: 8px 0 0; }
-#s-file, #s-said { margin: 2px 6px 4px; color: var(--muted); overflow-wrap: anywhere; }
+#s-said { margin: 2px 6px 4px; color: var(--muted); overflow-wrap: anywhere; }
 #s-said { margin-top: 8px; }
 #s-said:empty { display: none; }
 #setPanel > .scroll { padding-bottom: 4px; }
@@ -382,14 +413,14 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </section>
 <section id="platePanel" class="panel" aria-label="Plates" hidden>
   <div class="ph"><h2 id="p-title">Plates</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="p-head"><div id="p-printer"></div><div id="p-sum"></div><div id="p-tests"></div></div><div class="list scroll"></div>
+  <div id="p-head" class="band"><div id="p-sum"></div><div id="p-tests"></div></div><div class="list scroll"></div><div id="p-printer" class="foot"></div>
 </section>
 <section id="clashPanel" class="panel" aria-label="Clashes" hidden>
-  <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list scroll"></div>
+  <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="c-sum" class="band"></div><div class="list scroll"></div>
 </section>
 <section id="filPanel" class="panel" aria-label="Filament library" hidden>
   <div class="ph"><h2 id="f-title">Filaments</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="f-head"><div id="f-sum"></div><button id="f-add" class="sm" type="button" title="Add a reel to the library, then fill in its details">Add a reel</button></div>
+  <div id="f-head" class="band"><div id="f-sum"></div><button id="f-add" class="sm" type="button" title="Add a reel to the library, then fill in its details">Add a reel</button></div>
   <div class="list scroll" id="f-list"></div><div id="f-said" role="status"></div>
 </section>
 </div>
@@ -420,7 +451,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </section>
 <section id="setPanel" class="panel" aria-label="Project settings" hidden>
   <div class="ph"><h2>Project settings</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="s-file"></div><div class="scroll"><div class="grid" id="s-grid"></div></div><div id="s-said" role="status"></div>
+  <div class="scroll"><div class="grid" id="s-grid"></div></div><div id="s-said" role="status"></div><div id="s-file" class="foot"></div>
 </section>
 <section id="plateCard" class="panel" aria-label="Plate details" aria-live="polite" hidden>
   <div class="ph"><div class="h" id="pc-name"></div><button class="x" type="button" aria-label="Close" title="Back to the assembly (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -549,6 +580,7 @@ function applyOptions(o) {
   document.title = opts.title ? `${NAME} · ${opts.title}` : NAME;   // "Plynth · Sofa console"
   if (opts.play_hint) $("t-play").title = opts.play_hint;
   $("t-plates").hidden = $("plates-sep").hidden = $("b-set").hidden = !(opts.prints || []).length;
+  if ((opts.prints || []).length && !SHOT) setTimeout(countPlates, 0);    // Plates (4) on the toolbar, before it is opened
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
@@ -834,7 +866,7 @@ async function shotReady() {
   changed();
   if (Q.has("plate")) {                                // --plate NAME: one of the print plates, on its bed
     rep = await fetchPlates(false);
-    const want = Q.get("plate").toLowerCase(), pl = rep.plates.find((p) => p.id === want || p.name.toLowerCase() === want);
+    const pl = PL.findPlate(rep.plates, Q.get("plate"));
     if (!pl) return shotStatus(rep.plates.length ? `no plate called "${Q.get("plate")}"; the plates are: ${rep.plates.map((p) => p.name).join(", ")}` : "viewer.json lists no prints");
     await showPlate(pl, { frame: false });
   }
@@ -2417,9 +2449,11 @@ function showClashes(on) {
   if (!on) return;
   const body = clashPanel.querySelector(".list"); body.textContent = "";
   const list = clash.pairs, check = toCheck(), ok = list.filter(expected);
-  const head = (t) => { const h = document.createElement("h2"); h.textContent = t; body.append(h); };
   const say = (t) => { const p = document.createElement("p"); p.textContent = t; body.append(p); };
-  $("c-title").textContent = check.length ? `Clashes · ${check.length} to check` : "Clashes";
+  $("c-title").textContent = "Clashes";
+  $("c-sum").textContent = list.length ? [check.length ? `${check.length} to check` : "Nothing to check", ok.length ? `${ok.length} expected` : null].filter(Boolean).join(" · ") : "";
+  $("c-sum").title = `Pairs of parts whose solids overlap by more than ${CLASH_TOL} mm`;
+  const redo = () => showClashes(true);
   if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
   else if (!check.length) say("Nothing to check: every overlap here is expected.");
   const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
@@ -2439,8 +2473,9 @@ function showClashes(on) {
     }
     body.append(r);
   };
-  check.forEach(row);
-  if (ok.length) { head("Expected"); ok.forEach(row); }
+  if (check.length && section(body, { key: "clash-check", title: "To check", count: check.length, open: true, redo, tip: "Overlaps nobody has said are expected" })) check.forEach(row);
+  if (ok.length && section(body, { key: "clash-expected", title: "Expected", count: ok.length, open: false, redo,
+    tip: "Overlaps viewer.json's clash_ok allows, or marked as expected in this browser, and not counted" })) ok.forEach(row);
   if (ok.some((c) => !c.json)) say("Marked pairs are remembered by this browser only. Add the copied lines to viewer.json's clash_ok to keep them.");
 }
 // the list as plynth clashes gives an agent: each pair, how deep and where, in the model's mm, and whether it is to check
@@ -2679,35 +2714,75 @@ function totals(list) {
   const share = num((g / 1000) * 100, g < 100 ? 1 : 0) + "%";
   return { t, g, rough, text: `${rough ? "~" : ""}${PL.duration(t)} · ${rough ? "~" : ""}${grams(g)} (${share})`, share };
 }
+// ---------- sections of a list: a header that reads as a header, with its chevron, count and total ----------
+// open or closed, remembered for the person across projects; a page without storage starts each as its default
+const SECTIONS = (() => { try { return JSON.parse(localStorage.getItem("plynth-sections") || "{}") || {}; } catch { return {}; } })();
+const isOpen = (key, dflt) => (key in SECTIONS ? !!SECTIONS[key] : dflt);
+function setOpen(key, on) { SECTIONS[key] = on; try { localStorage.setItem("plynth-sections", JSON.stringify(SECTIONS)); } catch {} }
+// a section's header in body: {key, title, count, total, tip, open (its default), redo (to draw the list again)}.
+// Returns whether it is open, so the caller adds its rows
+function section(body, { key, title, count, total = "", tip = "", open, redo }) {
+  const on = isOpen(key, open), h = document.createElement("button"), c = document.createElement("span"), t = document.createElement("span"), n = document.createElement("span");
+  h.type = "button"; h.className = "sec"; h.setAttribute("aria-expanded", on);
+  c.className = "car"; c.innerHTML = ICON.car; t.textContent = title; n.className = "c"; n.textContent = count;
+  h.append(c, t, n);
+  if (total) { const r = document.createElement("span"); r.textContent = total; h.append(r); }
+  h.title = (tip ? tip + ". " : "") + (on ? "Click to close this section" : "Click to open this section");
+  h.onclick = () => { setOpen(key, !on); redo(); };
+  body.append(h);
+  return on;
+}
+// a row that opens: its chevron, then the row itself; the two are separate clicks. Returns [row, chevron]
+function openRow(body, open, label, onToggle) {
+  const r = document.createElement("div"), c = document.createElement("button");
+  r.className = "prow"; c.type = "button"; c.className = "car"; c.innerHTML = ICON.car;
+  if (onToggle) { c.setAttribute("aria-expanded", open); c.setAttribute("aria-label", (open ? "Close " : "Open ") + label); c.title = open ? "Hide its parts" : "Show its parts"; c.onclick = onToggle; }
+  else { c.classList.add("none"); c.tabIndex = -1; c.setAttribute("aria-hidden", "true"); }
+  r.append(c); body.append(r);
+  return r;
+}
+const plateShut = new Set();                   // the plates whose parts are hidden; the one showing opens by itself
+const plateOpen = new Set();                   // the plates whose parts are shown, though not showing
 function listPlates() {
-  const body = platePanel.querySelector(".list"); body.textContent = "";
+  const body = platePanel.querySelector(".list"), keep = body.scrollTop; body.textContent = "";
   for (const id of ["p-printer", "p-sum", "p-tests"]) $(id).textContent = "";
   if (!rep) { const p = document.createElement("p"); p.textContent = "Laying out the plates…"; body.append(p); return; }
   const real = rep.plates.filter((p) => !p.test), tests = rep.plates.filter((p) => p.test);
-  $("p-title").textContent = `Plates · ${real.length}`;
+  $("p-title").textContent = "Plates";
+  plateCount(real.length);
+  // the printer, at the foot: what the plates are laid out for
   const slots = rep.filament_slots || 1;
-  $("p-printer").textContent = [rep.printer || (served ? "No printer set" : null), `${rep.bed[0]} × ${rep.bed[1]} mm bed`,
+  $("p-printer").textContent = [rep.printer || (served ? "No printer set" : "No printer: plynth is not running"), `${rep.bed[0]} × ${rep.bed[1]} mm bed`,
     slots === 1 ? "1 filament at once" : `${slots} filaments at once`].filter(Boolean).join(" · ");
-  const sum = (el, list, what) => {
-    if (!list.length) return;
-    const t = totals(list), a = document.createElement("span"), b = document.createElement("span");
-    a.textContent = `${list.length} ${what}${list.length === 1 ? "" : "s"}`; b.className = "n"; b.textContent = t.text;
-    el.append(a, b);
-    el.title = `${a.textContent}: ${PL.duration(t.t)} of printing, ${grams(t.g)} of filament, ${t.share} of a 1 kg spool` + (t.rough ? ". ~: rough, until Bambu Studio has sliced them all" : "");
-  };
-  sum($("p-sum"), real, "plate"); sum($("p-tests"), tests, "print test");
-  const head = (t) => { const h = document.createElement("h2"); h.textContent = t; body.append(h); };
+  $("p-printer").title = "The printer the plates are laid out for. The cog by the view cube changes it";
+  // the summary: everything there is to print, the plates and the print tests; the sections below break it down
+  if (rep.plates.length) {
+    const t = totals(rep.plates), a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = "Total"; b.className = "n"; b.textContent = t.text;
+    $("p-sum").append(a, b);
+    const what = [real.length ? `${real.length} plate${real.length === 1 ? "" : "s"}` : null, tests.length ? `${tests.length} print test${tests.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" and ");
+    $("p-tests").textContent = what;
+    $("p-head").title = `${what}: ${PL.duration(t.t)} of printing, ${grams(t.g)} of filament, ${t.share} of a 1 kg spool` + (t.rough ? ". ~: rough, until Bambu Studio has sliced them all" : "");
+  }
+  const short = (list) => { const t = totals(list); return `${t.rough ? "~" : ""}${PL.duration(t.t)} · ${t.rough ? "~" : ""}${grams(t.g)}`; };
+  const redo = () => listPlates();
   const row = (pl) => {
+    const on = plating && plating.id === pl.id, why = pl.why_separate;
+    const open = (on && !plateShut.has(pl.id)) || plateOpen.has(pl.id);
+    const r = openRow(body, open, pl.name, pl.parts.length ? () => {
+      if (open) { plateShut.add(pl.id); plateOpen.delete(pl.id); } else { plateShut.delete(pl.id); plateOpen.add(pl.id); }
+      listPlates();
+    } : null);
     const b = document.createElement("button"), pm = document.createElement("span"), pt = document.createElement("span"), nm = document.createElement("span");
-    const t = document.createElement("span"), on = plating && plating.id === pl.id, why = pl.why_separate;
+    const no = document.createElement("span"), t = document.createElement("span");
     b.type = "button"; b.setAttribute("aria-pressed", on && !partOn);
     const fils = (pl.filaments || []).map((f) => f.label);
-    b.title = `${pl.parts.length} part${pl.parts.length === 1 ? "" : "s"}: ${pl.parts.map((x) => x.label).join(", ")}`
+    b.title = `${pl.test ? "Print test" : "Plate"} ${pl.number}, ${pl.parts.length} part${pl.parts.length === 1 ? "" : "s"}: ${pl.parts.map((x) => x.label).join(", ")}`
       + (fils.length ? `. Filament${fils.length === 1 ? "" : "s"}: ${fils.join(", ")}` : "")
       + (why && why.fits_on ? `. ${why.text}: its parts would fit on ${why.fits_on}` : "") + (on ? ". Click to go back to the assembly" : "");
-    pm.className = "pm"; pt.className = "pt";
+    pm.className = "pm"; pt.className = "pt"; no.className = "no"; no.textContent = pl.number || "";
     nm.textContent = pl.name + (pl.warnings.length ? " ⚠" : ""); t.textContent = plateTime(pl);
-    pt.append(swatches(pl.filaments || []), nm); pm.append(pt);
+    pt.append(no, swatches(pl.filaments || []), nm); pm.append(pt);
     // why it is a plate of its own, where its parts would fit on one above it: so the grouping explains itself
     if (why && why.fits_on) {
       const w = document.createElement("span"), said = why.text.replace(/^Own plate: /, "");
@@ -2715,21 +2790,34 @@ function listPlates() {
         ? `Own plate for its ${why.why === "settings" ? "settings" : (pl.filaments || []).length > 1 ? "filaments" : "filament"}` : why.text;
       pm.append(w);
     }
-    b.append(pm, t); b.onclick = () => { cardFirst(); showPlate(pl); }; body.append(b);
-    if (on) for (const x of pl.parts) {           // its parts, to pick one
+    b.append(pm, t); b.onclick = () => { cardFirst(); showPlate(pl); }; r.append(b);
+    if (open) for (const x of pl.parts) {         // its parts, to pick one: on a plate not showing, that shows it first
       const c = document.createElement("button"), a = document.createElement("span"), g = document.createElement("span");
-      c.type = "button"; c.className = "part"; c.setAttribute("aria-pressed", partOn === x.name); c.title = x.file;
+      c.type = "button"; c.className = "part"; c.setAttribute("aria-pressed", on && partOn === x.name); c.title = x.file;
       a.textContent = x.label; g.textContent = plateTime(x);
-      c.append(a, g); c.onclick = () => { cardFirst(); pickPart(x.name, true); }; body.append(c);
+      c.append(a, g); c.onclick = async () => { cardFirst(); if (!on) await showPlate(pl); pickPart(x.name, on); }; body.append(c);
     }
   };
-  real.forEach(row);
-  if (tests.length) { head("Print tests"); tests.forEach(row); }
-  if (rep.unplaced.length) {
-    head("Not allocated to a plate");
+  if (real.length && section(body, { key: "plates", title: "Plates", count: real.length, total: short(real), open: true, redo,
+    tip: "The plates to print, numbered" })) real.forEach(row);
+  if (tests.length && section(body, { key: "tests", title: "Print tests", count: tests.length, total: short(tests), open: false, redo,
+    tip: "Quick prints to check a fit before the real thing, each on its own plate, not counted in the plates' total" })) tests.forEach(row);
+  if (rep.unplaced.length && section(body, { key: "unplaced", title: "Not allocated to a plate", count: rep.unplaced.length, open: false, redo,
+    tip: "Print files on no plate: too big for the bed, not printed, or not found" }))
     for (const u of rep.unplaced) { const d = document.createElement("div"), a = document.createElement("span"), w = document.createElement("span"); d.className = "off"; a.textContent = u.label; w.textContent = u.why; d.append(a, w); body.append(d); }
-  }
   if (!rep.plates.length && !rep.unplaced.length) { const p = document.createElement("p"); p.textContent = "No print files to lay out."; body.append(p); }
+  body.scrollTop = keep;
+}
+// the toolbar's Plates says how many plates there are, before the panel is opened: plynth's count, asked for as the
+// page loads (without it, the page plans them only when Plates is opened, so the button says "Plates" until then)
+function plateCount(n) {
+  const b = $("t-plates");
+  b.querySelector(".lb").textContent = n ? `Plates (${n})` : "Plates";
+  b.setAttribute("aria-label", n ? `Plates, ${n}` : "Plates");
+}
+async function countPlates() {
+  if (!FOLDER) return;
+  try { const r = await fetch(`plates?f=${encodeURIComponent(FOLDER)}&slice=0`, { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (platePanel.hidden) plateCount(j.plates.filter((p) => !p.test).length); } } catch {}
 }
 plateBtn.onclick = () => { closePops(); showPlates(platePanel.hidden); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !platePanel.hidden) refreshPlates(); });   // as it was, on coming back
@@ -2741,7 +2829,8 @@ function showCard() {
   plateCard.hidden = !pl || !setPanel.hidden;       // the card and the project settings take turns at the column's foot
   if (!pl) return;
   const x = partOn && pl.parts.find((p) => p.name === partOn);
-  $("pc-name").textContent = x ? x.label : pl.name; $("pc-name").title = x ? x.file : pl.file || "";
+  const called = `${pl.test ? "Print test" : "Plate"} ${pl.number} · ${pl.name}`;
+  $("pc-name").textContent = x ? x.label : called; $("pc-name").title = x ? x.file : pl.file || "";
   plateCard.querySelector(".x").title = x ? "Back to the plate (Esc)" : "Back to the assembly (Esc)";
   const body = $("pc-facts"); body.textContent = "";
   // the figures in two groups, each saying where it came from: the slicer's (or the rough estimate) and the project's
@@ -2783,7 +2872,7 @@ function showCard() {
   }
   // what the project says: the plate, the filament and the slicer settings
   const dl = group("Project");
-  if (x) fact(dl, "Plate", pl.name);
+  if (x) fact(dl, pl.test ? "Print test" : "Plate", called);
   const fil = (f) => { const s = document.createElement("span"), w = document.createElement("span"); const hx = PL.colourHex(f.colour); if (hx) { w.className = "sw"; w.style.background = hx; s.append(w); } s.append(f.label); return s; };
   const fs = x ? x.filaments : pl.filaments;
   const hint = (t) => { const h = document.createElement("span"); h.className = "hint"; h.textContent = t; return h; };
@@ -2954,7 +3043,7 @@ function renderLibrary() {
   const body = $("f-list"), keep = body.scrollTop; body.textContent = "";
   if (!lib) { const p = document.createElement("p"); p.textContent = "Reading the library…"; body.append(p); return; }
   const reels = lib.reels || [], home = /^\/(Users|home)\/[^/]+/;
-  $("f-title").textContent = `Filaments · ${reels.length}`;
+  $("f-title").textContent = "Filaments";
   const sum = $("f-sum"); sum.textContent = "";
   const known = reels.filter((r) => Number.isFinite(r.price)), cur = new Set(known.map((r) => r.currency || "GBP"));
   sum.append(`${reels.length} reel${reels.length === 1 ? "" : "s"}`);
@@ -2969,7 +3058,12 @@ function renderLibrary() {
   const groups = new Map();
   for (const r of reels) { const m = baseMat(r.material); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(r); }
   for (const [m, list] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    const h = document.createElement("h2"); h.textContent = `${m} · ${list.length}`; body.append(h);
+    // a material a section: its reels, and about how much of it is left, where that is recorded
+    const known = list.filter((r) => Number.isFinite(r.left)), g = known.reduce((a, r) => a + (r.left / 100) * (r.weight || 1000), 0);
+    const kg = g >= 1000 ? `${num(g / 1000, 1)} kg` : `${Math.round(g)} g`;
+    const total = known.length ? (known.length === list.length ? "~" : "≥") + kg : "";
+    const tip = known.length ? `About ${kg} left on the ${known.length} reel${known.length === 1 ? "" : "s"} whose amount is recorded` + (known.length < list.length ? `; ${list.length - known.length} not recorded` : "") : "How much is left is not recorded";
+    if (!section(body, { key: "fil-" + m, title: m, count: list.length, total, tip, open: true, redo: renderLibrary })) continue;
     for (const r of list.sort((a, b) => String(a.colour || "").localeCompare(String(b.colour || "")) || String(a.bought || "").localeCompare(String(b.bought || "")))) {
       const b = document.createElement("button"), pm = document.createElement("span"), pt = document.createElement("span"), nm = document.createElement("span");
       const by = document.createElement("span"), n = document.createElement("span"), l = document.createElement("span"), pr = document.createElement("span");

@@ -20,7 +20,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} clashes FOLDER [--json]    # list the parts that overlap
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
     ${CMD} settings FOLDER [KEY=VALUE ...]   # the project's settings: printer, bed and so on
-    ${CMD} open FOLDER PLATE          # open a plate (or one print's file) in the slicer
+    ${CMD} open FOLDER PLATE          # open a plate (by name or number) in the slicer
     ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
@@ -48,7 +48,8 @@ The page's cog edits the same file. A value is JSON, or else a string:
     ${CMD} settings out bed=[256,256] spacing=8
     ${CMD} settings out filament_slots=4      # one AMS; 1 is no filament changer
 
-open opens a plate's 3MF, by its name, or a print that viewer.json lists,
+open opens a plate's 3MF, by its name or number ("2", or "test 2" for a
+print test, as plates numbers them), or a print that viewer.json lists,
 in the app --slicer names, else plynth.json's or viewer.json's "slicer",
 else the app the computer opens that kind of file with. The Plates panel's
 Open button does the same. With PLYNTH_OPEN_DRYRUN=1 set, plynth says what
@@ -274,8 +275,8 @@ function sendJSON(res, status, o) {
 async function plateFile(folder, name) {
   const j = await project().state(folder, { slice: false });
   await j.ready;
-  const want = String(name || "").toLowerCase();
-  const pl = j.plan.plates.find((p) => p.id === want || p.name.toLowerCase() === want);
+  const pm = await import(require("url").pathToFileURL(path.join(__dirname, "..", "viewer", "plates.mjs")).href);
+  const pl = pm.findPlate(j.plan.plates, name);
   if (!pl) return null;
   const f = j.files[pl.id];
   if (!f) return { status: 500, error: `the 3MF of ${pl.name} could not be made: ${j.errors.join("; ") || "nothing on it"}` };
@@ -647,7 +648,7 @@ async function platesCli(args) {
   console.log([tot(r.totals.plates, "plate"), tot(r.totals.print_tests, "print test")].filter(Boolean).join("; ") + (r.totals.plates.rough || r.totals.print_tests.rough ? " (rough until Bambu Studio has sliced them all)" : ""));
   for (const pl of r.plates) {
     const fl = pl.filaments.map((f) => f.label), fil = fl.length < 3 ? fl.join(" and ") : fl.slice(0, -1).join(", ") + " and " + fl[fl.length - 1];
-    console.log(`\n${pl.name}${pl.test ? " (print test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
+    console.log(`\n${pl.test ? "Print test" : "Plate"} ${pl.number}: ${pl.name}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
     if (pl.why_separate && pl.why_separate.why !== "test") console.log(`  ${pl.why_separate.text}${pl.why_separate.fits_on ? `: it would fit on ${pl.why_separate.fits_on}` : ""}`);
     for (const f of pl.filaments) if (f.stock) console.log(`  ${pl.filaments.length > 1 ? f.label + ": " : ""}${f.stock.text} (filament library)`);
     for (const [k, v] of pm.settingWords(pl.settings)) console.log(`  ${k}: ${v}`);
