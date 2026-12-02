@@ -6,11 +6,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
 </p>
 
-Plynth is a 3D viewer for models built in code. Point it at the folder your
-build writes and it shows the assembly in your browser, ready to turn,
-section, explode, measure and play.
+Plynth is a 3D viewer for models built in code by an AI agent. Chat on the
+left, model on the right: you talk to Claude in its desktop app, and Plynth
+shows what it builds, beside the conversation, live.
 
-![The example model in Plynth](docs/screenshot.jpg)
+![Claude's chat on the left, Plynth on the right, in the Claude desktop app](docs/claude-sidebar.jpg)
 
 I stopped modelling parts by hand in CAD. An AI coding agent now models them
 for me in [build123d](https://github.com/gumyr/build123d), from my caliper
@@ -20,20 +20,22 @@ measure it, watch the moving parts move, and see it change every time the
 agent rebuilds. Plynth is that viewer. It is built for working alongside an
 agent, and offered as an alternative to the viewers compared below.
 
-![Plynth in the Claude desktop app's browser pane, beside the chat](docs/claude-sidebar.jpg)
+## Chat on the left, model on the right
 
-## Beside the chat
+This is the point of Plynth. The chat is the Claude desktop app itself, with
+everything it already does: files and photos, voice dictation, connectors,
+skills and its own tools. Plynth sits in the app's browser pane beside it. I
+ask for a change, or drop in a photo and a caliper reading, Claude edits the
+build script and rebuilds, and the model reloads next to the conversation.
 
-This is how I use it. Claude works in the Claude desktop app, and Plynth sits
-in the app's browser pane beside the chat. I ask for a change, Claude edits
-the build script and rebuilds, and the model reloads next to the conversation.
+Plynth does not wrap Claude in a chat window of its own. You keep the app you
+already use, and Plynth adds only the viewer.
 
 To set it up, open the Code tab in the Claude desktop app and ask Claude to
 run `npx plynth ./out` and open http://localhost:8740 in its browser pane.
 Plynth works in any other browser too.
 
-You keep the chat app you already use, with all of its tools, and Plynth adds
-only the viewer.
+![The example model in Plynth](docs/screenshot.jpg)
 
 ## Quick start
 
