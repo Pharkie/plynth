@@ -2200,7 +2200,6 @@ function follow() {                   // while the camera is the explode's, fit 
     ax = Math.max(ax, x - r * z); bx = Math.max(bx, -x - l * z); ay = Math.max(ay, y - t * z); by = Math.max(by, -y - b * z);
   }
   const D = Math.max(D0, v.track.length ? Math.max((ax + bx) / (l + r), (ay + by) / (b + t)) : 0);
-  { const nm = (f) => { let best = -Infinity, w = null; for (const i of v.track) { const p = now[i], val = f(p.dot(X), p.dot(Y), behind(p)); if (val > best) { best = val; w = ex.base.vis[i >> 3].userData.rec.name; } } return w; };
   const clamp = (a, lo, hi) => Math.min(Math.max(a, lo), hi);
   const x = v.track.length ? clamp(T0.dot(X), ax - r * D, l * D - bx) : T0.dot(X);
   const y = v.track.length ? clamp(T0.dot(Y), ay - t * D, b * D - by) : T0.dot(Y);
