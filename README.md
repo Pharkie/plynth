@@ -88,6 +88,9 @@ npx plynth shot ./out --explode --size 1200x800
 npx plynth shot ./out --isolate knob --view front --ortho
 npx plynth shot ./out --section z=20
 npx plynth shot ./out --section face:knob=-2
+npx plynth shot ./out --hide box_lid --style xray
+npx plynth shot ./out --spread 2 --levels 2
+npx plynth shot ./out --motion Lid --at 50%
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
@@ -97,11 +100,36 @@ shows one part or group, by its name in `assembly.glb` or its label.
 x = 10 mm and keeps what is below that, and `y=` and `z=` work the same
 way. `--section face:knob` cuts at that part's largest flat face, keeping
 the part, and `face:knob=-2` cuts 2 mm into it. With a section and no
-`--view`, the picture looks straight at the cut. The picture fits whatever
-shows.
-`plynth shot` draws with Chrome, Chromium, Edge or Brave, whichever the
-machine has, run headless; set `PLYNTH_BROWSER` to its path if it is
-somewhere unusual.
+`--view`, the picture looks straight at the cut. `--hide` hides parts or
+groups, and `--show` brings back ones viewer.json hides. `--style` is
+shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
+`--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
+Play's motions, by its label, at a moment in ms, in seconds or as a share
+of it. The picture fits whatever shows.
+
+The agent cannot watch the parts move, so `--frames` lays the moments out
+for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
+nine moments of the transition in a grid on one PNG, each named by where it
+is, with the camera held still so the movement shows. Add `--mp4` for a film
+of it to watch yourself; it needs ffmpeg.
+
+```sh
+npx plynth shot ./out --explode --frames 9
+npx plynth shot ./out --motion Lid --frames 9 --mp4
+```
+
+`plynth clashes` gives the agent the Clashes panel's list, from the same
+check: each pair of parts that overlap, whether it is to check or expected,
+how deep and where. `--json` gives it to a script, and `--hide`, `--show`
+and `--isolate` choose the parts as they do for `shot`.
+
+```sh
+npx plynth clashes ./out --json
+```
+
+`plynth shot` and `plynth clashes` draw with Chrome, Chromium, Edge or
+Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to its
+path if it is somewhere unusual.
 
 The agent can open a print in your slicer as the button does, by its name
 in `prints`:
@@ -192,7 +220,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   to show or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
   you mark as expected, stay in the list, greyed, and are not counted.
   Marking a pair is remembered by your browser and copies the line to add
-  to `clash_ok`, since Plynth never writes your files.
+  to `clash_ok`, since Plynth never writes your files. The agent gets the
+  same list from `plynth clashes`.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -214,7 +243,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   menu.
 - **Pictures.** Save the view as a PNG with the camera button by the view
   cube, named after the model and the time. `plynth shot` draws one from the command line, so
-  an agent can check its own work.
+  an agent can check its own work, and a grid of moments to see the parts
+  move.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
