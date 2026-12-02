@@ -5,10 +5,15 @@
 <title>Plynth</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%2222 28 156 132%22 width=%22156%22 height=%22132%22%3E%3Cg stroke-linejoin=%22round%22%3E%3Cpath d=%22M100 58 L169.28 98 L100 138 L30.72 98 Z%22 fill=%22%23c9ced6%22/%3E%3Cpath d=%22M30.72 98 L100 138 L100 150 L30.72 110 Z%22 fill=%22%238a94a3%22/%3E%3Cpath d=%22M100 138 L169.28 98 L169.28 110 L100 150 Z%22 fill=%22%235f6b7a%22/%3E%3Cpath d=%22M100 38 L134.64 58 L100 78 L65.36 58 Z%22 fill=%22%238fb3ff%22/%3E%3Cpath d=%22M65.36 58 L100 78 L100 118 L65.36 98 Z%22 fill=%22%234f7fe0%22/%3E%3Cpath d=%22M100 78 L134.64 58 L134.64 98 L100 118 Z%22 fill=%22%232f57b0%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
-/* Layout: full-window stage; Browser tree top left, view cube top right, one tool bar along the bottom */
+/* Layout: the model fills the window, and the panels float over it in three places that never overlap:
+   a left column (Browser or Prints, then Clashes), a right column (the view cube and its buttons, then Help,
+   then the readout) and a bottom stack (the bars, the Display menu, the toolbar). The columns end above the
+   bottom stack, or run beside it where the window is wide enough, and the panels in a column share its
+   height, each scrolling inside itself. */
 :root {
   --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571;
   --line: #cdd3da; --accent: #2f6fe0; --on-accent: #ffffff; --measure: #b93a09; --pick: #b8860b; --plane: #7c3aed;
+  --warn: #a14a00; --warn-bg: #fff3e0; --warn-line: #f0b46b;
   --wire: #2a3038; --grid: #c3c9d0; --grid-2: #a9b1ba;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -17,12 +22,14 @@
   :root:not([data-theme="light"]) {
     --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
     --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
+    --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
     --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
   }
 }
 :root[data-theme="dark"] {
   --stage: #2b2f35; --panel: #1f2328; --panel-2: #2a3037; --fg: #e8ebef; --muted: #a3acb6;
   --line: #3b424b; --accent: #4f8ff7; --on-accent: #0b1220; --measure: #ff9a5c; --pick: #ffd166; --plane: #b197fc;
+  --warn: #ffb547; --warn-bg: #3a2c17; --warn-line: #8a5a1c;
   --wire: #c9d1d9; --grid: #363b42; --grid-2: #454c55;
 }
 html, body { height: 100%; margin: 0; }
@@ -31,6 +38,33 @@ body { background: var(--stage); color: var(--fg); font-family: var(--font); ove
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 [hidden] { display: none !important; }
+/* the three places. The top row keeps room for the view cube and the title of a panel or two under it however tall
+   the bottom stack gets; past that the Display menu, the one tall thing in the stack, shrinks and scrolls */
+#hud { position: fixed; inset: 12px; display: grid; gap: 12px; pointer-events: none;
+  --colw: clamp(220px, 28vw, 300px);
+  grid-template-columns: var(--colw) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(290px, 1fr) minmax(0, auto);
+  grid-template-areas: "left . right" "dock dock dock"; }
+/* wide, the bottom stack fits between the columns, and they run to the bottom */
+#hud.wide { grid-template-areas: "left . right" "left dock right"; grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
+#hud.wide #colR { padding-bottom: 22px; }      /* clear of "units: mm" in the corner */
+#hud .panel { position: relative; pointer-events: auto; box-sizing: border-box; max-width: 100%; }
+#colL, #colR { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+#colL { grid-area: left; }
+#colR { grid-area: right; align-items: flex-end; gap: 8px; }
+/* the panels in a column share it: each gets an equal part, and one that needs less gives the rest to the others */
+#colL > .panel, #colR > .panel { flex: 1 1 0; min-height: 40px; max-height: max-content; }
+#colL > .panel { width: 100%; }
+#cubeRoom { flex: none; width: 152px; height: 186px; }       /* the view cube and its buttons, which stay where they are */
+#dock { grid-area: dock; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 0; min-width: 0; }
+#bars { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; max-width: 100%; }
+#toolrow { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 0 1 auto; min-height: 0; max-width: 100%; }
+/* a panel's title and its close button */
+.ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ph h2 { margin: 2px 6px; }
+#hud button.x { padding: 3px; border-radius: 6px; color: var(--muted); align-self: flex-start; }
+#hud button.x:hover { color: var(--fg); }
+#hud button.x svg.i { width: 14px; height: 14px; stroke-width: 2; }
 button { font: 12px var(--font); color: var(--fg); background: transparent; border: 1px solid transparent; border-radius: 8px;
   padding: 6px 8px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.1; flex: none; }
 button:hover { background: var(--panel-2); border-color: var(--line); }
@@ -39,7 +73,7 @@ button:disabled { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-#items { top: 12px; left: 12px; width: 268px; max-height: calc(100% - 100px); display: flex; flex-direction: column; }
+#items { display: flex; flex-direction: column; }
 #items header { padding: 10px 12px 6px; display: flex; justify-content: space-between; align-items: baseline; }
 #items h1 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--muted); }
 #ver { font: 11px var(--mono); color: var(--muted); }
@@ -65,16 +99,15 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #home { position: absolute; top: 6px; left: 4px; padding: 4px; }
 #side { position: fixed; top: 166px; right: 14px; display: flex; gap: 6px; }
 #side button { position: static; padding: 6px; }
-#tools { left: 50%; transform: translateX(-50%); bottom: 12px; display: flex; align-items: stretch; gap: 2px; padding: 4px;
-  width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; overflow-x: auto; }
+#tools { display: flex; align-items: stretch; gap: 2px; padding: 4px; flex: none; overflow-x: auto; }
 #tools .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
 /* 5 to 7 big buttons, icon over label; the labels go below 560 px */
 #tools button { min-width: 58px; padding: 8px 6px 7px; gap: 4px; font-size: 12.5px; }
 #tools svg.i { width: 22px; height: 22px; }
 #t-display .lb::after { content: "\a0▴"; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
-.pop { bottom: 80px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 220px; z-index: 5;
-  max-height: calc(100% - 100px); overflow-y: auto; box-sizing: border-box; }
+.pop { padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: min(220px, 100%); overflow-y: auto; }
+#dispPop { flex: 0 1 auto; min-height: 0; }
 .pop .seg { display: flex; gap: 2px; padding: 0 4px; }
 .pop .seg button { flex: 1; justify-content: center; }
 .pop h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 6px 4px; }
@@ -87,35 +120,44 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #readout dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; margin: 6px 0 0; }
 #readout dt { font-family: var(--font); color: var(--muted); }
 #readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
-#helpPop { top: 206px; right: 14px; bottom: auto; font-size: 12.5px; line-height: 1.6; padding: 10px 14px; min-width: 0; }
-#helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0; }
-#helpPop dt { color: var(--muted); }
+#helpPop { font-size: 12.5px; line-height: 1.6; padding: 8px 8px 10px 14px; min-width: 0; }
+#helpPop dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0 6px 0 0; }
+#helpPop dt { color: var(--muted); white-space: nowrap; }
 #helpPop dd { margin: 0; }
-#bars { position: fixed; left: 12px; right: 12px; bottom: 80px; display: flex; flex-direction: column; align-items: center;
-  gap: 6px; pointer-events: none; }
-/* narrow, the open clash list would cover the line that closes it: the bars move to the space beside the list */
-@media (max-width: 820px) { .clashes-open #bars { left: 324px; } }
-#bars > .panel { position: static; pointer-events: auto; max-width: 100%; box-sizing: border-box; }
+#helpPop .ph h2, #dispPop .ph h2 { margin: 2px 0 4px; }
+#helpPop .ph { margin-bottom: 2px; }
+#dispPop .ph { padding-left: 8px; }
 .note { padding: 6px 12px; font-size: 12px; line-height: 1.5; cursor: pointer; text-align: center; }
 .note b { color: var(--accent); font-weight: 600; }
-#secbar, #expbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; flex-wrap: wrap; }
+/* the section and explode bars: their controls wrap, the close button stays top right */
+#secbar, #expbar { display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 10px; font-size: 12px; }
+#secbar > .body, #expbar > .body { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+#secbar > button.x, #expbar > button.x { margin-top: 3px; }
 #expbar input { accent-color: var(--accent); width: 120px; }
 #x-kv, #x-lvv { font: 11px var(--mono); color: var(--muted); min-width: 34px; text-align: right; }
 #expbar .grp { display: flex; align-items: center; gap: 6px; }
-#expbar .grp + .grp { margin-left: 8px; }
-#secbar button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
+#expbar .grp + .grp { margin-right: 8px; }
+#expbar .body { column-gap: 14px; }
+#secbar .body button { flex-direction: row; border-color: var(--line); padding: 4px 8px; gap: 6px; }
 #secbar .chip { width: 10px; height: 10px; border-radius: 2px; }
 #secbar .chip.face { background: var(--plane); transform: skewX(-24deg); }
-#s-hint { color: var(--muted); padding: 0 2px; }
+/* the face the plane is set from, or the hint while picking one: a line of its own */
+#s-face, #s-hint { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 2px 0; }
+#s-where { overflow-wrap: anywhere; }
+#s-where b { font-weight: 600; }
+#s-curved, #s-hint { color: var(--muted); }
 #secbar input { width: 78px; font: 12px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
-#clashPanel { left: 12px; bottom: 80px; width: 300px; max-width: calc(100% - 24px); max-height: 45%; overflow: auto; padding: 8px; box-sizing: border-box; z-index: 4; }
-#printPanel { top: 12px; left: 12px; width: 268px; max-height: calc(100% - 100px); overflow: auto; padding: 8px; box-sizing: border-box; }
+/* Clashes and Prints: the title stays, the list scrolls */
+#clashPanel, #printPanel { display: flex; flex-direction: column; padding: 8px; }
+#clashPanel > .list, #printPanel > .list { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
 #clashPanel h2, #printPanel h2 { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; }
+#clashPanel .ph h2, #printPanel .ph h2 { margin: 2px 6px; }
+#clashPanel .ph, #printPanel .ph { margin-bottom: 4px; }
 #clashPanel p, #printPanel p { margin: 2px 6px 4px; font-size: 12.5px; color: var(--muted); }
-#clashPanel button, #printPanel button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
-#clashPanel button span:last-child, #printPanel button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
-#clashPanel button[aria-pressed="true"] span:last-child, #printPanel button[aria-pressed="true"] span:last-child { color: inherit; }
-#clashPanel h2:not(:first-child) { margin-top: 12px; }
+#clashPanel .list button, #printPanel .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; font-size: 12.5px; text-align: left; }
+#clashPanel .list button span:last-child, #printPanel .list button span:last-child { font: 11px var(--mono); color: var(--measure); white-space: nowrap; }
+#clashPanel .list button[aria-pressed="true"] span:last-child, #printPanel .list button[aria-pressed="true"] span:last-child { color: inherit; }
+#clashPanel .list h2 { margin-top: 12px; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
 #clashPanel .crow .pair:not(:last-child) { padding-bottom: 1px; }
@@ -123,35 +165,38 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
 #clashPanel .ok .pair { color: var(--muted); }
 #clashPanel .ok .pair span:last-child { font-family: var(--font); color: var(--muted); }
-.note.warn b { color: var(--measure); }
-/* the clash line is a switch for the clash list: pressed while the list is open */
-#clashNote[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-#clashNote[aria-pressed="true"] b { color: inherit; }
-#readout { right: 12px; bottom: 80px; padding: 10px 14px; font: 12.5px var(--mono); min-width: 230px; }
-#readout b { display: block; font: 600 18px var(--mono); color: var(--measure); }
-#readout .h { font-family: var(--font); color: var(--muted); }
+/* the clash line is a warning, and a switch for the clash list: pressed while the list is open, with a stronger
+   border in the same hue. With nothing to check it is plain */
+#clashNote { display: inline-flex; align-items: center; gap: 6px; }
+#clashNote svg.i { width: 15px; height: 15px; flex: none; }
+#clashNote.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+#clashNote.warn b { color: var(--warn); }
+#clashNote.warn[aria-pressed="true"] { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 6px 24px rgba(0,0,0,.18); }
+#clashNote:not(.warn) b { color: var(--muted); }
+#clashNote:not(.warn)[aria-pressed="true"] { border-color: var(--muted); }
+#readout { padding: 8px 8px 10px 14px; font: 12.5px var(--mono); min-width: min(230px, 100%); overflow-y: auto; scrollbar-gutter: stable; }
+#readout .ph { align-items: flex-start; }
+#readout .h { font-family: var(--font); color: var(--muted); padding-top: 3px; }
+#readout dl { margin-right: 6px; }
 #r-copy { flex-direction: row; gap: 6px; border-color: var(--line); margin-top: 8px; padding: 4px 8px; }
 #r-copy svg.i { width: 14px; height: 14px; }
 #units { position: fixed; right: 14px; bottom: 18px; font: 11px var(--mono); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
   font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
 /* plynth shot: the model and the view cube, nothing else */
-.shot #items, .shot #side, .shot #home, .shot #tools, .shot #bars, .shot #readout, .shot #clashPanel, .shot #printPanel, .shot #units, .shot #tag, .shot .pop { display: none !important; }
+.shot #hud, .shot #side, .shot #home, .shot #units, .shot #tag { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
 @media (max-width: 760px) {
-  #items { width: 200px; max-height: 40%; }
   #units { display: none; }
-  #readout { bottom: 136px; }
+  /* a narrow readout: each value under its name */
+  #readout dl { grid-template-columns: auto; gap: 0; }
+  #readout dt { margin-top: 4px; }
+  #readout dd { text-align: left; }
 }
 </style>
 
 <div id="stage"></div>
 <div id="loading">Loading the model…</div>
-
-<section id="items" class="panel" aria-label="Browser">
-  <header><h1>Browser</h1><span id="ver"></span></header>
-  <div id="tree" role="tree"></div>
-</section>
 
 <div id="cubewrap">
   <canvas id="cube" aria-label="View cube: click a face, an edge or a corner" title="Click a face, an edge or a corner. Click the face you are looking at to turn the model over"></canvas>
@@ -163,7 +208,25 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
 </div>
-<div id="helpPop" class="panel pop" hidden>
+
+<div id="hud">
+<div id="colL">
+<section id="items" class="panel" aria-label="Browser">
+  <header><h1>Browser</h1><span id="ver"></span></header>
+  <div id="tree" role="tree"></div>
+</section>
+<section id="printPanel" class="panel" aria-label="Prints" hidden>
+  <div class="ph"><h2 id="p-title">Prints</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list"></div>
+</section>
+<section id="clashPanel" class="panel" aria-label="Clashes" hidden>
+  <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list"></div>
+</section>
+</div>
+
+<div id="colR">
+<div id="cubeRoom"></div>
+<div id="helpPop" class="panel pop" aria-label="Mouse and keys" hidden>
+  <div class="ph"><h2>Mouse and keys</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <dl>
     <dt>Right-drag</dt><dd>rotate</dd>
     <dt>Middle-drag</dt><dd>pan</dd>
@@ -176,19 +239,29 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
-    <dt>Esc</dt><dd>clear the pick or measure</dd>
+    <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
   </dl>
 </div>
+<section id="readout" class="panel" aria-live="polite" hidden>
+  <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><dl id="rlist"></dl>
+  <button id="r-copy" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
+</section>
+</div>
 
+<div id="dock">
 <div id="bars">
 <div id="changes" class="panel note" role="status" title="Click to close" hidden></div>
-<div id="clashNote" class="panel note warn" role="button" aria-pressed="false" hidden></div>
+<div id="clashNote" class="panel note" role="button" aria-pressed="false" hidden></div>
 <div id="expbar" class="panel" hidden>
+  <div class="body">
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
   <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="2" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">All</span></span>
+  </div>
+  <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="secbar" class="panel" hidden>
+  <div class="body">
   <span>Plane</span>
   <button type="button" data-ax="z" aria-pressed="false"><span class="chip" style="background:#3e63dd"></span>Flat</button>
   <button type="button" data-ax="y" aria-pressed="true"><span class="chip" style="background:#30a46c"></span>Front</button>
@@ -196,19 +269,15 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button type="button" data-ax="face" aria-pressed="false" title="Click a face of the model: the plane takes its angle"><span class="chip face"></span>Face</button>
   <button id="s-flip" type="button" title="Keep the other side">Flip</button>
   <label><span id="s-at">at</span> <input id="s-off" type="number" step="0.5"> mm</label>
-  <span id="s-hint" hidden></span>
+  <div id="s-face" hidden><span id="s-where"></span><button id="s-pick" type="button" title="Click another face of the model">Pick another</button><span id="s-curved" hidden>Curved: the plane touches it where you clicked</span></div>
+  <div id="s-hint" hidden>Click a face of the model · Esc cancels</div>
+  </div>
+  <button class="x" type="button" aria-label="Close" title="Stop cutting (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 </div>
-
-<section id="clashPanel" class="panel" aria-label="Clashes" hidden></section>
-<section id="printPanel" class="panel" aria-label="Prints" hidden></section>
-
-<section id="readout" class="panel" aria-live="polite" hidden>
-  <div class="h" id="rhint">Pick a face, an edge or a vertex</div><dl id="rlist"></dl>
-  <button id="r-copy" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
-</section>
-
-<div id="dispPop" class="panel pop" hidden>
+<div id="toolrow">
+<div id="dispPop" class="panel pop" aria-label="Display" hidden>
+  <div class="ph"><h2>Display</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <button id="t-render" type="button" aria-pressed="false"><span class="dot"></span>Render: soft shadows and finished materials</button>
   <h2>Visual style</h2>
   <button type="button" data-mode="shaded"><span class="dot"></span>Shaded</button>
@@ -232,7 +301,6 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <h2>Theme</h2>
   <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
 </div>
-
 <nav id="tools" class="panel" aria-label="Tools">
   <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
   <button id="t-display" type="button" aria-pressed="false" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="lb">Display</span></button>
@@ -246,6 +314,9 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <span class="sep" id="prints-sep" hidden></span>
   <button id="t-prints" type="button" aria-pressed="false" title="The print files, each laid as printed" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M7 20v-5h10v5M10 3h4v5l-2 2-2-2z"/></svg><span class="lb">Prints</span></button>
 </nav>
+</div>
+</div>
+</div>
 <div id="units">units: mm</div>
 <div id="tag" hidden></div>
 
@@ -267,6 +338,9 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const opened = new Map();          // each panel and the order it opened in, so Esc closes the last: see "closing panels"
+let openSeq = 0;
+const markOpen = (el) => opened.set(el, ++openSeq);
 // ---------- the project: which folder, and its options from viewer.json ----------
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
@@ -583,7 +657,7 @@ function shotReady() {
       }
       if (!r) error = `no part called "${f[1]}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
       else if (!best) error = `"${f[1]}" has no flat face showing`;
-      else { sec.on = true; setFace(best.n, best.p, false, +(f[2] || 0)); }
+      else { sec.on = true; setFace(best.n, best.p, false, +(f[2] || 0), label(r)); }
     } else error = `--section is x=, y= or z= and a number, or face:NAME, not "${S}"`;
     if (sec.on) look = secPlane().a.toArray();              // straight at the cut, unless --view says otherwise
   }
@@ -660,7 +734,7 @@ function pick(rec, at = null) {
   if (picked) highlight(picked, false);
   picked = rec === picked ? null : rec;
   spot = picked ? at : null; drawSpot();
-  if (picked) { highlight(picked, true); for (let r = picked.parent; r; r = r.parent) expanded.add(r.name); }
+  if (picked) { highlight(picked, true); for (let r = picked.parent; r; r = r.parent) expanded.add(r.name); markOpen(readout); }
   if (isolated && picked) isolate(picked);
   else if (isoArmed && picked) startIsolate();              // Isolate was pressed first: this pick is the part
   renderTree();
@@ -904,7 +978,7 @@ function setMode(m) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// the menus: Display above its button, and help under the cube
+// the menus: Display above the toolbar, and help under the cube; each has its place in the layout
 const MENUS = [["t-display", "dispPop"], ["b-help", "helpPop"]];
 function closePops() {
   for (const p of document.querySelectorAll(".pop")) p.hidden = true;
@@ -914,9 +988,6 @@ function popToggle(btn, pop) {
   const on = pop.hidden; closePops();
   if (!on) return;
   pop.hidden = false; btn.setAttribute("aria-pressed", "true");
-  if (!btn.closest("#tools")) return;          // help keeps its place under the cube
-  const r = btn.getBoundingClientRect();
-  pop.style.left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12)) + "px";
 }
 for (const [b, p] of MENUS) $(b).onclick = () => popToggle($(b), $(p));
 
@@ -966,7 +1037,7 @@ $("l-reset").onclick = () => { Object.assign(lights, LIGHTS0); applyLights(); };
 // ---------- section ----------
 // the plane is a.x = a.o + off: an axis through the origin, so off is the coordinate, or a face picked in the model,
 // whose normal a and point o are kept in world mm, so off is the distance along the normal from the face
-const sec = { on: false, axis: "y", off: 0, flip: false, n: null, p: null, curved: false };
+const sec = { on: false, axis: "y", off: 0, flip: false, n: null, p: null, curved: false, where: "" };   // where: the part the face is on
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const AI = { x: 0, y: 1, z: 2 };
 const secBtn = $("t-section"), secbar = $("secbar"), offIn = $("s-off"), sHint = $("s-hint");
@@ -995,12 +1066,16 @@ function planeAxes(a) {                // two directions in the plane, u level w
   u.normalize(); return [u, a.clone().cross(u)];
 }
 const axisOf = (a) => ["x", "y", "z"].find((k) => Math.abs(a.getComponent(AI[k])) > 0.9999) || null;
+// with the plane on a face, the bar names the face and offers another; while picking one, it says what to do
 function secUI() {
   for (const b of document.querySelectorAll("[data-ax]")) b.setAttribute("aria-pressed", facePicking ? b.dataset.ax === "face" : b.dataset.ax === sec.axis);
-  const face = sec.axis === "face", hint = facePicking ? "Click a face of the model" : face && sec.curved ? "Curved face: the plane is its tangent where you clicked" : "";
+  const face = sec.axis === "face";
   $("s-at").textContent = face ? "offset" : "at";
   offIn.title = face ? "How far from the face, along its normal" : "";
-  sHint.textContent = hint; sHint.hidden = !hint;
+  sHint.hidden = !facePicking;
+  $("s-face").hidden = facePicking || !face;
+  const w = $("s-where"); w.textContent = "Face"; if (sec.where) { const b = document.createElement("b"); b.textContent = sec.where; w.append(": ", b); }
+  $("s-curved").hidden = !sec.curved;
 }
 // a face lying in the plane would be half cut and half not, by rounding: so the cut reaches a hundredth of a mm past the
 // plane, the face goes, and the hatched cap, drawn exactly in the plane, covers it
@@ -1051,9 +1126,10 @@ function faceHover(e) {
   const h = hitAt(e); faceHov.clear();
   if (h) faceHov.add(entityObj({ type: "face", mesh: h.object }, HOV, 0.35));
 }
-function setFace(n, p, curved, off = 0) {
-  Object.assign(sec, { axis: "face", n: n.toArray(), p: p.toArray(), curved, off }); applySection();
+function setFace(n, p, curved, off = 0, where = "") {
+  Object.assign(sec, { axis: "face", n: n.toArray(), p: p.toArray(), curved, off, where }); applySection();
 }
+const recPath = (rec) => (rec.parent ? label(rec.parent) + " › " : "") + label(rec);   // "Tab5 › Glass", as the hover tag says
 function flatPlane(mesh) {             // a flat face's own plane: the normal from its triangles, the point their centre
   const f = faceData(mesh); if (!f.normal) return null;
   const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -1071,20 +1147,23 @@ function tangentAt(h) {                // the surface's normal where the ray met
 }
 function faceClick(e) {
   const h = hitAt(e); if (!h) return;            // a miss: still waiting for a face
-  const fl = flatPlane(h.object);
+  const fl = flatPlane(h.object), where = recPath(h.object.userData.rec);
   facePick(false);
-  if (fl) setFace(fl.n, fl.p, false); else setFace(tangentAt(h), h.point.clone(), true);
+  if (fl) setFace(fl.n, fl.p, false, 0, where); else setFace(tangentAt(h), h.point.clone(), true, 0, where);
   push();
 }
 function restartSection() {            // Section turned on: an axis plane through the middle, or the face again, at the face
   if (sec.axis === "face" && sec.n) { sec.off = 0; applySection(); } else sectionAt(AX[sec.axis] ? sec.axis : "y");
 }
 secBtn.onclick = () => { sec.on = !sec.on; if (sec.on) restartSection(); else applySection(); push(); };
+// Face starts picking, even when the plane is on a face already: that is how to choose another; pressed while
+// picking, it stops
 for (const b of document.querySelectorAll("[data-ax]")) b.onclick = () => {
   if (b.dataset.ax === "face") { facePick(!facePicking); return; }
   if (facePicking) facePick(false);
   sectionAt(b.dataset.ax); push();
 };
+$("s-pick").onclick = () => facePick(true);
 $("s-flip").onclick = () => { sec.flip = !sec.flip; applySection(); push(); };
 offIn.addEventListener("input", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); } });   // live as you type
 offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); push(); } });
@@ -1099,6 +1178,7 @@ const measuring = () => mBtn.getAttribute("aria-pressed") === "true";
 const mm = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2) + " mm";
 function measureOn(on) {
   mBtn.setAttribute("aria-pressed", on); readout.hidden = !on; msel = []; setHover(null); drawSel(); report();
+  if (on) markOpen(readout);
   spotGroup.visible = !on;
   cv.style.cursor = on ? "crosshair" : "";
   if (!on) showProps();
@@ -1469,7 +1549,7 @@ cv.addEventListener("pointermove", (e) => {
   if (measuring()) { tag.hidden = true; measureHover(e); return; }
   const h = hitAt(e), rec = h && h.object.userData.rec;
   tag.hidden = !rec;
-  if (rec) { tag.textContent = (rec.parent ? label(rec.parent) + " › " : "") + label(rec); Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
+  if (rec) { tag.textContent = recPath(rec); Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
 });
 cv.addEventListener("pointerup", (e) => {
   if (drag) { drag = null; push(); return; }
@@ -1682,13 +1762,8 @@ let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
-  if (e.key === "Escape") {
-    if (facePicking) facePick(false);
-    else if (measuring()) { if (msel.length) { msel = []; drawSel(); report(); } else measureOn(false); }
-    else if (picked) pick(picked);
-    else if (!clashPanel.hidden) showClashes(false);
-    else if (!printPanel.hidden) showPrints(false);
-    closePops();
+  if (e.key === "Escape") {                   // picking a face: stop; else close the panel opened last
+    if (facePicking) facePick(false); else closeLast();
     return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1824,6 +1899,7 @@ const CLASH_TOL = 0.05;
 const clashPanel = $("clashPanel"), clashNote = $("clashNote");
 const clash = { pairs: null, mats: new Set(), iso: -1, running: null };
 const CLASH_TINT = 0x6e1a00;
+const WARN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>';
 const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
 function bodyTris(rec) {                       // 9 numbers a triangle, in world mm as assembled
   const ms = solids.filter((m) => m.userData.rec === rec), v = new THREE.Vector3();
@@ -2014,15 +2090,14 @@ function setClashTint(on) {
 }
 function showClashes(on) {
   clashPanel.hidden = !on; clashPill(); $("o-clash").setAttribute("aria-pressed", on);
-  document.body.classList.toggle("clashes-open", on);
   if (!on && clash.iso >= 0) { clash.iso = -1; endIsolate(); push(); }
   setClashTint(on);
   if (!on) return;
-  clashPanel.textContent = "";
+  const body = clashPanel.querySelector(".list"); body.textContent = "";
   const list = clash.pairs, check = toCheck(), ok = list.filter(expected);
-  const head = (t) => { const h = document.createElement("h2"); h.textContent = t; clashPanel.append(h); };
-  const say = (t) => { const p = document.createElement("p"); p.textContent = t; clashPanel.append(p); };
-  head(check.length ? `Clashes · ${check.length} to check` : "Clashes");
+  const head = (t) => { const h = document.createElement("h2"); h.textContent = t; body.append(h); };
+  const say = (t) => { const p = document.createElement("p"); p.textContent = t; body.append(p); };
+  $("c-title").textContent = check.length ? `Clashes · ${check.length} to check` : "Clashes";
   if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
   else if (!check.length) say("Nothing to check: every overlap here is expected.");
   const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
@@ -2040,7 +2115,7 @@ function showClashes(on) {
       m.title = on ? "Count this pair as a clash again" : "Stop counting this pair, in this browser, and copy the line for viewer.json's clash_ok";
       m.onclick = () => setMarked(c, !on); r.append(m);
     }
-    clashPanel.append(r);
+    body.append(r);
   };
   check.forEach(row);
   if (ok.length) { head("Expected"); ok.forEach(row); }
@@ -2070,10 +2145,10 @@ async function runClashes() {                  // one check at a time; later cal
 function clashPill() {
   const list = toCheck(), open = !clashPanel.hidden;
   clashNote.hidden = (!list.length && !open) || !!printing;
-  clashNote.setAttribute("aria-pressed", open);
+  clashNote.setAttribute("aria-pressed", open); clashNote.classList.toggle("warn", !!list.length);
   const b = document.createElement("b");
   b.textContent = !list.length ? "No clashes to check" : list.length === 1 ? "1 clash to check" : `${list.length} clashes to check`;
-  clashNote.textContent = ""; clashNote.append(b);
+  clashNote.innerHTML = list.length ? WARN_ICON : ""; clashNote.append(b);
   clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b)).join(", ") : "");
 }
 async function toggleClashes() {
@@ -2131,17 +2206,51 @@ async function showPrint(p) {
 function showPrints(on) {                      // the list, in the Browser's place
   printBtn.setAttribute("aria-pressed", on); printPanel.hidden = !on; $("items").hidden = on;
   if (!on) { if (printing) showPrint(printing); return; }
-  printPanel.textContent = "";
-  const h = document.createElement("h2"); h.textContent = "Prints · " + opts.prints.length; printPanel.append(h);
+  const body = printPanel.querySelector(".list"); body.textContent = "";
+  $("p-title").textContent = "Prints · " + opts.prints.length;
   for (const p of opts.prints) {
     const b = document.createElement("button"), n = document.createElement("span"), g = document.createElement("span");
     b.type = "button"; b.title = p.file + (p === printing ? ". Click to go back to the assembly" : ""); b.setAttribute("aria-pressed", p === printing);
     n.textContent = printName(p); g.textContent = p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "";
-    b.append(n, g); b.onclick = () => showPrint(p); printPanel.append(b);
-    if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; printPanel.append(t); }
+    b.append(n, g); b.onclick = () => showPrint(p); body.append(b);
+    if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; body.append(t); }
   }
 }
 printBtn.onclick = () => { closePops(); showPrints(printPanel.hidden); };
+
+// ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
+// a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts
+const CLOSE = new Map([
+  [readout, (esc) => {                          // the pick, or Measure: Esc first lets go of what is measured
+    if (!measuring()) { if (picked) pick(picked); return; }
+    if (esc && msel.length) { msel = []; setHover(null); drawSel(); report(); } else measureOn(false);
+  }],
+  [clashPanel, () => showClashes(false)],
+  [printPanel, () => showPrints(false)],
+  [secbar, () => { sec.on = false; applySection(); push(); }],
+  [exbar, () => { setExplode(false); push(); }],
+  [$("helpPop"), closePops],
+  [$("dispPop"), closePops],
+  [$("changes"), () => { $("changes").hidden = true; }],
+]);
+new MutationObserver((ms) => { for (const m of ms) if (!m.target.hidden) markOpen(m.target); })
+  .observe($("hud"), { subtree: true, attributeFilter: ["hidden"] });
+function closeLast() {
+  let top = null;
+  for (const el of CLOSE.keys()) if (!el.hidden && (!top || (opened.get(el) || 0) > (opened.get(top) || 0))) top = el;
+  if (top) CLOSE.get(top)(true);
+}
+for (const [el, close] of CLOSE) { const x = el.querySelector("button.x"); if (x) x.onclick = () => close(false); }
+
+// the bottom stack goes between the columns when the toolbar fits there, so on a wide screen they run to the bottom
+const hud = $("hud");
+function placeDock() {
+  const free = innerWidth - 24 - $("colL").offsetWidth - $("colR").offsetWidth - 24;
+  hud.classList.toggle("wide", free >= $("tools").scrollWidth);
+}
+const dockWatch = new ResizeObserver(placeDock);
+for (const id of ["hud", "colL", "colR", "tools"]) dockWatch.observe($(id));
+new MutationObserver(placeDock).observe(hud, { subtree: true, childList: true, attributeFilter: ["hidden"] });   // as panels open and fill
 
 // ---------- what changed since the last build: tint those parts for a few seconds and name them ----------
 // each body's fingerprint, in the model's own frame: vertex and triangle counts, its box and the sum of its vertices, to 0.01 mm
