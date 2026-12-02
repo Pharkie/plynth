@@ -241,7 +241,10 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   for how far and another for how many tree levels open up, from 1 to All:
   1 moves the top-level parts as units, All moves every part and splits a
   body that holds separate solids, such as a set of screws. Hidden parts stay hidden, and
-  Section and Measure work on the exploded parts.
+  Section and Measure work on the exploded parts. As the parts spread, the view
+  backs off just enough to keep what you were looking at in sight, and comes
+  back in as they close. A new level moves each part straight from where it is
+  to its new place.
 - **Measure.** Pick a face, an edge or a vertex for its area, length, radius,
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and

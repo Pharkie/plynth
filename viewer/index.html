@@ -2108,7 +2108,8 @@ function relevel() {                  // the level changed: where each part goes
 // orbit, pan or zoom while the parts move stops it following until the next change, which then starts from the view as
 // the person left it: their move holds while the parts stay apart and fades out as they close
 const exView = { held: false, hands: false, started: false, own: 0, track: [], C: 1, F: 0 };
-// own: the person's distance with the parts together; track: the corners of the together model they could see from there;
+// own: the person's distance with the parts together; track: the corners of the together model they could see from there,
+// of the solids whose middle they could see, so a part just poking into the picture does not push the view back;
 // C, F: the person's own move of the view while the parts were apart, C times the distance at spread F
 controls.addEventListener("start", () => { exView.held = exView.hands = true; });
 controls.addEventListener("end", () => { exView.hands = false; });
@@ -2161,7 +2162,11 @@ function follow() {                   // set the camera's distance for the parts
   if (!v.started || v.vis !== ex.base.vis) {
     if (!v.own) { v.own = d; v.C = 1; v.F = 0; }      // starting from together: this is the person's own view
     v.track = []; v.vis = ex.base.vis;
-    ex.base.pts0.forEach((p, i) => { if (at(p) <= v.own) v.track.push(i); });
+    const P = ex.base.pts0, mid = new THREE.Vector3();
+    for (let i = 0; i < P.length; i += 8) {         // a solid whose middle they could see; of it, the corners they could see
+      if (at(mid.addVectors(P[i], P[i + 7]).multiplyScalar(0.5)) > v.own) continue;
+      for (let j = i; j < i + 8; j++) if (at(P[j]) <= v.own) v.track.push(j);
+    }
     // the view is not where the last change left it (moved, turned, the window resized): carry on from where it is
     if (!v.started && Math.abs(far() * theirs() - d) > d * 1e-4) { v.C = d / far(); v.F = ex.cur; }
     v.started = true;

@@ -335,6 +335,13 @@ maker's logo: those are their trademarks, and Plynth names the app in words.
 
 - The camera turns in 380 ms and parts explode in 650 ms, both eased in and
   out. Tree and fold chevrons turn in 120 ms.
+- A change of explode level moves each part in a straight line from where it
+  is to its new place, in the same 650 ms and the same easing. Nothing closes
+  first, and the explode bar never leaves the screen.
+- While the parts spread, the camera backs off along its line of sight, the
+  target unmoved, so what was in view stays in view and clear of the panels;
+  it comes back in step as they close. If the person orbits, pans or zooms
+  while the parts move, it stops following until the next change.
 - Changed parts glow at full strength for two seconds, then fade over three.
 - Play runs the motions in `viewer.json` at their own timing.
 - **With reduced motion** set in the system, the camera and explode jump
