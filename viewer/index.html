@@ -2052,12 +2052,14 @@ function setExplode(on, animate = true, done = null) {
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }   // the picks would be left behind
   if (on && !ex.cur && !ex.glide) ex.base = explodeBase();
   ex.on = on; exBtn.setAttribute("aria-pressed", on); exbar.hidden = !on;
-  freshView(); follow();                               // the view in hand before anything moves
+  // the view follows a person's open and close; undo, a rebuild's reload and a plate set the view themselves
+  const look = animate ? follow : () => {};
+  freshView(); look();                                 // the view in hand before anything moves
   const from = ex.cur, to = on ? ex.k : 0, t0 = performance.now(), D = exTime(animate);
-  if (ex.glide) { glideTo(to, D, done); return; }      // midway between levels: on from where each part is
+  if (ex.glide) { glideTo(to, D, done, look); return; }   // midway between levels: on from where each part is
   ex.anim = (now) => {
     const k = D ? Math.min(1, Math.max(0, now - t0) / D) : 1;   // a frame can be stamped before t0, after a long task
-    spread(from + (to - from) * smooth(k)); follow();
+    spread(from + (to - from) * smooth(k)); look();
     if (k >= 1) { ex.anim = null; settled(); if (D) keepView(); if (done) done(); }
   };
   if (!D) ex.anim(t0);
@@ -2066,12 +2068,12 @@ function setExplode(on, animate = true, done = null) {
 // level, or a close while one is under way. Straight, so a part going from level 3 to 4 never passes back through where
 // it sits assembled, and a part the new level groups or splits sets off from where it is, not from home
 const STAY = new THREE.Vector3();
-function glideTo(to, D, done = null) {
+function glideTo(to, D, done = null, look = follow) {
   const c0 = ex.cur, from = ex.base.items.map((it) => it.o.position.clone());
   spread(to);                                          // where each one is going, then each back where it is, in one task
   const path = ex.base.items.map((it, i) => [it.o, from[i], it.o.position.clone()]);
   path.forEach(([o, a]) => o.position.copy(a));
-  ex.cur = c0; follow();
+  ex.cur = c0; look();
   if (path.every(([, a, b]) => a.distanceToSquared(b) < 1e-10)) {   // nothing to move, as at spread 0: change nothing
     ex.cur = to; ex.glide = false; ex.anim = null;
     if (!ex.cur) { ex.base = null; exView.own = 0; }
@@ -2085,7 +2087,7 @@ function glideTo(to, D, done = null) {
   ex.anim = (now) => {
     const k = D ? Math.min(1, Math.max(0, now - t0) / D) : 1, e = smooth(k);
     for (const [o, a, b] of path) o.position.lerpVectors(a, b, e);
-    ex.cur = c0 + (to - c0) * e; follow();
+    ex.cur = c0 + (to - c0) * e; look();
     if (k >= 1) { ex.anim = null; ex.glide = false; spread(to); settled(); if (D) keepView(); if (done) done(); }
   };
   if (!D) ex.anim(t0);
@@ -2102,18 +2104,33 @@ function relevel() {                  // the level changed: where each part goes
   glideTo(ex.on ? ex.k : 0, exTime(true));
 }
 
-// ---------- the view follows the spread: as the parts move apart the camera backs off along its line of sight, the
-// target where it was, so what the person could see before the parts moved stays in view and clear of the panels; as
-// they close it comes back to the person's own view. A part that was out of view, zoomed in, is left out of view. An
-// orbit, pan or zoom while the parts move stops it following until the next change, which then starts from the view as
-// the person left it: their move holds while the parts stay apart and fades out as they close
-const exView = { held: false, hands: false, started: false, own: 0, track: [], C: 1, F: 0 };
-// own: the person's distance with the parts together; track: the corners of the together model they could see from there,
-// of the solids whose middle they could see, so a part just poking into the picture does not push the view back;
-// C, F: the person's own move of the view while the parts were apart, C times the distance at spread F
-controls.addEventListener("start", () => { exView.held = exView.hands = true; });
+// ---------- the view follows the explode. While the camera is the explode's, its distance fits the parts as they are now,
+// both ways: as they spread, or a level spreads them further, it backs off along its line of sight, the target where it
+// was, so what the person could see with the parts together stays in view and clear of the panels; as they close, or a
+// level or the slider spreads them less, it comes back in. The camera is the explode's from the moment the parts leave
+// together until anything else moves it: an orbit, pan or zoom, a view button, undo. From then on it is the person's and
+// is left alone until the parts are together again. Zoomed in, a part that was out of view is left out of view
+const exView = { hands: false, started: false, own: 0, mine: false, at: null, track: [], vis: null };
+// own: the person's distance with the parts together; mine: the camera is still the explode's; at: where it put the camera
+// last; track: the corners of the together model visible from own, of the solids whose middle was, so that a part just
+// poking into the picture does not push the view back
+controls.addEventListener("start", () => { exView.hands = true; exView.mine = false; });
 controls.addEventListener("end", () => { exView.hands = false; });
-const freshView = () => { exView.held = exView.started = false; };   // a change begins
+const freshView = () => { exView.started = false; };   // a change begins: work out again what to keep in view
+// a rebuild reloads the page with the parts apart and the view as it was: the camera stays the explode's across it
+addEventListener("pagehide", () => {
+  const v = exView, keep = v.mine && v.own && ex.cur ? { own: v.own, pos: camera.position.toArray(), target: controls.target.toArray() } : null;
+  try { sessionStorage.setItem(store + "-explode-view", JSON.stringify(keep)); } catch {}
+});
+let exKept;                           // that, read back the first time the parts are found apart with no view of their own
+function keptView(d) {
+  if (exKept === undefined) {
+    try { exKept = JSON.parse(sessionStorage.getItem(store + "-explode-view") || "null"); sessionStorage.removeItem(store + "-explode-view"); } catch { exKept = null; }
+  }
+  const k = exKept, near = (a, b) => a.distanceTo(new THREE.Vector3(...b)) < 0.2 + d * 1e-4;   // the page keeps the view to 0.1 mm
+  exKept = null;
+  return k && near(camera.position, k.pos) && near(controls.target, k.target) ? k.own : 0;
+}
 function corners(list) {              // the corners of these solids' boxes, in world mm, as the parts are now
   model.updateMatrixWorld(true);
   const pts = [];
@@ -2150,28 +2167,29 @@ function sight(room) {                // for a point, how far back along the lin
     return (orthoOn ? 0 : q.dot(u)) + side;          // orthographic draws a thing the same size at any depth
   };
 }
-function follow() {                   // set the camera's distance for the parts as they are now
+function follow() {                   // while the camera is the explode's, set its distance for the parts as they are now
   const v = exView;
-  if (v.hands) v.held = true;         // the person had hold of the view when the change began
-  if (v.held || anim || plating || SHOT || !ex.base) return;
+  if (v.hands || anim || plating || SHOT || !ex.base) return;
   const T = controls.target, off = camera.position.clone().sub(T), d = off.length();
   if (!(d > 0)) return;
+  if (!v.own) {                       // the parts leave together now: the view is the person's own, and the camera the explode's
+    v.own = ex.cur ? keptView(d) : d; // apart already (undo, a page opened so): only a view kept across a rebuild is ours
+    v.mine = !!v.own; v.started = false;
+  } else if (v.mine && (camera.position.distanceTo(v.at[0]) > d * 1e-4 || T.distanceTo(v.at[1]) > d * 1e-4)) v.mine = false;
+  if (!v.mine) return;                // something else moved it since: it is the person's
   const at = sight(viewRoom()), now = corners(ex.base.vis);
-  const far = () => v.track.reduce((m, i) => Math.max(m, at(now[i])), v.own);
-  const theirs = () => (v.F > 0 ? Math.pow(v.C, Math.min(1, ex.cur / v.F)) : 1);
   if (!v.started || v.vis !== ex.base.vis) {
-    if (!v.own) { v.own = d; v.C = 1; v.F = 0; }      // starting from together: this is the person's own view
     v.track = []; v.vis = ex.base.vis;
     const P = ex.base.pts0, mid = new THREE.Vector3();
     for (let i = 0; i < P.length; i += 8) {         // a solid whose middle they could see; of it, the corners they could see
       if (at(mid.addVectors(P[i], P[i + 7]).multiplyScalar(0.5)) > v.own) continue;
       for (let j = i; j < i + 8; j++) if (at(P[j]) <= v.own) v.track.push(j);
     }
-    // the view is not where the last change left it (moved, turned, the window resized): carry on from where it is
-    if (!v.started && Math.abs(far() * theirs() - d) > d * 1e-4) { v.C = d / far(); v.F = ex.cur; }
     v.started = true;
   }
-  camera.position.copy(T).addScaledVector(off.divideScalar(d), far() * theirs());
+  // the fit for the parts as they are now, whichever way they last moved, and never closer than the person's own
+  camera.position.copy(T).addScaledVector(off.divideScalar(d), v.track.reduce((m, i) => Math.max(m, at(now[i])), v.own));
+  v.at = [camera.position.clone(), T.clone()];
 }
 function keepView() {                 // the step undo records for this change: with the view it ended on
   const t = hist[hist.length - 1];
