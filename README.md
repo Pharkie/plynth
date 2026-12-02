@@ -107,6 +107,10 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   diameter, arc angle or position. Pick two for the exact minimum distance
   between them, the distance between centres, the offsets in x, y and z, and
   the angle between them.
+- **Point at a spot.** Click a face, an edge or a corner, then press C or
+  Copy reference, for one line to paste into the agent's prompt: the part,
+  what you picked and where, in the model's own millimetres. For example
+  `Panel › top face (+Z) at x 112.0, y 116.0, z 0.0`.
 - **Visual styles.** Shaded, with visible or hidden edges, wireframe and
   X-ray. The grid and origin axes switch on and off, and the grid sits at a
   floor height you choose.

@@ -95,6 +95,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 #readout { right: 12px; bottom: 80px; padding: 10px 14px; font: 12.5px var(--mono); min-width: 230px; }
 #readout b { display: block; font: 600 18px var(--mono); color: var(--measure); }
 #readout .h { font-family: var(--font); color: var(--muted); }
+#r-copy { flex-direction: row; gap: 6px; border-color: var(--line); margin-top: 8px; padding: 4px 8px; }
+#r-copy svg.i { width: 14px; height: 14px; }
 #units { position: fixed; right: 14px; bottom: 18px; font: 11px var(--mono); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
   font-size: 12px; transform: translate(12px, -130%); white-space: nowrap; }
@@ -129,6 +131,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>Middle-drag</dt><dd>pan</dd>
     <dt>Scroll</dt><dd>zoom to the cursor</dd>
     <dt>Click</dt><dd>pick a part (or its row)</dd>
+    <dt>C</dt><dd>copy where the pick is, for the agent</dd>
     <dt>⌘Z / ⇧⌘Z</dt><dd>undo / redo the view</dd>
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>E</dt><dd>explode</dd>
@@ -153,6 +156,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="h" id="rhint">Pick a face, an edge or a vertex</div><dl id="rlist"></dl>
+  <button id="r-copy" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
 </section>
 
 <div id="dispPop" class="panel pop" hidden style="right: 12px;">
@@ -473,14 +477,23 @@ function highlight(rec, on) {
   const seen = new Set();
   rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? 0x5a4500 : 0); } });
 }
-function pick(rec) {
+function pick(rec, at = null) {
   if (picked) highlight(picked, false);
   picked = rec === picked ? null : rec;
+  spot = picked ? at : null; drawSpot();
   if (picked) { highlight(picked, true); for (let r = picked.parent; r; r = r.parent) expanded.add(r.name); }
   if (isolated && picked) isolate(picked);
   renderTree();
   const el = $("picked-row"); if (el) el.scrollIntoView({ block: "nearest" });
   showProps();
+}
+// a click on the model picks its part and the spot clicked: a face, an edge or a corner; the same spot again lets go
+function pickAt(e) {
+  const s = measurePick(e);
+  if (!s) { if (picked) pick(picked); return; }
+  if (s.rec !== picked) { pick(s.rec, s); return; }
+  if (same(s, spot)) { pick(picked); return; }
+  spot = s; drawSpot(); showProps();
 }
 // the picked part's size, surface area and volume, from its mesh; a body's volume only when its faces close up
 const num = (x, d = 1) => x.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -521,7 +534,70 @@ function showProps() {
   addRow("Size x / y / z", `${p.size.x.toFixed(2)} / ${p.size.y.toFixed(2)} / ${p.size.z.toFixed(2)}`);
   addRow("Surface area", num(p.area) + " mm²");
   addRow("Volume", p.vol == null ? "not a closed solid" : num(p.vol) + " mm³");
+  if (spot) { const s = spotText(spot); addRow("Picked", s.what); addRow(s.at.startsWith("centred") ? "Centre" : "At", s.at.replace(/^(centred )?at /, "")); }
+  copyBtn.hidden = false;
 }
+
+// ---------- copy a reference: where a pick is, as one line to paste into the agent's prompt ----------
+// "Panel › top face (+Z) at x 112.0, y 116.0, z 0.0", in the model's own frame and mm, as assembled
+let spot = null;
+const spotGroup = new THREE.Group(); scene.add(spotGroup);
+const copyBtn = $("r-copy");
+function fix(v, d) { const x = +v.toFixed(d); return (x === 0 ? 0 : x).toFixed(d); }   // no "-0.0"
+const xyz = (p, d = 1) => `x ${fix(p.x, d)}, y ${fix(p.y, d)}, z ${fix(p.z, d)}`;
+const toModel = (p, rec) => model.worldToLocal(p.clone().sub(exOffset(rec)));
+function dirInModel(v) { return v.clone().transformDirection(new THREE.Matrix4().copy(model.matrixWorld).invert()); }
+function axisName(v) {                         // "+Z" when a direction lies along an axis, else null
+  for (const [k, c] of [["X", v.x], ["Y", v.y], ["Z", v.z]]) if (Math.abs(c) > 0.9999) return (c > 0 ? "+" : "-") + k;
+  return null;
+}
+// the tree's name, and the node's own name too when the label does not give it, since that is what the build script calls it
+function partRef(rec) { const l = label(rec); return l.toLowerCase().replace(/\s+/g, "_") === rec.name.toLowerCase() ? l : `${l} (${rec.name})`; }
+function spotText(s) {
+  if (s.type === "vertex") return { what: "corner", at: "at " + xyz(toModel(s.p, s.rec), 2) };
+  const at = "at " + xyz(toModel(s.at, s.rec));
+  if (s.type === "face") {
+    const f = faceData(s.mesh), i = info(s);
+    if (f.normal) {
+      const n = dirInModel(f.normal), a = axisName(n);
+      const what = !a ? `flat face (normal ${fix(n.x, 2)}, ${fix(n.y, 2)}, ${fix(n.z, 2)})`
+        : a === "+Z" ? "top face (+Z)" : a === "-Z" ? "bottom face (-Z)" : `side face (${a})`;
+      return { what, at };
+    }
+    const r = i.rows.find(([k]) => k === "Radius");
+    return { what: r ? `cylindrical face (r ${r[1].replace(" mm", "")})` : "curved face", at };
+  }
+  const e = s.edge;
+  if (e.kind === "circle") return { what: `circular edge (r ${fix(e.r, 2)})`, at: "centred at " + xyz(toModel(e.centre, s.rec), 2) };
+  if (e.kind === "arc") return { what: `arc (r ${fix(e.r, 2)})`, at };
+  if (e.kind === "line") { const a = axisName(dirInModel(e.dir)); return { what: (a ? `edge along ${a.slice(1)}` : "straight edge") + ` (${fix(e.len, 2)} long)`, at }; }
+  return { what: "edge", at };
+}
+function spotRef(s) { const t = spotText(s); return `${partRef(s.rec)} › ${t.what} ${t.at}`; }
+function refText() {
+  if (measuring()) return msel.map(spotRef).join("\n");
+  if (spot) return spotRef(spot);
+  if (picked) return `${partRef(picked)}, centred at ` + xyz(model.worldToLocal(new THREE.Box3().setFromObject(picked.obj).getCenter(new THREE.Vector3()).sub(exOffset(picked))));
+  return "";
+}
+function drawSpot() {
+  spotGroup.clear();
+  if (!spot) return;
+  spotGroup.add(entityObj(spot, SEL, 0.3));
+  if (spot.type !== "vertex") spotGroup.add(entityObj({ type: "vertex", p: spot.type === "edge" && spot.edge.kind === "circle" ? spot.edge.centre : spot.at }, SEL));
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch {}
+  ta.remove(); return ok;
+}
+async function copyRef() {
+  const t = refText();
+  if (!t) { flash("Pick a face, an edge or a corner first"); return; }
+  flash((await copyText(t)) ? "Copied: " + t.split("\n")[0] + (t.includes("\n") ? " …" : "") : "Could not copy: " + t);
+}
+copyBtn.onclick = copyRef;
 function flash(text) { tag.textContent = text; tag.style.left = "45%"; tag.style.top = "50%"; tag.hidden = false; setTimeout(() => { tag.hidden = true; }, 1400); }
 function isolate(rec) {
   isolated = rec;
@@ -722,6 +798,7 @@ const measuring = () => mBtn.getAttribute("aria-pressed") === "true";
 const mm = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2) + " mm";
 function measureOn(on) {
   mBtn.setAttribute("aria-pressed", on); readout.hidden = !on; msel = []; setHover(null); drawSel(); report();
+  spotGroup.visible = !on;
   cv.style.cursor = on ? "crosshair" : "";
   if (!on) showProps();
 }
@@ -988,8 +1065,8 @@ function measurePick(e) {
   const v = cornerNear(e, h, edges); if (v) return { type: "vertex", p: v, rec };
   ray.params.Line.threshold = h.distance * 0.008;
   const lh = ray.intersectObjects(edges.map((x) => x.ray), false)[0];
-  if (lh && lh.distance <= h.distance + 1) return { type: "edge", edge: lh.object.userData.edge, rec };
-  return { type: "face", mesh: h.object, rec };
+  if (lh && lh.distance <= h.distance + 1) return { type: "edge", edge: lh.object.userData.edge, rec, at: lh.point.clone() };
+  return { type: "face", mesh: h.object, rec, at: h.point.clone() };
 }
 const same = (a, b) => a && b && a.type === b.type && (a.type === "face" ? a.mesh === b.mesh : a.type === "vertex" ? a.p === b.p : a.edge === b.edge);
 const dotTex = (() => {
@@ -1034,6 +1111,7 @@ function measureClick(e) {
 function report() {
   rlist.textContent = "";
   const row = addRow;
+  copyBtn.hidden = !msel.length;
   if (!msel.length) { rhint.textContent = "Pick a face, an edge or a vertex"; return; }
   if (msel.length === 1) { const a = info(msel[0]); rhint.textContent = a.title + " · pick another to compare"; for (const [k, val] of a.rows) row(k, val); return; }
   const [A, B] = msel.map(info), d = minDistance(A, B), dc = B.centre.clone().sub(A.centre);
@@ -1090,10 +1168,8 @@ cv.addEventListener("pointermove", (e) => {
 cv.addEventListener("pointerup", (e) => {
   if (drag) { drag = null; push(); return; }
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-  const h = hitAt(e);
   if (measuring()) { measureClick(e); return; }
-  const rec = h && h.object.userData.rec;
-  if (rec || picked) pick(rec || picked);
+  pickAt(e);
 });
 cv.addEventListener("pointerleave", () => { tag.hidden = true; });
 
@@ -1185,6 +1261,7 @@ function settled() {                  // the parts have stopped: refit the groun
   model.updateMatrixWorld(true);
   if (!ex.cur) ex.base = null;
   edgeCache.clear(); for (const s of solids) s.userData.face = null;
+  if (spot) { spot = null; drawSpot(); showProps(); }      // the spot stayed where the part was
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
   changed();
 }
@@ -1244,7 +1321,7 @@ addEventListener("keydown", (e) => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "h") view("home"); else if (e.key === "f") fit(); else if (e.key === "e") exBtn.click();
+  if (e.key === "h") view("home"); else if (e.key === "f") fit(); else if (e.key === "e") exBtn.click(); else if (e.key === "c") copyRef();
 });
 
 // ---------- view cube: faces, edges and corners all aim the view; X red, Y green, Z blue off its corner ----------
