@@ -193,6 +193,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
   <label class="sl">Colour <input id="l-temp" type="range" min="2700" max="8000" step="100"><span id="l-tv"></span></label>
   <button type="button" id="l-reset">Reset lights</button>
+  <h2>Picture</h2>
+  <button type="button" id="o-png"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save the view as PNG</button>
 </div>
 
 <nav id="tools" class="panel" aria-label="Tools">
@@ -210,7 +212,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button id="t-play" type="button" aria-pressed="false" title="Play the moving parts" disabled><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>Play</button>
   <span class="sep"></span>
   <button id="t-render" type="button" aria-pressed="false" title="Soft shadows and finished materials"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>Render</button>
-  <button id="t-display" type="button" aria-pressed="false" title="Visual style, grid and axes"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Display</button>
+  <button id="t-display" type="button" aria-pressed="false" title="Visual style, grid, axes, lights and a picture of the view"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Display</button>
 </nav>
 <div id="units">units: mm</div>
 <div id="tag" hidden></div>
@@ -462,19 +464,30 @@ ready.then(() => Promise.all([
   $("loading").textContent = msg;
   if (SHOT) shotStatus(msg);
 });
-// ---------- plynth shot: set the view from the address, draw, and send plynth the picture ----------
+// ---------- the view as a PNG, for plynth shot and for Save the view as PNG ----------
 // the page copies its own pixels straight after drawing them: a browser's screenshot of a WebGL canvas
 // came out blank one time in five
+function picture(done) {
+  renderer.render(scene, camera); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
+  const src = renderer.domElement, k = renderer.getPixelRatio(), c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = src.width; c.height = src.height;
+  g.drawImage(src, 0, 0); g.drawImage(cubeCanvas, c.width - 164 * k, 4 * k, 160 * k, 160 * k);   // the cube where the page has it
+  c.toBlob(done, "image/png");
+}
+function savePicture() {                       // "plynth-sofa-console-2026-12-02-143005.png"
+  picture((b) => {
+    const t = new Date(), p = (n) => String(n).padStart(2, "0"), a = document.createElement("a");
+    a.download = `${document.title.toLowerCase().replace(/\W+/g, "-")}-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.png`;
+    a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    flash("Saved " + a.download);
+  });
+}
+$("o-png").onclick = savePicture;
+// ---------- plynth shot: set the view from the address, draw, and send plynth the picture ----------
 function shotStatus(error) {
   return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
 }
-function shotPicture() {
-  renderer.render(scene, camera); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
-  const src = renderer.domElement, c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = src.width; c.height = src.height;
-  g.drawImage(src, 0, 0); g.drawImage(cubeCanvas, c.width - 164, 4, 160, 160);   // the cube where the page has it
-  c.toBlob((b) => fetch("shot.png", { method: "POST", body: b }).catch(() => {}), "image/png");
-}
+const shotPicture = () => picture((b) => fetch("shot.png", { method: "POST", body: b }).catch(() => {}));
 function shotReady() {
   let error = null;
   const want = (Q.get("isolate") || "").toLowerCase();

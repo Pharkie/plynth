@@ -149,8 +149,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   eased between keyframes.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
-- **Pictures for the agent.** `plynth shot` draws the model to a PNG from
-  the command line, so an agent can check its own work.
+- **Pictures.** Save the view as a PNG from the Display menu, named after
+  the model and the time. `plynth shot` draws one from the command line, so
+  an agent can check its own work.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
