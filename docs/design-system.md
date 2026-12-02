@@ -60,8 +60,9 @@ The script reads these with `css("--token")`. A colour literal in the script
 is allowed only where no meaning is carried: materials, textures and lights,
 the view cube's own drawing, and the neutral edge lines. A filament's colour
 is the project's data, not the page's: it colours the parts on a plate and
-the swatch beside the filament's name on the plate card, and means only
-"this colour of plastic".
+the swatch beside the filament's name on the plate card and before a
+plate's name in the list, and means only "this colour of plastic". A
+colour that is not known is a hatched swatch, never a guessed one.
 
 Two pairs share a hue on purpose: Z and the accent are both blue, and the
 accent and `--accent-mark` are one meaning in two forms. Blue is never used
@@ -146,17 +147,24 @@ list stays short.
 
 A **chip** is the 10 px swatch inside a small button that names its colour:
 an axis on Flat, Front and Side, violet and slanted on Face. On the plate
-card a chip before a filament's name shows its colour.
+card a chip before a filament's name shows its colour. In the plate list a
+plate's row starts with a chip for each filament, 2 px apart: up to four,
+and past four, three and how many more ("+5"), so a row of eight
+filaments stays one line.
 
 **Settings** are a label in `--muted` over its control, full width, since a
 printer's or a process's name is long and the column narrow. A change is
 saved as it is made, with a line under them saying so; there is no Save.
 
-**The Plates panel** totals its plates at the top, under the printer, a
-row each for the plates and for the print tests (which are not counted in
-the plates' row): how many, then the time and grams, with the spool share
-in brackets, all with a `~` while any is still a rough figure. Its list's
-sections are the plates, "Print tests" and "Not allocated to a plate".
+**The Plates panel** totals its plates at the top, under the printer (its
+name, bed and how many filaments it holds at once), a row each for the
+plates and for the print tests (which are not counted in the plates' row):
+how many, then the time and grams, with the spool share in brackets, all
+with a `~` while any is still a rough figure. Its list's sections are the
+plates, "Print tests" and "Not allocated to a plate". Under a plate's name,
+in `--muted` at 11 px, a line says why it is a plate of its own where its
+parts would have fitted on a plate above it: "Own plate: blue PETG", or
+"Own plate for its filament" where the name already says which.
 
 **The toolbar holds at most seven tools, and Plates** when the build lists
 print files. A new tool goes in the Display menu, or replaces one.

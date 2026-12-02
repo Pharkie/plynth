@@ -46,8 +46,11 @@ page open beside its chat, in any browser.
 A project of twenty print files rarely needs twenty prints. Press **Plates**
 and the assembly gives way to the plates you will actually print: the parts
 grouped onto the fewest beds of your printer, kept apart only where they
-must be. Parts in different filaments go on different plates, and a test
-print gets a plate of its own, so it stays quick. Pick a plate in the list
+must be. Parts in different filaments go on different plates, since every
+filament change costs purge and time, and a test print gets a plate of its
+own, so it stays quick. Each plate in the list shows its filament's colour,
+and a plate that would have fitted beside another says why it did not:
+"Own plate: blue PETG". Pick a plate in the list
 at the top left and it sits on your printer's bed in the middle, every part
 laid the way it prints.
 
@@ -451,7 +454,21 @@ point on the bed. Every other key is optional:
 
 Where the prints name no plate, Plynth puts together those of the same
 filament and plate settings and packs them onto as few plates as fit. A
-plate in `plates` adds what the whole plate shares:
+plate holds more than one filament only when a part on it needs them, such
+as a cap with an inlaid icon, and never just to save a plate. When a part
+needs more filaments than the printer holds at once (`filament_slots` in
+plynth.json), its plate says so, and says where to change filament by hand
+if its filaments never share a layer: "change filament by hand: white PLA
+at 2 mm". A plate the project fills with parts of different filaments is
+flagged too.
+
+Each plate says why it is a plate of its own, as `why_separate` in
+`plynth plates --json`: its filament, its settings, the project's choice, a
+test, or no room. Where its parts would have fitted on a plate above it,
+`fits_on` names that plate, and the list shows the reason under the plate's
+name.
+
+A plate in `plates` adds what the whole plate shares:
 
 ```json
 "plates": [{"name": "Panel", "filament": {"material": "PETG", "colour": "black"}, "note": "The top"}]
@@ -478,6 +495,7 @@ version of a project.
   "plate_type": "Textured PEI Plate",
   "filaments": {"PETG": "Generic PETG"},
   "spacing": 6,
+  "filament_slots": 4,
   "slicer": "BambuStudio"
 }
 ```
@@ -489,6 +507,7 @@ version of a project.
 | `plate_type` | The build plate Bambu Studio slices for |
 | `filaments` | The Bambu Studio filament profile for each material; without one, a generic one |
 | `spacing` | The gap between parts on a plate, in mm |
+| `filament_slots` | How many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more. Without it, 4 for an X1 Carbon, X1 or X1E, which come with an AMS, and 1 for any other printer |
 | `slicer` | As viewer.json's |
 | `plates` | Plates, as in viewer.json, which win over the build's: where a plate's parts were moved by hand |
 

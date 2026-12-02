@@ -226,17 +226,17 @@ input[type="number"] { font-family: var(--mono); }
 .list h2 { margin: 12px 6px 6px; }
 .list p { margin: 2px 6px 4px; color: var(--muted); }
 .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
-.list button span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
-.list .pair span:last-child { color: var(--measure); }        /* how deep: a measured number */
-.list button[aria-pressed="true"] span:last-child { color: inherit; }
+.list button > span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
+.list .pair > span:last-child { color: var(--measure); }        /* how deep: a measured number */
+.list button[aria-pressed="true"] > span:last-child { color: inherit; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
 /* Mark as expected: a link-like button under its pair, 24 px tall, the WCAG 2.2 AA floor, so the list stays short */
 #clashPanel button.mark { width: auto; min-height: 24px; align-self: flex-end; padding: 0 8px; font-size: var(--fs-s); color: var(--muted); }
 #clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
 #clashPanel .ok .pair { color: var(--muted); }
-#clashPanel .ok .pair span:last-child { font-family: var(--font); color: var(--muted); }
-#clashPanel .ok .pair[aria-pressed="true"], #clashPanel .ok .pair[aria-pressed="true"] span:last-child { color: var(--on-accent); }
+#clashPanel .ok .pair > span:last-child { font-family: var(--font); color: var(--muted); }
+#clashPanel .ok .pair[aria-pressed="true"], #clashPanel .ok .pair[aria-pressed="true"] > span:last-child { color: var(--on-accent); }
 /* Plates: the printer under the title, a plate a row, the parts of the one showing under it, then the tests and
    what is not on a plate */
 /* pinned under the title: the printer, then the total for the plates and for the print tests */
@@ -252,6 +252,18 @@ input[type="number"] { font-family: var(--mono); }
 #p-head .n { font: var(--fs-s) var(--mono); white-space: nowrap; align-self: center; }
 #p-tests { color: var(--muted); }
 #platePanel .list button.part { padding-left: 22px; }
+/* a plate's row: its filaments' swatches before its name, and under it, muted, why it is a plate of its own where it
+   would otherwise fit on one before it. More than four filaments: three swatches and how many more */
+#platePanel .list .pm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#platePanel .list .pt { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#platePanel .list .pt > span:last-child { overflow-wrap: anywhere; }
+#platePanel .list .why { color: var(--muted); font-size: var(--fs-s); line-height: 1.4; margin-top: 1px; }
+#platePanel .list button[aria-pressed="true"] .why { color: inherit; }
+.sws { display: inline-flex; gap: 2px; flex: none; align-items: center; }
+.sws .sw { width: 10px; height: 10px; border-radius: var(--r-chip); border: 1px solid var(--line); box-sizing: border-box; flex: none; }
+.sws .sw.none { background: repeating-linear-gradient(135deg, var(--panel-2) 0 2px, var(--line) 2px 3px); }
+.sws .more { font: var(--fs-s) var(--mono); color: var(--muted); margin-left: 2px; }
+.list button[aria-pressed="true"] .sws .more { color: inherit; }
 #platePanel .list .off { padding: 4px 6px; }
 #platePanel .list .off span { display: block; }
 #platePanel .list .off span:last-child { color: var(--muted); }
@@ -2604,6 +2616,24 @@ function showPlates(on) {                      // the list, in the Browser's pla
     if (pl) showPlate(pl).then(() => { if (k.part) pickPart(k.part); });
   });
 }
+// a filament's swatch: its colour, or for a reel of several, each in a band (a gradient for one that fades); hatched
+// where the colour is not known. A list of them: up to four, else three and how many more
+function swatch(hex, pattern) {
+  const w = document.createElement("span"); w.className = "sw";
+  const list = [].concat(hex || []).map((h) => PL.colourHex(h)).filter(Boolean);
+  if (!list.length) w.classList.add("none");
+  else if (list.length === 1) w.style.background = list[0];
+  else if (pattern === "gradient") w.style.background = `linear-gradient(90deg, ${list.join(", ")})`;
+  else w.style.background = `linear-gradient(90deg, ${list.map((c, i) => `${c} ${(i * 100) / list.length}% ${((i + 1) * 100) / list.length}%`).join(", ")})`;
+  return w;
+}
+function swatches(fils) {
+  const g = document.createElement("span"); g.className = "sws"; g.setAttribute("aria-hidden", "true");
+  const shown = fils.length > 4 ? fils.slice(0, 3) : fils;
+  for (const f of shown) g.append(swatch(f.colour));
+  if (fils.length > shown.length) { const m = document.createElement("span"); m.className = "more"; m.textContent = `+${fils.length - shown.length}`; g.append(m); }
+  return g;
+}
 // Bambu Studio's time where it has sliced it, else the rough one, with a ~
 const plateTime = (p) => (p.slice && !p.slice.error ? PL.duration(p.slice.seconds) : p.estimate ? "~" + PL.aboutDuration(p.estimate.seconds).replace(/^about /, "") : "");
 // the plate card and the project settings take turns at the foot of the right column: whichever was asked for last.
@@ -2626,7 +2656,9 @@ function listPlates() {
   if (!rep) { const p = document.createElement("p"); p.textContent = "Laying out the plates…"; body.append(p); return; }
   const real = rep.plates.filter((p) => !p.test), tests = rep.plates.filter((p) => p.test);
   $("p-title").textContent = `Plates · ${real.length}`;
-  $("p-printer").textContent = [rep.printer || (served ? "No printer set" : null), `${rep.bed[0]} × ${rep.bed[1]} mm bed`].filter(Boolean).join(" · ");
+  const slots = rep.filament_slots || 1;
+  $("p-printer").textContent = [rep.printer || (served ? "No printer set" : null), `${rep.bed[0]} × ${rep.bed[1]} mm bed`,
+    slots === 1 ? "1 filament at once" : `${slots} filaments at once`].filter(Boolean).join(" · ");
   const sum = (el, list, what) => {
     if (!list.length) return;
     const t = totals(list), a = document.createElement("span"), b = document.createElement("span");
@@ -2637,11 +2669,24 @@ function listPlates() {
   sum($("p-sum"), real, "plate"); sum($("p-tests"), tests, "print test");
   const head = (t) => { const h = document.createElement("h2"); h.textContent = t; body.append(h); };
   const row = (pl) => {
-    const b = document.createElement("button"), nm = document.createElement("span"), t = document.createElement("span"), on = plating && plating.id === pl.id;
+    const b = document.createElement("button"), pm = document.createElement("span"), pt = document.createElement("span"), nm = document.createElement("span");
+    const t = document.createElement("span"), on = plating && plating.id === pl.id, why = pl.why_separate;
     b.type = "button"; b.setAttribute("aria-pressed", on && !partOn);
-    b.title = `${pl.parts.length} part${pl.parts.length === 1 ? "" : "s"}: ${pl.parts.map((x) => x.label).join(", ")}` + (on ? ". Click to go back to the assembly" : "");
+    const fils = (pl.filaments || []).map((f) => f.label);
+    b.title = `${pl.parts.length} part${pl.parts.length === 1 ? "" : "s"}: ${pl.parts.map((x) => x.label).join(", ")}`
+      + (fils.length ? `. Filament${fils.length === 1 ? "" : "s"}: ${fils.join(", ")}` : "")
+      + (why && why.fits_on ? `. ${why.text}: its parts would fit on ${why.fits_on}` : "") + (on ? ". Click to go back to the assembly" : "");
+    pm.className = "pm"; pt.className = "pt";
     nm.textContent = pl.name + (pl.warnings.length ? " ⚠" : ""); t.textContent = plateTime(pl);
-    b.append(nm, t); b.onclick = () => { cardFirst(); showPlate(pl); }; body.append(b);
+    pt.append(swatches(pl.filaments || []), nm); pm.append(pt);
+    // why it is a plate of its own, where its parts would fit on one above it: so the grouping explains itself
+    if (why && why.fits_on) {
+      const w = document.createElement("span"), said = why.text.replace(/^Own plate: /, "");
+      w.className = "why"; w.textContent = pl.name.toLowerCase().includes(said.toLowerCase())
+        ? `Own plate for its ${why.why === "settings" ? "settings" : (pl.filaments || []).length > 1 ? "filaments" : "filament"}` : why.text;
+      pm.append(w);
+    }
+    b.append(pm, t); b.onclick = () => { cardFirst(); showPlate(pl); }; body.append(b);
     if (on) for (const x of pl.parts) {           // its parts, to pick one
       const c = document.createElement("button"), a = document.createElement("span"), g = document.createElement("span");
       c.type = "button"; c.className = "part"; c.setAttribute("aria-pressed", partOn === x.name); c.title = x.file;
@@ -2791,6 +2836,15 @@ async function showSettings(on) {
   row("Printer bed size", bed);
   if (ch.bambu && u.printer) select("Process", ch.processes, u.process, "process", "Not set");
   if (ch.bambu) select("Build plate type", ch.plate_types, u.plate_type, "plate_type", "Printer default");
+  // how many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more
+  const fsl = document.createElement("div"); fsl.className = "pair";
+  const sl = document.createElement("input"); sl.type = "number"; sl.min = 1; sl.max = 64; sl.step = 1; sl.value = u.filament_slots || 1; sl.id = "s-slots";
+  sl.onchange = () => save({ filament_slots: sl.value === "" ? null : Math.max(1, Math.round(+sl.value)) });
+  const slh = document.createElement("span"); slh.className = "hint";
+  slh.textContent = "filament_slots" in s.own ? "at once" : u.printer ? "at once (printer default)" : "at once (default)";
+  fsl.append(sl, slh);
+  const fl = row("Filament slots", fsl); fl.previousSibling.htmlFor = "s-slots";
+  const slx = document.createElement("div"); slx.className = "hint"; slx.textContent = "1 with no filament changer, 4 with one AMS, more with more"; grid.append(slx);
   const sp = document.createElement("input"); sp.type = "number"; sp.min = 0; sp.max = 50; sp.step = 1; sp.value = u.spacing;
   sp.onchange = () => save({ spacing: +sp.value }); row("Gap between parts (mm)", sp);
   text("Slicer app", u.slicer, "slicer", "BambuStudio");

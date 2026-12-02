@@ -28,8 +28,11 @@ them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
 
 plates groups the print files viewer.json lists onto the fewest plates of
-the printer's bed, as the page's Plates panel shows them, and writes each
-plate's 3MF into FOLDER/plates/. Each plate and part has a rough time and
+the printer's bed, as the page's Plates panel shows them, one filament a
+plate unless a part needs more, and writes each plate's 3MF into
+FOLDER/plates/. Each plate says why it is a plate of its own, and a part
+needing more filaments than the printer holds at once (filament_slots) is
+flagged, with where to change by hand when that can work. Each plate and part has a rough time and
 weight from its mesh at once and, with Bambu Studio installed, Bambu
 Studio's own, sliced quietly (no window opens) and kept until the plate
 changes. --json gives it all to a script; --no-slice gives the rough
@@ -37,11 +40,12 @@ figures alone; --reslice asks Bambu Studio again for every one.
 
 settings shows the project's settings file, plynth.json (in FOLDER, or up
 to three folders above it), and sets its keys: printer, bed, exclude,
-spacing, process, plate_type, filaments, slicer and plates. The page's cog
-edits the same file. A value is JSON, or else a string:
+spacing, filament_slots, process, plate_type, filaments, slicer and plates.
+The page's cog edits the same file. A value is JSON, or else a string:
 
     ${CMD} settings out printer="Bambu Lab X1 Carbon 0.4 nozzle"
     ${CMD} settings out bed=[256,256] spacing=8
+    ${CMD} settings out filament_slots=4      # one AMS; 1 is no filament changer
 
 open opens a plate's 3MF, by its name, or a print that viewer.json lists,
 in the app --slicer names, else plynth.json's or viewer.json's "slicer",
@@ -328,7 +332,7 @@ async function servePlates(req, res, byName, url) {
 function settingsReport(folder) {
   const P = project(), s = P.settingsFor(folder);
   return { file: s.file, exists: s.exists, own: s.own, used: { printer: s.printer, bed: s.bed, exclude: s.exclude, spacing: s.spacing,
-    process: s.process, plate_type: s.plate_type, filaments: s.filaments, slicer: slicerFor(folder, null) }, choices: P.choices(folder) };
+    process: s.process, plate_type: s.plate_type, filaments: s.filaments, filament_slots: s.filament_slots, slicer: slicerFor(folder, null) }, choices: P.choices(folder) };
 }
 
 // the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Plates panel's
@@ -597,13 +601,15 @@ async function platesCli(args) {
     : e ? `  ${pm.aboutDuration(e.seconds)}, about ${Math.round(e.grams)} g, ${e.metres.toFixed(1)} m (rough)${sl && sl.error ? `; Bambu Studio: ${sl.error}` : ""}` : "";
   const nt = r.totals.print_tests.count;
   console.log(`${r.totals.plates.count} plate${r.totals.plates.count === 1 ? "" : "s"}${nt ? ` and ${nt} print test${nt === 1 ? "" : "s"}` : ""} on a ${r.bed[0]} x ${r.bed[1]} mm bed` + (r.printer ? ` (${r.printer}${r.process ? ", " + r.process : ""})` : "")
+    + `, ${r.filament_slots} filament slot${r.filament_slots === 1 ? "" : "s"}${r.filament_slots_default ? (r.printer ? " (the printer's)" : " (default)") : ""}`
     + `; settings: ${tilde(r.settings_file)}${r.settings_exist ? "" : " (none yet)"}`);
   if (r.slicer.error) console.log(`No times: ${r.slicer.error}.`);
   const tot = (t, what) => t.count ? `${t.count} ${what}${t.count === 1 ? "" : "s"}: ${t.rough ? pm.aboutDuration(t.seconds) : pm.duration(t.seconds)}, ${Math.round(t.grams)} g, ${t.spool_percent}% of 1 kg` : null;
   console.log([tot(r.totals.plates, "plate"), tot(r.totals.print_tests, "print test")].filter(Boolean).join("; ") + (r.totals.plates.rough || r.totals.print_tests.rough ? " (rough until Bambu Studio has sliced them all)" : ""));
   for (const pl of r.plates) {
-    const fil = pl.filaments.map((f) => f.label).join(" and ");
+    const fl = pl.filaments.map((f) => f.label), fil = fl.length < 3 ? fl.join(" and ") : fl.slice(0, -1).join(", ") + " and " + fl[fl.length - 1];
     console.log(`\n${pl.name}${pl.test ? " (print test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
+    if (pl.why_separate && pl.why_separate.why !== "test") console.log(`  ${pl.why_separate.text}${pl.why_separate.fits_on ? `: it would fit on ${pl.why_separate.fits_on}` : ""}`);
     for (const [k, v] of pm.settingWords(pl.settings)) console.log(`  ${k}: ${v}`);
     for (const x of pl.parts) {
       const own = pm.settingWords(x.settings).map(([k, v]) => `${k.toLowerCase()} ${v}`).join("; ");
@@ -633,7 +639,7 @@ async function settingsCli(args) {
   const r = settingsReport(folder);
   console.log(`${tilde(r.file)}${r.exists ? "" : " (not written yet)"}`);
   const from = (k, v) => (k in r.own || v === null || v === undefined ? "" : k === "slicer" ? " (from viewer.json)"
-    : ["bed", "exclude"].includes(k) && r.used.printer ? " (the printer's)" : " (default)");
+    : ["bed", "exclude", "filament_slots"].includes(k) && r.used.printer ? " (the printer's)" : " (default)");
   for (const [k, v] of Object.entries(r.used)) console.log(`  ${k}: ${v === null || v === undefined ? "not set" : JSON.stringify(v)}${from(k, v)}`);
   if (!r.choices.bambu) console.log("Bambu Studio is not installed, so there are no profiles to choose from.");
   else console.log(`Bambu Studio ${r.choices.bambu}: ${r.choices.printers.length} printers` + (r.used.printer ? `, ${r.choices.processes.length} processes for this one` : ""));
