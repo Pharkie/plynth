@@ -69,15 +69,16 @@ then open the picture:
 npx plynth shot ./out                            # writes plynth-iso.png here
 npx plynth shot ./out --view top --out top.png
 npx plynth shot ./out --explode --size 1200x800
-npx plynth shot ./out --isolate knob --view front
+npx plynth shot ./out --isolate knob --view front --ortho
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
 spreads every level of the tree and `--explode=2` two of them. `--isolate`
-shows one part or group, by its name in `assembly.glb` or its label. The
-picture fits whatever shows. `plynth shot` draws with Chrome, Chromium, Edge
-or Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to
-its path if it is somewhere unusual.
+shows one part or group, by its name in `assembly.glb` or its label.
+`--ortho` draws without perspective. The picture fits whatever shows.
+`plynth shot` draws with Chrome, Chromium, Edge or Brave, whichever the
+machine has, run headless; set `PLYNTH_BROWSER` to its path if it is
+somewhere unusual.
 
 To show the agent a place on the model, click it, press C and paste.
 
@@ -114,7 +115,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   dependencies. `npx plynth ./out` and it is running.
 - **Navigation.** Right-drag rotates, middle-drag pans, scroll zooms to the
   cursor. The view cube's faces, edges and corners aim the view. Top, Front,
-  Right, Underside and Fit, with undo and redo of the view.
+  Right, Underside and Fit, with undo and redo of the view. Ortho (O) draws
+  without perspective, so sizes read true across the view, and keeps the
+  framing when you switch.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.

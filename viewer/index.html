@@ -147,6 +147,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
     <dt>C</dt><dd>copy where the pick is, for the agent</dd>
     <dt>⌘Z / ⇧⌘Z</dt><dd>undo / redo the view</dd>
     <dt>H / F</dt><dd>home / fit</dd>
+    <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
     <dt>Esc</dt><dd>clear the pick or measure</dd>
     <dt>Section</dt><dd>drag the orange arrow</dd>
@@ -203,6 +204,7 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
   <button type="button" data-view="right"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="1"/></svg>Right</button>
   <button type="button" data-view="bottom"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="2 2"/></svg>Underside</button>
   <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Fit</button>
+  <button id="t-ortho" type="button" aria-pressed="false" title="Orthographic: no perspective, so sizes read true across the view (O)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h11v11H4z"/><path d="m4 9 5-5h11v11l-5 5M15 9l5-5"/></svg>Ortho</button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Isolate</button>
   <button id="t-section" type="button" aria-pressed="false" title="Cut the model with a plane"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 16l9 5 9-5"/></svg>Section</button>
@@ -279,6 +281,20 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 50000);
 camera.up.set(0, 0, 1);                       // fixed: OrbitControls reads it once
 const controls = new OrbitControls(camera, renderer.domElement);
+// orthographic: a second camera that follows the first, the same size at the target's distance, so switching keeps
+// the framing, and the controls, Fit, the view cube and undo all go on moving the one perspective camera
+const ortho = new THREE.OrthographicCamera();
+let orthoOn = false, cam = camera;            // cam draws and picks
+function viewCam() {
+  if (!orthoOn) return camera;
+  const d = camera.position.distanceTo(controls.target), h = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const back = Math.max(d, bounds.getSize(new THREE.Vector3()).length()) * 10;   // well outside the model at any zoom
+  Object.assign(ortho, { left: -h * camera.aspect, right: h * camera.aspect, top: h, bottom: -h, near: 1, far: back * 2 });
+  ortho.position.copy(camera.position).sub(controls.target).setLength(back).add(controls.target);
+  ortho.quaternion.copy(camera.quaternion); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld();
+  return ortho;
+}
+function setOrtho(on) { orthoOn = on; $("t-ortho").setAttribute("aria-pressed", on); }
 controls.enableDamping = true; controls.dampingFactor = 0.18;
 // Fusion's mouse: right-drag rotates, middle-drag pans, scroll zooms; left is for picking
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
@@ -468,7 +484,7 @@ ready.then(() => Promise.all([
 // the page copies its own pixels straight after drawing them: a browser's screenshot of a WebGL canvas
 // came out blank one time in five
 function picture(done) {
-  renderer.render(scene, camera); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
+  cam = viewCam(); renderer.render(scene, cam); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
   const src = renderer.domElement, k = renderer.getPixelRatio(), c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = src.width; c.height = src.height;
   g.drawImage(src, 0, 0); g.drawImage(cubeCanvas, c.width - 164 * k, 4 * k, 160 * k, 160 * k);   // the cube where the page has it
@@ -502,6 +518,7 @@ function shotReady() {
     camera.aspect = shotSize[0] / shotSize[1]; camera.updateProjectionMatrix();
   }
   if (Q.has("explode")) { const lv = Q.get("explode"); ex.lv = /^\d+$/.test(lv) ? +lv : 0; setExplode(true, false); }
+  if (Q.has("ortho")) setOrtho(true);
   const dir = { iso: "home", underside: "bottom" }[Q.get("view")] || Q.get("view") || "home";
   aim(DIRS[dir] || DIRS.home, false, visibleBox());
   if (error) { shotStatus(error); return; }
@@ -739,7 +756,7 @@ function tween(to) {
 const view = (kind, animate = true) => aim(DIRS[kind], animate);
 function fit() { const v = camera.position.clone().sub(controls.target); aim([v.x, v.y, v.z], true, visibleBox()); }
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => view(b.dataset.view);
-$("t-fit").onclick = fit; $("home").onclick = () => view("home");
+$("t-fit").onclick = fit; $("home").onclick = () => view("home"); $("t-ortho").onclick = () => setOrtho(!orthoOn);
 
 // ---------- ground grid and origin axes ----------
 const ground = new THREE.Group(), axesG = new THREE.Group(); scene.add(ground, axesG);
@@ -1139,7 +1156,7 @@ function cornerNear(e, h, edges) {
     if (ed.closed || !ed.faces.has(fi)) continue;
     for (const p of [ed.pts[0], ed.pts[ed.pts.length - 1]]) {
       if (clip.distanceToPoint(p) < -1e-6) continue;
-      q.copy(p).project(camera);
+      q.copy(p).project(cam);
       const d = Math.hypot(((q.x + 1) / 2) * r.width + r.left - e.clientX, ((1 - q.y) / 2) * r.height + r.top - e.clientY);
       if (d < bd) { bd = d; best = p; }
     }
@@ -1150,7 +1167,7 @@ function measurePick(e) {
   const h = hitAt(e); if (!h) return null;
   const rec = h.object.userData.rec, edges = edgesOf(rec);
   const v = cornerNear(e, h, edges); if (v) return { type: "vertex", p: v, rec, mesh: h.object };
-  ray.params.Line.threshold = h.distance * 0.008;
+  ray.params.Line.threshold = camera.position.distanceTo(h.point) * 0.008;   // about 15 px, in either camera
   const lh = ray.intersectObjects(edges.map((x) => x.ray), false)[0];
   if (lh && lh.distance <= h.distance + 1) {
     const edge = lh.object.userData.edge, mesh = solids.filter((m) => m.userData.rec === rec)[[...edge.faces][0]];
@@ -1222,7 +1239,7 @@ function report() {
 const ray = new THREE.Raycaster();
 function setRay(e) {
   const r = renderer.domElement.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
 }
 function hitAt(e) {
   setRay(e);
@@ -1467,7 +1484,7 @@ addEventListener("keydown", (e) => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "h") view("home"); else if (e.key === "f") fit(); else if (e.key === "e") exBtn.click(); else if (e.key === "c") copyRef();
+  if (e.key === "h") view("home"); else if (e.key === "f") fit(); else if (e.key === "o") setOrtho(!orthoOn); else if (e.key === "e") exBtn.click(); else if (e.key === "c") copyRef();
 });
 
 // ---------- view cube: faces, edges and corners all aim the view; X red, Y green, Z blue off its corner ----------
@@ -1543,7 +1560,7 @@ setInterval(async () => {
   const t = await builtStamp();
   if (!t || t === builtAt) return;
   try {
-    sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, expanded: [...expanded] }));
+    sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, expanded: [...expanded] }));
   } catch {}
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
   setTimeout(() => location.reload(), 600);
@@ -1556,6 +1573,7 @@ function restoreAfterRebuild() {
   applyState({ ...k.s, off: (k.s.off || []).filter((n) => nodes.has(n)) });
   setMode(k.mode || "edges");
   if (k.rendering) setRender(true);
+  setOrtho(!!k.ortho);
   renderTree();
 }
 
@@ -1859,7 +1877,7 @@ renderer.setAnimationLoop((now) => {
   camera.near = Math.max(0.05, dist / 400); camera.far = dist * 80; camera.updateProjectionMatrix();
   if (!rendering) { sun.position.copy(camera.position).add(new THREE.Vector3(200, 200, 600)); sun.target.position.copy(controls.target); }
   if (giz.visible) giz.scale.setScalar(camera.position.distanceTo(giz.position) * 0.07);
-  renderer.render(scene, camera);
+  cam = viewCam(); renderer.render(scene, cam);
   cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2);
   cubeCam.lookAt(0, 0, 0);
   cubeR.render(cubeScene, cubeCam);
