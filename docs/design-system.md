@@ -102,7 +102,7 @@ list stays short.
 | Kind | Looks | Where |
 |---|---|---|
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Open in slicer |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
 | Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG and Help, under the view cube |
 | Menu row | A dot and words, full width | The Display menu |
@@ -176,6 +176,7 @@ One icon per meaning, and one meaning per icon:
 | House | Home view |
 | Warning triangle | Needs checking |
 | Two squares | Copy |
+| Arrow out of a box | Open in another app |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
 Prints) each mean their tool and appear nowhere else.

@@ -49,6 +49,11 @@ grams and any support it needs. You see what you're about to print, in the
 orientation you'll print it, without opening a slicer to find out. When the
 model changes, the prints change with it.
 
+When it looks right, **Open in Bambu Studio** under the print opens its 3MF
+in your slicer, ready to slice. Name your slicer with `--slicer` or
+viewer.json's `slicer`; without one, the button reads Open in slicer and the
+file opens in whatever app your computer uses for it.
+
 Your build lists its print files in `viewer.json` (see below), so it works for
 any project that writes STL files.
 
@@ -83,6 +88,9 @@ npx plynth shot ./out --explode --size 1200x800
 npx plynth shot ./out --isolate knob --view front --ortho
 npx plynth shot ./out --section z=20
 npx plynth shot ./out --section face:knob=-2
+npx plynth shot ./out --hide box_lid --style xray
+npx plynth shot ./out --spread 2 --levels 2
+npx plynth shot ./out --motion Lid --at 50%
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
@@ -92,11 +100,43 @@ shows one part or group, by its name in `assembly.glb` or its label.
 x = 10 mm and keeps what is below that, and `y=` and `z=` work the same
 way. `--section face:knob` cuts at that part's largest flat face, keeping
 the part, and `face:knob=-2` cuts 2 mm into it. With a section and no
-`--view`, the picture looks straight at the cut. The picture fits whatever
-shows.
-`plynth shot` draws with Chrome, Chromium, Edge or Brave, whichever the
-machine has, run headless; set `PLYNTH_BROWSER` to its path if it is
-somewhere unusual.
+`--view`, the picture looks straight at the cut. `--hide` hides parts or
+groups, and `--show` brings back ones viewer.json hides. `--style` is
+shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
+`--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
+Play's motions, by its label, at a moment in ms, in seconds or as a share
+of it. The picture fits whatever shows.
+
+The agent cannot watch the parts move, so `--frames` lays the moments out
+for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
+nine moments of the transition in a grid on one PNG, each named by where it
+is, with the camera held still so the movement shows. Add `--mp4` for a film
+of it to watch yourself; it needs ffmpeg.
+
+```sh
+npx plynth shot ./out --explode --frames 9
+npx plynth shot ./out --motion Lid --frames 9 --mp4
+```
+
+`plynth clashes` gives the agent the Clashes panel's list, from the same
+check: each pair of parts that overlap, whether it is to check or expected,
+how deep and where. `--json` gives it to a script, and `--hide`, `--show`
+and `--isolate` choose the parts as they do for `shot`.
+
+```sh
+npx plynth clashes ./out --json
+```
+
+`plynth shot` and `plynth clashes` draw with Chrome, Chromium, Edge or
+Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to its
+path if it is somewhere unusual.
+
+The agent can open a print in your slicer as the button does, by its name
+in `prints`:
+
+```sh
+npx plynth open ./out cable_key
+```
 
 To show the agent a place on the model, click it, press C and paste.
 
@@ -180,7 +220,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   to show or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
   you mark as expected, stay in the list, greyed, and are not counted.
   Marking a pair is remembered by your browser and copies the line to add
-  to `clash_ok`, since Plynth never writes your files.
+  to `clash_ok`, since Plynth never writes your files. The agent gets the
+  same list from `plynth clashes`.
 - **Point at a spot.** Click a face, an edge or a corner, then press C or
   Copy reference, for one line to paste into the agent's prompt: the part,
   what you picked and where, in the model's own millimetres. For example
@@ -196,12 +237,14 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Play.** Runs the motions in `viewer.json` in turn: parts slide and turn,
   eased between keyframes.
 - **Prints.** Each print file the build lists, alone on a bed and laid as
-  it prints, with its grams and the support it needs.
+  it prints, with its grams and the support it needs, and a button that
+  opens it in your slicer.
 - **Versions.** Serve several folders at once and switch between them from a
   menu.
 - **Pictures.** Save the view as a PNG with the camera button by the view
   cube, named after the model and the time. `plynth shot` draws one from the command line, so
-  an agent can check its own work.
+  an agent can check its own work, and a grid of moments to see the parts
+  move.
 - **Follows the build.** Reloads when the model changes and keeps your view.
 - **Shows what changed.** After a rebuild, the parts whose shape or place
   changed, and any new ones, glow for a few seconds, and a note names them
@@ -219,7 +262,8 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - An editor. It shows the model and never changes it.
 - A file importer. It reads the glTF your build writes, and the STLs of the
   print files it lists, not STEP or 3MF.
-- A slicer. It shows a print as it will lie on the bed, and goes no further.
+- A slicer. It shows a print as it will lie on the bed, then hands the file
+  to yours.
 - Exact on curves. It measures the mesh exactly, so a curved face is as
   accurate as the export's tessellation.
 - Hosted. It runs on your own machine, on localhost.
@@ -234,6 +278,7 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 npx plynth V1=out V2=out/v2   # several folders, with a menu to switch
 PORT=8741 npx plynth out      # another port (the default is 8740)
 npx plynth --no-open out      # serve without opening a browser
+npx plynth --slicer BambuStudio out   # the app Open in slicer uses
 ```
 
 If a viewer on that port already serves the folder, `plynth` just opens the
@@ -320,6 +365,7 @@ Every key is optional.
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
+| `slicer` | your computer's app for the file | The app Prints' Open button opens a print in: on a Mac its name in Applications, such as `"BambuStudio"`; elsewhere a command or a program's path. `--slicer` overrides it |
 | `motions` | none | What Play moves |
 | `prints` | none | The print files, for the Prints panel: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |

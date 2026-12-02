@@ -6,7 +6,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const { spawn } = require("child_process");
+const { spawn, spawnSync, execFileSync } = require("child_process");
 
 const PAGE = path.join(path.dirname(fs.realpathSync(__filename)), "..", "viewer");
 const CMD = path.basename(process.argv[1] || "plynth");
@@ -15,12 +15,22 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} FOLDER [FOLDER ...]
     ${CMD} V1=out V3=out/v3           # name each folder for the page's switch
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
+    ${CMD} --slicer APP FOLDER        # the app Prints' Open button opens files in
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
+    ${CMD} clashes FOLDER [--json]    # list the parts that overlap
+    ${CMD} open FOLDER PRINT          # open a print's file in the slicer
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
 them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
+
+open opens a print that viewer.json lists, by its name, in the app --slicer
+names, else viewer.json's "slicer", else the app the computer opens that
+kind of file with. The Prints panel's Open button does the same. With
+PLYNTH_OPEN_DRYRUN=1 set, plynth says what it would run and opens nothing.
+--slicer is the app's name: on a Mac, as in /Applications, such as
+BambuStudio for Bambu Studio; elsewhere, a command or a program's path.
 
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
@@ -28,9 +38,20 @@ writes a PNG, so an agent can look at what it built:
     --view iso|front|back|left|right|top|underside   (default iso)
     --out FILE.png           (default plynth-VIEW.png, or plynth-section.png, here)
     --size WIDTHxHEIGHT      (default 1600x1000)
-    --explode, --explode=N   all levels, or N levels of the tree
     --isolate NAME           only that part or group, by its name or label
+    --hide NAME[,NAME]       hide those parts or groups
+    --show NAME[,NAME]       show parts viewer.json hides, and the groups they are in
+    --style S                shaded, edges (the default), hidden, xray or wireframe
     --ortho                  orthographic, so sizes read true across the picture
+    --explode, --explode=N   all levels, or N levels of the tree
+    --spread N               how far apart, 0 to 3, as Explode's slider (default 1)
+    --levels N|all           how many tree levels open up, as --explode=N
+    --motion NAME --at T     a moment in one of Play's motions, by its label: T in
+                             ms (500), seconds (0.5s) or as a share of it (50%)
+    --frames N               N moments of --explode, or of --motion NAME, in a grid
+                             in one PNG, each named by its time (2 to 36)
+    --mp4                    with --frames, a film of it as well, beside the PNG, at
+                             30 frames a second (needs ffmpeg on the PATH)
     --section x=10           cut the model at x = 10 mm and keep what is below that;
                              y=-5 and z=2 work the same way
     --section face:NAME      cut at the largest flat face of that part (of two the
@@ -39,7 +60,14 @@ writes a PNG, so an agent can look at what it built:
                              With --section and no --view, the picture looks straight
                              at the cut
 
-PLYNTH_BROWSER names the browser to use, if it is somewhere unusual.`;
+clashes lists the parts whose solids overlap, as the page's Clashes panel
+does and with its own check, each pair to check or expected, how deep and
+where, in the model's mm:
+
+    ${CMD} clashes FOLDER [--json] [--hide NAME,...] [--show NAME,...] [--isolate NAME]
+
+shot and clashes use the browser PLYNTH_BROWSER names, if it is somewhere
+unusual.`;
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json",
   ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".bin": "application/octet-stream",
@@ -110,11 +138,130 @@ function sendFile(req, res, file) {
   });
 }
 
-// the page and the folders; onPost, if given, takes the POSTs (plynth shot's status)
-function makeServer(folders, onPost = null) {
+// ---------- open a print in the slicer: the Prints panel's button, and plynth open ----------
+// Only a print viewer.json lists, only a model file, and only inside its folder once links are followed: a page, or a
+// viewer.json, can never make plynth open anything else. The app is --slicer's, else viewer.json's "slicer", else the
+// system's own for the file
+const OPENABLE = /\.(3mf|stl|step|stp|obj|amf)$/i;
+function readOptions(folder) {
+  try { const o = JSON.parse(fs.readFileSync(path.join(folder, "viewer.json"), "utf8")); return o && typeof o === "object" ? o : {}; }
+  catch { return {}; }
+}
+function slicerFor(folder, flag) {
+  const s = readOptions(folder).slicer;
+  return flag || (typeof s === "string" && s.trim()) || null;
+}
+// the app's own name, for the button: on a Mac, its Info.plist says "BambuStudio" is "Bambu Studio"; elsewhere, as given
+const labels = new Map();
+function slicerLabel(app) {
+  if (!app) return null;
+  if (labels.has(app)) return labels.get(app);
+  let label = path.basename(app).replace(/\.(app|exe)$/i, "");
+  if (process.platform === "darwin") {
+    const at = /\.app$/i.test(app) ? [app] : ["/Applications", path.join(os.homedir(), "Applications"), "/System/Applications"]
+      .map((d) => path.join(d, app + ".app"));
+    const plist = at.map((a) => path.join(a, "Contents", "Info.plist")).find((p) => fs.existsSync(p));
+    if (plist) {
+      try {
+        const n = execFileSync("plutil", ["-extract", "CFBundleName", "raw", "-o", "-", plist], { encoding: "utf8", timeout: 3000 }).trim();
+        if (n) label = n;
+      } catch {}
+    }
+  }
+  labels.set(app, label);
+  return label;
+}
+const tilde = (p) => (p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.homedir().length) : p);
+// the print's file, checked; or why not, with the HTTP status that says so
+function printFile(folder, name) {
+  const all = readOptions(folder).prints, list = (Array.isArray(all) ? all : []).filter((p) => p && typeof p.name === "string");
+  const want = String(name || "").toLowerCase();
+  const p = list.find((x) => x.name === name) || list.find((x) => x.name.toLowerCase() === want);
+  if (!p) return { status: 404, error: list.length ? `no print called "${name}"; the prints are: ${list.map((x) => x.name).join(", ")}`
+    : `viewer.json in ${tilde(folder)} lists no prints` };
+  const f = typeof p.file === "string" ? p.file : "";
+  if (!f || path.isAbsolute(f) || /^[a-z]:/i.test(f) || f.split(/[\\/]/).includes("..")) return { status: 403, error: `"${f}": a print's file must be in its folder` };
+  if (!OPENABLE.test(f)) return { status: 403, error: `${f}: plynth opens only 3MF, STL, STEP, OBJ and AMF files` };
+  let root, real;
+  try { root = fs.realpathSync(folder); real = fs.realpathSync(path.join(folder, f)); }
+  catch { return { status: 404, error: `there is no ${f} in ${tilde(folder)} yet` }; }
+  if (!real.startsWith(root + path.sep)) return { status: 403, error: `${f} leads outside ${tilde(folder)}` };
+  if (!OPENABLE.test(real) || !fs.statSync(real).isFile()) return { status: 403, error: `${f} is not a model file` };
+  if (process.platform === "win32" && /["&|<>^%!]/.test(real)) return { status: 403, error: `${f}: its path has a character Windows' start cannot take` };
+  return { file: real, name: p.name };
+}
+function openCommand(file, app) {
+  if (process.platform === "darwin") return app ? ["open", ["-a", app, file]] : ["open", [file]];
+  if (process.platform === "win32") return ["cmd", ["/c", "start", "", ...(app ? [app] : []), file]];
+  return app ? [app, [file]] : ["xdg-open", [file]];
+}
+// run it, or with PLYNTH_OPEN_DRYRUN set, only say what would run
+function openFile(file, app) {
+  const [cmd, args] = openCommand(file, app);
+  const shown = [cmd, ...args].map((a) => (a === "" || /[\s"'\\$`]/.test(a) ? JSON.stringify(a) : a)).join(" ");
+  if (process.env.PLYNTH_OPEN_DRYRUN) {
+    console.log(`${CMD}: dry run, not opening: ${shown}`);
+    return Promise.resolve({ ok: true, dry: true, command: shown });
+  }
+  if (app && process.platform === "win32" && /["&|<>^%!]/.test(app)) return Promise.resolve({ error: `the slicer "${app}" has a character Windows' start cannot take` });
+  return new Promise((resolve) => {
+    let err = "", done = false, t = null;
+    const end = (r) => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
+    // open and start hand the file over and stop at once, so their errors can be read; an app run directly, on Linux, keeps running
+    const quick = cmd === "open" || cmd === "cmd";
+    const child = spawn(cmd, args, { stdio: quick ? ["ignore", "ignore", "pipe"] : "ignore", detached: !quick, windowsHide: true });
+    if (quick) child.stderr.on("data", (c) => { err = (err + c).slice(-2000); });
+    child.on("error", (e) => end({ error: `could not run ${cmd}: ${e.message}` }));
+    child.on("exit", (code) => end(code ? { error: err.trim() || `${cmd} stopped with code ${code}` } : { ok: true, command: shown }));
+    t = setTimeout(() => { child.unref(); end({ ok: true, command: shown }); }, quick ? 10000 : 1500);
+  });
+}
+// a request the page made, from this machine, to this server by the name it was opened at; never one from another site
+function fromThisPage(req, port) {
+  const host = String(req.headers.host || "").toLowerCase(), origin = req.headers.origin;
+  return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+    && [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(host)
+    && (origin === undefined || origin === `http://${host}`);
+}
+function sendJSON(res, status, o) {
+  const body = JSON.stringify(o);
+  res.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "Cache-Control": "no-store" });
+  res.end(body);
+}
+// GET open?f=NAME says which app, for the button; POST open {"f": NAME, "print": NAME} opens that print's file in it
+function serveOpen(req, res, byName, slicer) {
+  if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "plynth opens files only for its own page, on this computer" });
+  if (req.method === "GET") {
+    const f = new URL(req.url, "http://x").searchParams.get("f"), folder = byName.get(f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${f}"` });
+    const app = slicerFor(folder, slicer);
+    return sendJSON(res, 200, { app, label: slicerLabel(app) });
+  }
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "GET or POST" });
+  if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJSON(res, 415, { error: "send JSON" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 4096) req.destroy(); });
+  req.on("end", async () => {
+    let q;
+    try { q = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "send JSON" }); }
+    const folder = q && byName.get(q.f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${q && q.f}"` });
+    const p = printFile(folder, q.print);
+    if (p.error) return sendJSON(res, p.status, { error: p.error });
+    const app = slicerFor(folder, slicer), r = await openFile(p.file, app);
+    sendJSON(res, r.error ? 500 : 200, { ...r, file: path.basename(p.file), app, label: slicerLabel(app) });
+  });
+}
+
+// the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Prints panel's
+// Open in slicer works, in the app opens.slicer names
+function makeServer(folders, onPost = null, opens = null) {
   const byName = new Map(folders.map((f) => [f.name, f.path]));
   const listing = JSON.stringify(folders);
   return http.createServer((req, res) => {
+    let where;
+    try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
+    if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
       req.on("data", (c) => { n += c.length; if (n < 256e6) chunks.push(c); });
@@ -152,91 +299,229 @@ function findBrowser() {
   const list = process.platform === "darwin" ? mac : process.platform === "win32" ? win : onPath;
   return list.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
-function shot(args) {
-  const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null };
+function browserOrFail(what) {
+  const browser = findBrowser();
+  if (!browser && process.env.PLYNTH_BROWSER) fail(`${what}: PLYNTH_BROWSER names ${process.env.PLYNTH_BROWSER}, and there is nothing there`);
+  if (!browser) fail(`${what} needs Chrome, Chromium, Edge or Brave, and found none in the usual places. `
+    + "Install one, or set PLYNTH_BROWSER to its path.");
+  return browser;
+}
+// open the page on the folder in a headless browser, with the query; the page POSTs back what it made, or what went
+// wrong, and onPost returns a result to finish with. Resolves with { ok } or { error }
+function drive({ folder, query, size, timeout, onPost }) {
+  const browser = browserOrFail(query.clashes !== undefined ? "clashes" : "shot");
+  return new Promise((resolve) => {
+    let child = null, result = null, profile = null, timer = null;
+    const finish = (r) => { if (!result) { result = r; if (child) child.kill(); else end(); } };
+    const server = makeServer([{ name: "model", path: folder }], (url, body) => {
+      if (url === "/shot-status") {
+        let e = "the page sent a status plynth could not read";
+        try { e = JSON.parse(body.toString()).error || "the page gave no picture"; } catch {}
+        finish({ error: e });
+      } else { const r = onPost(url, body); if (r) finish(r); }
+    });
+    function end() {
+      clearTimeout(timer); server.close();
+      if (profile) try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
+      resolve(result || { error: "the page sent nothing" });
+    }
+    server.listen(0, "127.0.0.1", () => {
+      const [w, h] = size.split("x");
+      const url = `http://127.0.0.1:${server.address().port}/?${new URLSearchParams({ f: "model", ...query })}`;
+      profile = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-shot-"));
+      child = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+        "--disable-extensions", "--mute-audio", "--hide-scrollbars", "--force-device-scale-factor=1",
+        `--window-size=${w},${h}`, url], { stdio: ["ignore", "ignore", "pipe"] });
+      let err = "";
+      child.stderr.on("data", (c) => { err = (err + c).slice(-4000); });
+      timer = setTimeout(() => finish({ error: `the page finished nothing in ${timeout / 1000} s` }), timeout);
+      child.on("error", (e) => { child = null; finish({ error: `could not start ${browser}: ${e.message}` }); });
+      child.on("exit", (code) => {
+        if (!result) result = { error: `the browser stopped (${code}) before the page finished` + (err ? `. It said:\n${err.trim()}` : "") };
+        end();
+      });
+    });
+  });
+}
+// the options shot and clashes share: an argument list read into o, with --hide and --show taking a list or several flags
+function readArgs(args, cmd, o, take) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i], [k, v] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, null];
-    const val = () => v ?? args[++i] ?? fail(`${k} needs a value`);
+    const val = () => v ?? args[++i] ?? fail(`${cmd}: ${k} needs a value`);
+    if (k === "--hide") o.hide.push(val());
+    else if (k === "--show") o.show.push(val());
+    else if (k === "--isolate") o.isolate = val();
+    else if (k === "-h" || k === "--help") { console.log(HELP); process.exit(0); }
+    else if (take(k, v, val)) continue;
+    else if (k.startsWith("-")) fail(`${cmd}: no option ${k}; ${CMD} --help lists them`);
+    else if (o.folder) fail(`${cmd}: one folder at a time`);
+    else o.folder = a;
+  }
+  if (!o.folder) fail(`${cmd}: which folder? ${CMD} ${cmd} FOLDER [options]`);
+  const folder = path.resolve(o.folder.replace(/^~(?=$|\/)/, os.homedir()));
+  if (!fs.existsSync(path.join(folder, "assembly.glb"))) fail(`${cmd}: no assembly.glb in ${o.folder}`);
+  return folder;
+}
+const STYLES = ["shaded", "edges", "hidden", "xray", "wireframe"];
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "motion";
+const ran = (r) => !r.error && r.status === 0;               // spawnSync: a missing command has no status, only an error
+const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }));
+
+async function shot(args) {
+  const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
+    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false };
+  const folder = readArgs(args, "shot", o, (k, v, val) => {
     if (k === "--view") o.view = val();
     else if (k === "--out") o.out = val();
     else if (k === "--size") o.size = val();
-    else if (k === "--isolate") o.isolate = val();
     else if (k === "--explode") o.explode = v ?? "";
     else if (k === "--ortho") o.ortho = true;
     else if (k === "--section") o.section = val();
-    else if (k === "-h" || k === "--help") { console.log(HELP); process.exit(0); }
-    else if (k.startsWith("-")) fail(`shot: no option ${k}; ${CMD} --help lists them`);
-    else if (o.folder) fail("shot: one folder at a time");
-    else o.folder = a;
-  }
-  if (!o.folder) fail(`shot: which folder? ${CMD} shot FOLDER [options]`);
+    else if (k === "--style") o.style = val();
+    else if (k === "--spread") o.spread = val();
+    else if (k === "--levels") o.levels = val();
+    else if (k === "--motion") o.motion = val();
+    else if (k === "--at") o.at = val();
+    else if (k === "--frames") o.frames = val();
+    else if (k === "--mp4") o.mp4 = true;
+    else return false;
+    return true;
+  });
   if (o.view !== null && !VIEWS.includes(o.view)) fail(`shot: --view is one of ${VIEWS.join(", ")}`);
   if (o.section !== null && !/^[xyz]=-?\d+(\.\d+)?$/i.test(o.section) && !/^face:./i.test(o.section))
     fail("shot: --section is x=, y= or z= and a number of mm, such as z=2, or face:NAME");
   const m = /^(\d+)x(\d+)$/.exec(o.size);
   if (!m || +m[1] < 100 || +m[2] < 100 || +m[1] > 8000 || +m[2] > 8000) fail("shot: --size is WIDTHxHEIGHT, such as 1600x1000");
   if (o.explode !== null && !/^\d*$/.test(o.explode)) fail("shot: --explode=N takes a number of levels");
-  const folder = path.resolve(o.folder.replace(/^~(?=$|\/)/, os.homedir()));
-  if (!fs.existsSync(path.join(folder, "assembly.glb"))) fail(`shot: no assembly.glb in ${o.folder}`);
-  const out = path.resolve(o.out || `plynth-${o.view || (o.section !== null ? "section" : "iso")}.png`);
-  const browser = findBrowser();
-  if (!browser && process.env.PLYNTH_BROWSER) fail(`shot: PLYNTH_BROWSER names ${process.env.PLYNTH_BROWSER}, and there is nothing there`);
-  if (!browser) fail("shot needs Chrome, Chromium, Edge or Brave, and found none in the usual places. "
-    + "Install one, or set PLYNTH_BROWSER to its path.");
+  if (o.style !== null && !STYLES.includes(o.style)) fail(`shot: --style is one of ${STYLES.join(", ")}`);
+  if (o.spread !== null && !(/^\d+(\.\d+)?$/.test(o.spread) && +o.spread <= 3)) fail("shot: --spread is how far, from 0 to 3 as on Explode's slider, such as 1.5");
+  if (o.levels !== null && !/^([1-9]\d*|all)$/i.test(o.levels)) fail("shot: --levels is a number of tree levels, or all");
+  if (o.levels !== null && o.explode !== null && o.explode !== "") fail("shot: give the levels once, as --levels or --explode=N");
+  const exploding = o.explode !== null || o.spread !== null || o.levels !== null;
+  if (o.motion !== null && exploding) fail("shot: a motion plays on the assembled model, so --motion does not go with --explode, --spread or --levels");
+  if (o.at !== null && o.motion === null) fail("shot: --at is a moment in a motion: give --motion NAME as well");
+  if (o.at !== null && o.frames !== null) fail("shot: --frames shows the whole motion; leave --at out");
+  const at = o.at === null ? null : /^(\d+(?:\.\d+)?)(ms|s|%)?$/i.exec(o.at);
+  if (o.at !== null && !at) fail("shot: --at is a time in the motion, in ms (500), seconds (0.5s) or as a share of it (50%)");
+  if (o.motion !== null && o.at === null && o.frames === null) fail("shot: --motion needs --at T for a moment, or --frames N for the whole of it");
+  if (o.frames !== null && !(/^\d+$/.test(o.frames) && +o.frames >= 2 && +o.frames <= 36)) fail("shot: --frames is how many moments, from 2 to 36");
+  if (o.frames !== null && !exploding && o.motion === null) fail("shot: --frames shows a transition: give --explode or --motion NAME as well");
+  if (o.mp4 && o.frames === null) fail("shot: --mp4 makes a film of the transition --frames shows: give --frames N as well");
+  if (o.mp4 && !hasFfmpeg()) fail("shot: --mp4 needs ffmpeg on the PATH, and there is none; leave --mp4 out for the picture alone");
+  const name = o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
+    : o.motion !== null ? `motion-${slug(o.motion)}` : o.view || (o.section !== null ? "section" : "iso");
+  const out = path.resolve(o.out || `plynth-${name}.png`), film = o.mp4 ? out.replace(/\.png$/i, "") + ".mp4" : null;
 
-  // the page draws the model and posts the picture back, or what went wrong; plynth writes it and closes the browser
-  let child = null, result = null, profile = null;
-  const finish = (r) => { if (!result) { result = r; if (child) child.kill(); else end(); } };
-  const server = makeServer([{ name: "model", path: folder }], (url, body) => {
-    if (url === "/shot.png") { fs.writeFileSync(out, body); finish({ ok: true }); }
-    else if (url === "/shot-status") {
-      let e = "the page sent a status plynth could not read";
-      try { e = JSON.parse(body.toString()).error || "the page gave no picture"; } catch {}
-      finish({ error: e });
-    }
-  });
-  function end() {
-    server.close();
-    if (profile) try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
-    if (!result || result.error) fail(`shot: ${result ? result.error : "no picture"}`);
-    console.log(out);
-    process.exit(0);
+  const q = { shot: "", size: `${m[1]}x${m[2]}` };
+  if (o.view) q.view = o.view;
+  if (o.section !== null) q.section = o.section;
+  if (exploding) q.explode = o.levels !== null ? (/^all$/i.test(o.levels) ? "" : o.levels) : o.explode ?? "";
+  if (o.spread !== null) q.spread = o.spread;
+  if (o.isolate) q.isolate = o.isolate;
+  if (o.hide.length) q.hide = o.hide.join(",");
+  if (o.show.length) q.show = o.show.join(",");
+  if (o.ortho) q.ortho = "";
+  if (o.style) q.style = o.style;
+  if (o.motion !== null) q.motion = o.motion;
+  if (at) q.at = at[2] === "%" ? at[1] + "%" : String(+at[1] * (/^s$/i.test(at[2] || "") ? 1000 : 1));
+  if (o.frames !== null) q.frames = o.frames;
+  if (film) q.mp4 = "";
+  // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
+  const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
+  let got = 0;
+  try { fs.unlinkSync(out); } catch {}
+  const r = await drive({ folder, query: q, size: `${m[1]}x${m[2]}`, timeout: film ? 600000 : 120000, onPost: (url, body) => {
+    const f = /^\/frame\/(\d{4})\.png$/.exec(url);
+    if (f && frames) { fs.writeFileSync(path.join(frames, f[1] + ".png"), body); got++; return null; }
+    if (url === "/shot.png") { fs.writeFileSync(out, body); return { ok: true }; }
+    return null;
+  } });
+  if (r.error) { if (frames) fs.rmSync(frames, { recursive: true, force: true }); fail(`shot: ${r.error}`); }
+  console.log(out);
+  if (!film) process.exit(0);
+  // 30 frames a second, held half a second at the start and a second at the end, so a person sees where it starts and ends
+  const vf = "scale=trunc(iw/2)*2:trunc(ih/2)*2,tpad=start_mode=clone:start_duration=0.5:stop_mode=clone:stop_duration=1";
+  const enc = (codec) => spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "30", "-i", path.join(frames, "%04d.png"), "-vf", vf,
+    ...codec, "-pix_fmt", "yuv420p", "-movflags", "+faststart", film], { encoding: "utf8" });
+  let e = enc(["-c:v", "libx264", "-crf", "20"]);
+  if (!ran(e)) e = enc(["-c:v", "mpeg4", "-q:v", "3"]);       // an ffmpeg built without x264
+  fs.rmSync(frames, { recursive: true, force: true });
+  if (!ran(e) || !got || !fs.existsSync(film))
+    fail(`shot: the picture is written, and ffmpeg could not make the film: ${(e.stderr || (e.error && e.error.message) || "no frames came").trim()}`);
+  console.log(film);
+  process.exit(0);
+}
+
+// ---------- plynth clashes: the Clashes panel's list, from the page's own check, run headless ----------
+async function clashes(args) {
+  const o = { folder: null, hide: [], show: [], isolate: null, json: false };
+  const folder = readArgs(args, "clashes", o, (k) => { if (k === "--json") { o.json = true; return true; } return false; });
+  const q = { clashes: "" };
+  if (o.isolate) q.isolate = o.isolate;
+  if (o.hide.length) q.hide = o.hide.join(",");
+  if (o.show.length) q.show = o.show.join(",");
+  let list = null;
+  const r = await drive({ folder, query: q, size: "800x600", timeout: 600000, onPost: (url, body) => {
+    if (url !== "/clashes.json") return null;
+    try { list = JSON.parse(body.toString()); return { ok: true }; } catch { return { error: "the page sent a list plynth could not read" }; }
+  } });
+  if (r.error) fail(`clashes: ${r.error}`);
+  if (o.json) { console.log(JSON.stringify(list, null, 1)); process.exit(0); }
+  const tol = `${list.tolerance_mm} mm`, check = list.pairs.filter((p) => p.status === "to check"), ok = list.pairs.filter((p) => p.status !== "to check");
+  const line = (p) => `  ${p.names}: ${p.status === "expected" ? `expected (${p.why || "marked"}), ` : ""}${p.depth}`
+    + (p.deepest_at ? `, deepest at x ${p.deepest_at[0].toFixed(2)}, y ${p.deepest_at[1].toFixed(2)}, z ${p.deepest_at[2].toFixed(2)}` : "");
+  if (!list.pairs.length) console.log(`No parts showing overlap by more than ${tol}.`);
+  else {
+    console.log(`${check.length ? `${check.length} clash${check.length > 1 ? "es" : ""} to check` : "Nothing to check"}`
+      + `${ok.length ? `, ${ok.length} expected` : ""}: parts overlapping by more than ${tol}`);
+    check.forEach((p) => console.log(line(p)));
+    ok.forEach((p) => console.log(line(p)));
   }
-  server.listen(0, "127.0.0.1", () => {
-    const q = new URLSearchParams({ f: "model", shot: "", size: `${m[1]}x${m[2]}` });
-    if (o.view) q.set("view", o.view);
-    if (o.section !== null) q.set("section", o.section);
-    if (o.explode !== null) q.set("explode", o.explode);
-    if (o.isolate) q.set("isolate", o.isolate);
-    if (o.ortho) q.set("ortho", "");
-    const url = `http://127.0.0.1:${server.address().port}/?${q}`;
-    profile = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-shot-"));
-    try { fs.unlinkSync(out); } catch {}
-    child = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-      "--disable-extensions", "--mute-audio", "--hide-scrollbars", "--force-device-scale-factor=1",
-      `--window-size=${m[1]},${m[2]}`, url], { stdio: ["ignore", "ignore", "pipe"] });
-    let err = "";
-    child.stderr.on("data", (c) => { err = (err + c).slice(-4000); });
-    const timer = setTimeout(() => finish({ error: "the page drew nothing in 120 s" }), 120000);
-    child.on("error", (e) => { clearTimeout(timer); child = null; finish({ error: `could not start ${browser}: ${e.message}` }); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (!result) result = { error: `the browser stopped (${code}) before the page drew anything` + (err ? `. It said:\n${err.trim()}` : "") };
-      end();
-    });
-  });
+  process.exit(0);
+}
+
+// --slicer NAME, or --slicer=NAME, taken out of args
+function slicerFlag(args) {
+  let slicer = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--slicer") { slicer = args[i + 1] || fail("--slicer needs the app's name"); args.splice(i--, 2); }
+    else if (args[i].startsWith("--slicer=")) { slicer = args[i].slice(9) || fail("--slicer needs the app's name"); args.splice(i--, 1); }
+  }
+  return slicer;
+}
+
+// ---------- plynth open: a print's file in the slicer, as the Prints panel's button does ----------
+async function openCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const slicer = slicerFlag(args);
+  if (args.some((a) => a.startsWith("-"))) fail(`open: no option ${args.find((a) => a.startsWith("-"))}; ${CMD} --help lists them`);
+  if (args.length < 1) fail(`open: which folder? ${CMD} open FOLDER PRINT`);
+  const folder = path.resolve(args[0].replace(/^~(?=$|\/)/, os.homedir()));
+  if (args.length < 2) {
+    const list = (readOptions(folder).prints || []).map((p) => p && p.name).filter(Boolean);
+    fail(`open: which print? ${list.length ? "The prints are: " + list.join(", ") : `viewer.json in ${args[0]} lists no prints`}`);
+  }
+  if (args.length > 2) fail("open: one print at a time");
+  const p = printFile(folder, args[1]);
+  if (p.error) fail(`open: ${p.error}`);
+  const app = slicerFor(folder, slicer), r = await openFile(p.file, app);
+  if (r.error) fail(`open: could not open ${path.basename(p.file)}: ${r.error}`);
+  if (!r.dry) console.log(`Opened ${path.basename(p.file)} in ${slicerLabel(app) || "the app this computer opens it with"}`);
 }
 
 function main() {
   let args = process.argv.slice(2);
   if (args[0] === "shot") return shot(args.slice(1));
+  if (args[0] === "clashes") return clashes(args.slice(1));
+  if (args[0] === "open") return openCli(args.slice(1));
   const noOpen = args.includes("--no-open");
   args = args.filter((a) => a !== "--no-open");
+  const slicer = slicerFlag(args);
   if (!args.length || args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(args.length ? 0 : 2); }
   const folders = foldersFrom(args);
   const port = parseInt(process.env.PORT || "8740", 10);
   const url = (name) => `http://localhost:${port}/?f=${encodeURIComponent(name)}`;
-  const server = makeServer(folders);
+  const server = makeServer(folders, null, { slicer });
 
   server.on("error", async (e) => {
     if (e.code !== "EADDRINUSE") fail(`cannot listen on port ${port}: ${e.message}`);
@@ -247,6 +532,7 @@ function main() {
       const next = await freePort(port + 1);
       fail(`port ${port} is busy with something else; port ${next} is free: PORT=${next} ${CMD} ...`);
     }
+    if (slicer) console.error(`${CMD}: a viewer already serves this folder, so --slicer is left as that one has it`);
     if (!noOpen) openBrowser(url(match.name));
     console.log(url(match.name));
   });

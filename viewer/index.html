@@ -209,6 +209,8 @@ input[type="number"] { font-family: var(--mono); }
 .list button { flex-direction: row; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px; text-align: left; }
 .list button span:last-child { font: var(--fs-s) var(--mono); color: var(--muted); white-space: nowrap; }
 .list .pair span:last-child { color: var(--measure); }        /* how deep: a measured number */
+/* Open in slicer: a small button under the print showing */
+.list button.sm { width: auto; justify-content: flex-start; gap: 6px; padding: 4px 10px; margin: 4px 0 6px 6px; line-height: 1.3; }
 .list button[aria-pressed="true"] span:last-child { color: inherit; }
 #clashPanel .crow { display: flex; flex-direction: column; padding: 2px 0; }
 #clashPanel .crow + .crow { border-top: 1px solid var(--line); }
@@ -395,9 +397,9 @@ const markOpen = (el) => opened.set(el, ++openSeq);
 // ---------- the project: which folder, and its options from viewer.json ----------
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
-let OUT = "./", opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
-// plynth shot opens the page with ?shot and the view, explode and isolate it wants
-const Q = new URLSearchParams(location.search), SHOT = Q.has("shot");
+let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
+// plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
+const Q = new URLSearchParams(location.search), SHOT = Q.has("shot") || Q.has("clashes");
 if (SHOT) document.documentElement.classList.add("shot");
 async function chooseFolder() {
   let folders = [];
@@ -405,7 +407,7 @@ async function chooseFolder() {
   const want = new URLSearchParams(location.search).get("f");
   const cur = folders.find((f) => f.name === want) || folders[0];
   if (!cur) return;
-  OUT = "f/" + encodeURIComponent(cur.name) + "/";
+  OUT = "f/" + encodeURIComponent(cur.name) + "/"; FOLDER = cur.name;
   const ver = $("ver");
   if (folders.length < 2) { ver.textContent = cur.name; return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
@@ -636,7 +638,7 @@ ready.then(() => Promise.all([
   setOff(opts.hidden || []); renderTree(); changed();
   setMode("edges"); applyLights(); view("home", false);
   $("loading").hidden = true;
-  if (SHOT) { shotReady(); return; }
+  if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
   const prints = fingerprints();
   if (!restoreAfterRebuild()) openFromAddress();
   compareBuild(prints);
@@ -666,37 +668,74 @@ function savePicture() {                       // "plynth-sofa-console-2026-12-0
   });
 }
 $("o-png").onclick = savePicture;
-// ---------- plynth shot: set the view from the address, draw, and send plynth the picture ----------
+// ---------- plynth shot and plynth clashes: set the model up from the address, then send plynth the picture or the list ----------
+// The same code as the screen's, run in a headless browser: what an agent sees is what a person would
 function shotStatus(error) {
   return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
 }
-const shotPicture = () => picture((b) => fetch("shot.png", { method: "POST", body: b }).catch(() => {}));
+const send = (url, body) => fetch(url, { method: "POST", body }).catch(() => {});
+const shotPicture = () => picture((b) => send("shot.png", b));
 // a part or group by its name in assembly.glb or its label, either case
 function named(want) {
   const all = [...nodes.values()]; want = want.toLowerCase();
   return all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
 }
+const noPart = (n) => `no part called "${n}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
 // ?view= is a standard view or a direction x,y,z towards the camera
 function viewDir(v) {
   if (/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(v || "")) return v.split(",").map(Number);
   return DIRS[{ iso: "home", underside: "bottom" }[v] || v];
 }
-function shotReady() {
-  let error = null;
+const STYLES = { shaded: "shaded", edges: "edges", hidden: "hidden", xray: "xray", wireframe: "wire" };
+// a motion in viewer.json by its label, either case, ready to pose: Play's own objects and timing
+function motionNamed(n) {
+  const m = motion.find((x) => String(x.label || "").toLowerCase() === n.toLowerCase());
+  return m && { ...m, objs: motionObjs(m), dur: m.frames[m.frames.length - 1][0] };
+}
+const smooth = (k) => k * k * (3 - 2 * k);           // the ease Play and explode move with
+async function shotReady() {
+  const list = (k) => Q.getAll(k).flatMap((v) => v.split(",")).map((s) => s.trim()).filter(Boolean);
+  // what shows: --show brings back a part viewer.json hides, and the groups it is in; --hide hides one; --isolate keeps one
+  for (const n of list("show")) { const r = named(n); if (!r) return shotStatus(noPart(n)); for (let x = r; x; x = x.parent) x.obj.visible = true; }
+  for (const n of list("hide")) { const r = named(n); if (!r) return shotStatus(noPart(n)); r.obj.visible = false; }
   if (Q.get("isolate")) {
     const r = named(Q.get("isolate"));
-    if (r) { isolated = r; isolate(r); } else error = `no part called "${Q.get("isolate")}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
+    if (!r) return shotStatus(noPart(Q.get("isolate")));
+    isolated = r; isolate(r);
+  }
+  changed();
+  if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
+    await runClashes();
+    send("clashes.json", JSON.stringify(clashReport()));
+    return;
   }
   const sz = /^(\d+)x(\d+)$/.exec(Q.get("size") || "");
   if (sz) {
     shotSize = [+sz[1], +sz[2]]; renderer.setPixelRatio(1); renderer.setSize(...shotSize, false);
     camera.aspect = shotSize[0] / shotSize[1]; camera.updateProjectionMatrix();
   }
-  if (Q.has("explode")) { const lv = Q.get("explode"); ex.lv = /^\d+$/.test(lv) ? +lv : 0; setExplode(true, false); }
+  if (Q.has("style")) { if (!STYLES[Q.get("style")]) return shotStatus(`--style is shaded, edges, hidden, xray or wireframe, not "${Q.get("style")}"`); setMode(STYLES[Q.get("style")]); }
   if (Q.has("ortho")) setOrtho(true);
+  // --motion NAME: a moment in one of Play's motions, ?at= in ms or as a share of it such as 50%; with --frames, all of it
+  let mo = null;
+  if (Q.has("motion")) {
+    mo = motionNamed(Q.get("motion"));
+    if (!mo) return shotStatus(motion.length ? `no motion called "${Q.get("motion")}"; the motions are: ${motion.map((m) => m.label).join(", ")}` : "viewer.json has no motions");
+    if (Q.has("at")) {
+      const at = Q.get("at"), pc = /^(\d+(?:\.\d+)?)%$/.exec(at), t = pc ? (mo.dur * +pc[1]) / 100 : +at;
+      poseAt(mo, Math.min(mo.dur, Math.max(0, t))); model.updateMatrixWorld(true); changed();
+    }
+  }
+  // --explode, all levels or N of them (?explode= is the levels, as --levels; empty or "all" is all); ?spread= how far
+  if (Q.has("explode")) {
+    const lv = Q.get("explode");
+    ex.lv = /^\d+$/.test(lv) && +lv < lvTop ? +lv : 0;
+    if (Q.has("spread")) ex.k = Math.min(3, Math.max(0, +Q.get("spread") || 0));      // 0 to 3, as the slider
+    setExplode(true, false);
+  }
   // --section x=10, y=-5 or z=2 cuts at that plane; face:NAME at the part's largest flat face, face:NAME=-2 2 mm into it
-  let look = null;
-  if (Q.has("section") && !error) {
+  let look = null, error = null;
+  if (Q.has("section")) {
     const S = Q.get("section"), m = /^([xyz])=(-?\d+(?:\.\d+)?)$/i.exec(S), f = /^face:(.+?)(?:=(-?\d+(?:\.\d+)?))?$/i.exec(S);
     if (m) { sec.on = true; sec.axis = m[1].toLowerCase(); sec.off = +m[2]; applySection(); }
     else if (f) {
@@ -714,9 +753,86 @@ function shotReady() {
     } else error = `--section is x=, y= or z= and a number, or face:NAME, not "${S}"`;
     if (sec.on) look = secPlane().a.toArray();              // straight at the cut, unless --view says otherwise
   }
-  aim(viewDir(Q.get("view")) || look || DIRS.home, false, visibleBox());
-  if (error) { shotStatus(error); return; }
+  if (error) return shotStatus(error);
+  const dir = viewDir(Q.get("view")) || look || DIRS.home;
+  if (Q.has("frames")) return frameSheet(Math.max(2, Math.min(36, +Q.get("frames") || 9)), mo, dir);
+  aim(dir, false, visibleBox());
   requestAnimationFrame(() => requestAnimationFrame(shotPicture));   // once two frames are drawn
+}
+// --frames N: N moments of the explode, or of a motion, in a grid on one picture an agent can read, each named by where
+// it is; with --mp4, every 30th of a second as well, for plynth to make a film of. The camera stays put, framed on
+// everything the parts pass through
+async function frameSheet(n, mo, dir) {
+  const k = ex.k, dur = mo ? mo.dur : 650;            // explode takes 650 ms, as on the screen
+  // the moment t of the way through, 0 to 1, and what it is called: a motion by its time; the explode by how far, in even
+  // steps on the sheet, and on the film eased in time as the screen moves it
+  const at = (t, film = false) => {
+    if (mo) { poseAt(mo, dur * t); model.updateMatrixWorld(true); return `${mo.label} · ${Math.round(dur * t)} ms`; }
+    const f = k * (film ? smooth(t) : t);
+    spread(f); model.updateMatrixWorld(true); return `Explode · ${f.toFixed(2)}×`;
+  };
+  // the corners of each body's box at moments through it: what the camera keeps in view
+  const box = new THREE.Box3(), pts = [], bb = new THREE.Box3();
+  for (let i = 0; i <= 24; i++) {
+    at(i / 24); box.union(visibleBox());
+    for (const r of nodes.values()) if (!r.kids.length && shownRec(r) && !bb.setFromObject(r.obj).isEmpty())
+      for (let c = 0; c < 8; c++) pts.push(new THREE.Vector3(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z));
+  }
+  // aim as the screen does, then close in until those corners fill nine tenths of the picture: Fit's sphere round a spread
+  // of parts leaves them small, and here the camera cannot follow them
+  const fill = () => {
+    aim(dir, false, box);
+    const q = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+    for (let it = 0; it < 6; it++) {
+      const c = viewCam(); camera.updateMatrixWorld(); c.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false;
+      for (const p of pts) {
+        if (q.copy(p).applyMatrix4(camera.matrixWorldInverse).z > -1e-3) behind = true;
+        q.copy(p).project(c); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+      }
+      const s = behind ? 1.5 : Math.max((x1 - x0) / 2, (y1 - y0) / 2) / 0.9;
+      const h = camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      right.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(behind ? 0 : ((x0 + x1) / 2) * h * camera.aspect);
+      up.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(behind ? 0 : ((y0 + y1) / 2) * h);
+      const target = controls.target.clone().add(right).add(up);
+      place({ pos: camera.position.clone().sub(controls.target).multiplyScalar(s).add(target), target });
+    }
+  };
+  const [W, H] = shotSize, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), cw = Math.floor(W / cols), ch = Math.floor(H / rows);
+  const size = (w, h) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); fill(); };
+  const draw = () => {                                 // as the page's own loop draws, with the view cube turned to match
+    controls.update(); const d = camera.position.distanceTo(controls.target);
+    camera.near = Math.max(0.05, d / 400); camera.far = d * 80; camera.updateProjectionMatrix(); cam = viewCam(); renderer.render(scene, cam);
+    cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2); cubeCam.lookAt(0, 0, 0);
+  };
+  const frames = (c) => new Promise((r) => c.toBlob(r, "image/png"));
+  if (Q.has("mp4")) {                                  // the film first, at the full size, each frame as the page would save it
+    size(W, H);
+    const F = Math.min(600, Math.max(2, Math.round((dur / 1000) * 30) + 1)), c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = W; c.height = H;
+    for (let i = 0; i < F; i++) {
+      at(i / (F - 1), true); draw(); cubeR.render(cubeScene, cubeCam);
+      g.drawImage(renderer.domElement, 0, 0); g.drawImage(cubeCanvas, W - 164, 4, 160, 160);
+      const r = await fetch(`frame/${String(i).padStart(4, "0")}.png`, { method: "POST", body: await frames(c) }).catch(() => null);
+      if (!r) return shotStatus("plynth stopped taking the film's frames");
+    }
+  }
+  size(cw, ch);
+  const c = document.createElement("canvas"), g = c.getContext("2d"), fs = Math.max(12, Math.round(ch / 24));
+  c.width = W; c.height = H; g.fillStyle = css("--stage"); g.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch, name = at(i / (n - 1));
+    draw(); g.drawImage(renderer.domElement, x, y);
+    g.font = `600 ${fs}px Inter, system-ui, sans-serif`;      // the moment, in a tag at the cell's top left
+    const tw = g.measureText(name).width, p = Math.round(fs * 0.5), th = Math.round(fs * 1.7);
+    g.fillStyle = css("--panel"); g.strokeStyle = css("--line"); g.lineWidth = 1;
+    g.beginPath(); g.roundRect(x + 8.5, y + 8.5, tw + 2 * p, th, 6); g.fill(); g.stroke();
+    g.fillStyle = css("--fg"); g.textBaseline = "middle"; g.fillText(name, x + 8.5 + p, y + 8.5 + th / 2);
+  }
+  g.strokeStyle = css("--line"); g.lineWidth = 2;               // the grid between the cells
+  for (let i = 1; i < cols; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, rows * ch); g.stroke(); }
+  for (let j = 1; j < rows; j++) { g.beginPath(); g.moveTo(0, j * ch); g.lineTo(cols * cw, j * ch); g.stroke(); }
+  send("shot.png", await frames(c));
 }
 // the page opened, not by plynth shot, with ?view=, ?zoom= (2 is twice as close), ?pan=x,y (moves the view's centre
 // right and up by those fractions of its height) or ?pick=, a part to pick; scripts/hero uses them. A reload after a
@@ -2168,7 +2284,7 @@ function showClashes(on) {
   const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
     const i = list.indexOf(c), r = document.createElement("div"), b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");
     const at = c.at ? `, deepest at ${xyz(model.worldToLocal(new THREE.Vector3(...c.at)), 2)}` : "";
-    const deep = c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing";
+    const deep = clashDepth(c);
     r.className = "crow" + (expected(c) ? " ok" : "");
     b.type = "button"; b.className = "pair"; b.setAttribute("aria-pressed", i === clash.iso);
     b.title = `${c.a.name} × ${c.b.name}: ${deep}${at}` + (c.json ? ". viewer.json's clash_ok allows it" : isMarked(c) ? ". Marked as expected in this browser" : "") + ". Click to show only these two";
@@ -2185,6 +2301,16 @@ function showClashes(on) {
   check.forEach(row);
   if (ok.length) { head("Expected"); ok.forEach(row); }
   if (ok.some((c) => !c.json)) say("Marked pairs are remembered by this browser only. Add the copied lines to viewer.json's clash_ok to keep them.");
+}
+// the list as plynth clashes gives an agent: each pair, how deep and where, in the model's mm, and whether it is to check
+// or expected; in a fresh headless browser nothing is marked, so expected is viewer.json's clash_ok
+const clashDepth = (c) => (c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing");
+function clashReport() {
+  const cent = (v) => Math.round(v * 100) / 100, check = toCheck(), ok = clash.pairs.filter(expected);
+  const one = (c) => ({ a: c.a.name, b: c.b.name, names: pairName(c), status: expected(c) ? "expected" : "to check",
+    ...(c.json ? { why: "viewer.json clash_ok" } : isMarked(c) ? { why: "marked as expected in this browser" } : {}),
+    depth: clashDepth(c), depth_mm: cent(c.depth), deepest_at: c.at ? model.worldToLocal(new THREE.Vector3(...c.at)).toArray().map(cent) : null });
+  return { tolerance_mm: CLASH_TOL, to_check: check.length, expected: ok.length, pairs: [...check, ...ok].map(one) };
 }
 function isolatePair(i) {
   if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
@@ -2279,9 +2405,34 @@ function showPrints(on) {                      // the list, in the Browser's pla
     n.textContent = printName(p); g.textContent = p.grams != null ? num(+p.grams, p.grams < 10 ? 1 : 0) + " g" : "";
     b.append(n, g); b.onclick = () => showPrint(p); body.append(b);
     if (p === printing && p.support) { const t = document.createElement("p"); t.textContent = "Support: " + p.support; body.append(t); }
+    if (p === printing && slicer) {
+      const o = document.createElement("button"), name = slicer.label;
+      o.type = "button"; o.className = "sm"; o.innerHTML = OPEN_ICON; o.append(name ? "Open in " + name : "Open in slicer");
+      o.title = `Open ${p.file} in ${name || "the app this computer opens it with"}`;
+      o.onclick = () => openInSlicer(p, o); body.append(o);
+    }
   }
 }
 printBtn.onclick = () => { closePops(); showPrints(printPanel.hidden); };
+// Open in slicer: plynth opens the print's file in the app --slicer or viewer.json's "slicer" names, or the system's own
+// for it, since a page cannot start an app. GET open says which app; with no plynth behind the page, there is no button
+const OPEN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+let slicer = null;
+if (!SHOT) ready.then(async () => {
+  if (!FOLDER) return;
+  try { const r = await fetch("open?f=" + encodeURIComponent(FOLDER), { cache: "no-store" }); if (r.ok) slicer = await r.json(); } catch {}
+  if (slicer && !printPanel.hidden) showPrints(true);
+});
+async function openInSlicer(p, b) {
+  const into = slicer.label ? " in " + slicer.label : "";
+  b.disabled = true;
+  let r;
+  try { r = await (await fetch("open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ f: FOLDER, print: p.name }) })).json(); }
+  catch { r = { error: "plynth is not running" }; }
+  b.disabled = false;
+  if (r.error) flash(`Could not open ${p.file}: ${r.error}`, 6000);
+  else flash((r.dry ? "Dry run: plynth would open " : "Opened ") + r.file + into, 2500);
+}
 
 // ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
 // a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts
