@@ -645,7 +645,8 @@ export function stockOf(f, reels) {
       text: `In stock: ${plural(live.length)}` + (known ? `, about ${g >= 1000 ? (Math.round(g / 100) / 10) + " kg" : Math.round(g) + " g"} left` : "") };
   }
   const shared = (r) => name && words(r.colour).split(" ").some((w) => w && name.split(" ").includes(w));
-  const near = same.filter((r) => !match.includes(r) && r.left !== 0 && (d(r) < NEAR || shared(r))).sort((a, b) => d(a) - d(b));
+  // the closest, to name and no more: single-colour reels of a near shade or sharing a colour word
+  const near = same.filter((r) => !match.includes(r) && r.left !== 0 && one(r) && (d(r) < NEAR || shared(r))).sort((a, b) => d(a) - d(b));
   const used = match.length ? `: ${plural(match.length)} used up` : "";
   if (near.length) return { status: "no match", reels: [], near: near.map((r) => r.id),
     text: "No match" + used + ". Closest: " + [...new Set(near.map((r) => `${r.colour} ${baseMaterial(r.material)}${r.brand ? ` (${r.brand})` : ""}`))].slice(0, 2).join(", ") };
