@@ -106,7 +106,9 @@ green says only "this is the next step".
   filament length, spool share) names the Bambu Studio version and the
   process; "Rough estimate" holds the same rows, written "about 1 h 40 min",
   until the slice is in, and says why it is not yet; "Project" (plate,
-  filament, slicer settings, note) names the files they come from. A figure
+  filament, slicer settings, note) names the files they come from; and
+  "Filament library" (stock) names the library's file, and shows only when
+  there is a library. A figure
   never sits outside its group, so nothing reads as the slicer's that is
   not. In a list a rough figure has a `~`.
 - **What is seen is what prints.** A part's filament colour is the project's;
@@ -140,10 +142,10 @@ list stays short.
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings and Help, under the view cube |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library and Help, under the view cube |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
-| List row | Words left, a number right | Clashes, Plates; a plate's parts under it, indented 16 px more |
+| List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
 
 A **chip** is the 10 px swatch inside a small button that names its colour:
 an axis on Flat, Front and Side, violet and slanted on Face. On the plate
@@ -155,6 +157,10 @@ filaments stays one line.
 **Settings** are a label in `--muted` over its control, full width, since a
 printer's or a process's name is long and the column narrow. A change is
 saved as it is made, with a line under them saying so; there is no Save.
+A reel's details in Filaments are the same: a label over each field, saved
+as it changes. A change to a reel someone else changed meanwhile, such as
+the agent, is not saved; the panel shows the reel as it now is and says
+so.
 
 **The Plates panel** totals its plates at the top, under the printer (its
 name, bed and how many filaments it holds at once), a row each for the
@@ -185,7 +191,11 @@ States, the same on every kind:
 The model fills the window. Panels float over it in three places, and
 nothing that stays open overlaps anything else that stays open:
 
-- **The left column:** the Browser, or Plates in its place, then Clashes.
+- **The left column:** the Browser, or Plates in its place, then Clashes,
+  then Filaments, the filament library. A reel picked in Filaments opens
+  its details under its row, as a plate's parts open under it, rather than
+  taking a place of its own: the library is a list that is edited, and
+  the plate card keeps the foot of the right column.
 - **The right column:** the view cube and its buttons, then Help, then the
   readout. In Plates, the plate card sits at its foot in the readout's
   place: the plate showing, or the part picked on it, its time, filament and
@@ -253,7 +263,7 @@ One icon per meaning, and one meaning per icon:
 | Icon | Means |
 |---|---|
 | × | Close a panel, or stop what it does (Section, Explode; the plate card lets go of the part picked, then goes back to the assembly) |
-| Bin | Delete. Nothing in Plynth deletes today; anything that does gets the bin, never the × |
+| Bin | Delete: Remove reel, in a reel's details in Filaments, which asks for a second click. Never the × |
 | Chevron | Fold or unfold: right when folded, down when open |
 | Camera | Save the view as an image |
 | ? in a circle | Help |
@@ -265,6 +275,7 @@ One icon per meaning, and one meaning per icon:
 | Two squares | Copy |
 | A printer: a box with a nozzle over a print on its bed | Open the plate in your slicer |
 | Cog | Project settings: the printer and its bed |
+| A spool: a reel side on, with its strand run off along the bottom | The filament library |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
 Plates) each mean their tool and appear nowhere else. The printer is boxed so

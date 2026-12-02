@@ -63,7 +63,7 @@ export function filamentOf(f) {
   const label = f.label || (material ? (colour ? `${colour} ${material}` : `${material}, colour not set`) : colour ? `${colour}, material not set` : "Filament not set");
   // two filaments the project tells apart only by their labels, such as a cap's colour and its icon's, stay apart; a
   // colour given only as #rrggbb is that shade, so two greens in two shades are two filaments, not one "green"
-  return { material, colour, hex, profile, label, fromModel: !!f.fromModel,
+  return { material, colour, hex, profile, label, fromModel: !!f.fromModel, nameFromHex: byHex || undefined,
     key: [material, byHex ? hex : colour, profile, colour ? "" : f.label].map((x) => String(x || "").toLowerCase()).join("|") };
 }
 // a filament with no colour takes the part's colour in the model, as the page draws it: what is seen is what prints
@@ -614,4 +614,36 @@ export function settingWords(s) {
     else out.push([k.replace(/_/g, " "), typeof v === "object" ? JSON.stringify(v) : String(v)]);
   }
   return out;
+}
+
+// ---------- the filament library: whether a filament is on a reel the person owns ----------
+// A reel matches on its material (PLA+ is PLA) and its colour: the same name, or a shade within 5 in CIELAB, about
+// twice the least the eye tells apart. A reel of several colours matches only by name. Anything nearer than that is
+// "No match", with the closest named, never a guess. A colour the project gave only as #rrggbb matches by its shade alone. {status: "in stock" | "not in stock" | "no match", reels, near, text}
+// or null for a filament not yet said (no colour, or not agreed)
+const MATERIAL = /\b(PLA-CF|PETG-CF|PA-CF|PA6-CF|PLA|PETG|PET|ABS|ASA|TPU|PC|PA|PVA|HIPS)\b/i;
+export const baseMaterial = (m) => { const x = MATERIAL.exec(String(m || "")); return x ? x[1].toUpperCase() : String(m || "").trim().toUpperCase() || null; };
+const words = (c) => String(c || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+export const CLOSE = 5, NEAR = 20;
+export function stockOf(f, reels) {
+  if (!f || f.agreed === false || !f.material || !f.colour) return null;
+  // a colour given only as #rrggbb has a name Plynth gave it, the nearest word, which is no basis for a match: its shade is
+  const mat = baseMaterial(f.material), name = f.nameFromHex ? "" : words(f.colour), hx = f.hex || colourHex(f.colour);
+  const same = (reels || []).filter((r) => r && baseMaterial(r.material) === mat);
+  const one = (r) => typeof r.hex === "string" && /^#[0-9a-f]{6}$/i.test(r.hex);
+  const d = (r) => (one(r) && hx ? colourDistance(hx, r.hex) : Infinity);
+  const match = same.filter((r) => (name && words(r.colour) === name) || d(r) < CLOSE);
+  const live = match.filter((r) => r.left !== 0);
+  const plural = (n) => `${n} reel${n === 1 ? "" : "s"}`;
+  if (live.length) {
+    const known = live.every((r) => Number.isFinite(r.left)), g = live.reduce((a, r) => a + ((r.left || 0) / 100) * (r.weight || 1000), 0);
+    return { status: "in stock", reels: live.map((r) => r.id), near: [],
+      text: `In stock: ${plural(live.length)}` + (known ? `, about ${g >= 1000 ? (Math.round(g / 100) / 10) + " kg" : Math.round(g) + " g"} left` : "") };
+  }
+  const shared = (r) => name && words(r.colour).split(" ").some((w) => w && name.split(" ").includes(w));
+  const near = same.filter((r) => !match.includes(r) && r.left !== 0 && (d(r) < NEAR || shared(r))).sort((a, b) => d(a) - d(b));
+  const used = match.length ? `: ${plural(match.length)} used up` : "";
+  if (near.length) return { status: "no match", reels: [], near: near.map((r) => r.id),
+    text: "No match" + used + ". Closest: " + [...new Set(near.map((r) => `${r.colour} ${baseMaterial(r.material)}${r.brand ? ` (${r.brand})` : ""}`))].slice(0, 2).join(", ") };
+  return { status: "not in stock", reels: [], near: [], text: "Not in stock" + used };
 }

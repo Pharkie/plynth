@@ -21,6 +21,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
     ${CMD} settings FOLDER [KEY=VALUE ...]   # the project's settings: printer, bed and so on
     ${CMD} open FOLDER PLATE          # open a plate (or one print's file) in the slicer
+    ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
@@ -54,6 +55,19 @@ Open button does the same. With PLYNTH_OPEN_DRYRUN=1 set, plynth says what
 it would run and opens nothing. --slicer is the app's name: on a Mac, as in
 /Applications, such as BambuStudio for Bambu Studio; elsewhere, a command or
 a program's path.
+
+filaments lists the filament library, the reels you own: one file for
+every project, ~/.config/plynth/filaments.json (under XDG_CONFIG_HOME if
+set, %APPDATA% on Windows, or the file PLYNTH_FILAMENTS names). The
+Filaments panel edits the same file, and so may an agent, directly or so:
+
+    ${CMD} filaments set ID left=40 notes="Nearly out"
+    ${CMD} filaments add material=PETG colour=Black hex=#1A1A1A brand=Acme
+    ${CMD} filaments remove ID
+    ${CMD} filaments --import ORDERS.json   # add the reels a list of orders
+                                            # brought, once each; left unknown
+
+The Plates card says whether each plate's filament is in it.
 
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
@@ -335,6 +349,30 @@ function settingsReport(folder) {
     process: s.process, plate_type: s.plate_type, filaments: s.filaments, filament_slots: s.filament_slots, slicer: slicerFor(folder, null) }, choices: P.choices(folder) };
 }
 
+// GET filaments: the filament library, as plynth filaments --json gives it. POST filaments {op, id, set | reel, stamp}:
+// a change from the Filaments panel, refused if the file changed since the page read it (stamp)
+let lib = null;
+const library = () => lib || (lib = require(path.join(__dirname, "..", "lib", "filaments.js")));
+function libraryReport() {
+  const L = library().read(), { extra, ...out } = L;
+  return out;
+}
+function serveFilaments(req, res) {
+  if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "plynth answers only its own page, on this computer" });
+  if (req.method === "GET") return sendJSON(res, 200, libraryReport());
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "GET or POST" });
+  if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJSON(res, 415, { error: "send JSON" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 65536) req.destroy(); });
+  req.on("end", () => {
+    let q; try { q = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "send JSON" }); }
+    let r; try { r = library().edit(q || {}); } catch (e) { return sendJSON(res, 500, { error: e.message }); }
+    if (r.error) return sendJSON(res, r.status || 400, { error: r.error, library: r.library ? libraryReport() : undefined });
+    const { extra, ...out } = r;
+    sendJSON(res, 200, out);
+  });
+}
+
 // the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Plates panel's
 // Open in slicer, the plates and the settings work, in the app opens.slicer names
 function makeServer(folders, onPost = null, opens = null) {
@@ -345,6 +383,7 @@ function makeServer(folders, onPost = null, opens = null) {
     try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
     if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (opens && (where === "/plates" || where === "/settings")) return servePlates(req, res, byName, new URL(req.url, "http://x"));
+    if (opens && where === "/filaments") return serveFilaments(req, res);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
       req.on("data", (c) => { n += c.length; if (n < 256e6) chunks.push(c); });
@@ -610,6 +649,7 @@ async function platesCli(args) {
     const fl = pl.filaments.map((f) => f.label), fil = fl.length < 3 ? fl.join(" and ") : fl.slice(0, -1).join(", ") + " and " + fl[fl.length - 1];
     console.log(`\n${pl.name}${pl.test ? " (print test)" : ""}${fil && !pl.name.startsWith(fil) ? ": " + fil : ""}${line(pl.slice, pl.estimate)}`);
     if (pl.why_separate && pl.why_separate.why !== "test") console.log(`  ${pl.why_separate.text}${pl.why_separate.fits_on ? `: it would fit on ${pl.why_separate.fits_on}` : ""}`);
+    for (const f of pl.filaments) if (f.stock) console.log(`  ${pl.filaments.length > 1 ? f.label + ": " : ""}${f.stock.text} (filament library)`);
     for (const [k, v] of pm.settingWords(pl.settings)) console.log(`  ${k}: ${v}`);
     for (const x of pl.parts) {
       const own = pm.settingWords(x.settings).map(([k, v]) => `${k.toLowerCase()} ${v}`).join("; ");
@@ -646,6 +686,54 @@ async function settingsCli(args) {
   process.exit(0);
 }
 
+// ---------- plynth filaments: the filament library, as the Filaments panel shows and edits it ----------
+async function filamentsCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const L = library(), json = args.includes("--json");
+  args = args.filter((a) => a !== "--json");
+  const pairs = (list) => {
+    const o = {};
+    for (const a of list) {
+      const eq = a.indexOf("=");
+      if (eq < 1) fail(`filaments: ${a}: give KEY=VALUE, such as left=40`);
+      const v = a.slice(eq + 1);
+      o[a.slice(0, eq)] = v === "" ? null : /^-?\d+(\.\d+)?$/.test(v) ? +v : /^\[/.test(v) ? (() => { try { return JSON.parse(v); } catch { return v; } })() : v;
+    }
+    return o;
+  };
+  const done = (r) => { if (r.error) fail(`filaments: ${r.error}`); return r; };
+  if (args[0] === "--import") {
+    if (!args[1]) fail("filaments: --import FILE: which file?");
+    const r = done(L.importFile(path.resolve(args[1].replace(/^~(?=$|\/)/, os.homedir()))));
+    console.log(`${r.added} reel${r.added === 1 ? "" : "s"} added to ${tilde(r.file)}` + (r.had ? `; ${r.had} there already` : "") + (r.bad ? `; ${r.bad} not understood` : ""));
+    if (!json) process.exit(0);
+  } else if (args[0] === "set") {
+    if (!args[1]) fail("filaments: set ID KEY=VALUE ...: which reel?");
+    done(L.edit({ op: "set", id: args[1], set: pairs(args.slice(2)) }));
+  } else if (args[0] === "add") {
+    const r = done(L.edit({ op: "add", reel: pairs(args.slice(1)) }));
+    console.log(`Added ${r.added}`);
+  } else if (args[0] === "remove") {
+    if (!args[1]) fail("filaments: remove ID: which reel?");
+    done(L.edit({ op: "remove", id: args[1] }));
+    console.log(`Removed ${args[1]}`);
+  } else if (args.length) fail(`filaments: ${args[0]}? ${CMD} --help lists what it takes`);
+  const r = libraryReport();
+  if (json) { console.log(JSON.stringify(r, null, 1)); process.exit(0); }
+  if (r.error) fail(`filaments: ${r.error}`);
+  console.log(`${tilde(r.file)}${r.exists ? "" : " (none yet: the Filaments panel, plynth filaments add or --import makes it)"}: ${r.reels.length} reel${r.reels.length === 1 ? "" : "s"}`);
+  const groups = new Map();
+  for (const x of r.reels) { const m = (x.material || "Material not set").toUpperCase(); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(x); }
+  const money = (x) => (Number.isFinite(x.price) ? `${x.currency ? x.currency + " " : ""}${x.price.toFixed(2)}` : null);
+  for (const [m, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    console.log(`\n${m}`);
+    for (const x of list.sort((a, b) => String(a.colour || "").localeCompare(String(b.colour || ""))))
+      console.log(`  ${x.id}  ${x.colour || "colour not set"}${x.brand || x.product ? ", " + [x.brand, x.product].filter(Boolean).join(" ") : ""}: `
+        + [x.left == null ? "left not recorded" : `${x.left}% left`, money(x), x.bought ? "bought " + x.bought : null].filter(Boolean).join(", "));
+  }
+  process.exit(0);
+}
+
 // ---------- plynth open: a plate's 3MF, or a print's file, in the slicer, as the Plates panel's button does ----------
 async function openCli(args) {
   if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
@@ -673,6 +761,7 @@ function main() {
   if (args[0] === "open") return openCli(args.slice(1));
   if (args[0] === "plates") return platesCli(args.slice(1));
   if (args[0] === "settings") return settingsCli(args.slice(1));
+  if (args[0] === "filaments") return filamentsCli(args.slice(1));
   const noOpen = args.includes("--no-open");
   args = args.filter((a) => a !== "--no-open");
   const slicer = slicerFlag(args);

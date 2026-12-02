@@ -254,11 +254,11 @@ input[type="number"] { font-family: var(--mono); }
 #platePanel .list button.part { padding-left: 22px; }
 /* a plate's row: its filaments' swatches before its name, and under it, muted, why it is a plate of its own where it
    would otherwise fit on one before it. More than four filaments: three swatches and how many more */
-#platePanel .list .pm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-#platePanel .list .pt { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#platePanel .list .pt > span:last-child { overflow-wrap: anywhere; }
-#platePanel .list .why { color: var(--muted); font-size: var(--fs-s); line-height: 1.4; margin-top: 1px; }
-#platePanel .list button[aria-pressed="true"] .why { color: inherit; }
+.list .pm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.list .pt { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.list .pt > span:last-child { overflow-wrap: anywhere; }
+.list .why { color: var(--muted); font-size: var(--fs-s); line-height: 1.4; margin-top: 1px; }
+.list button[aria-pressed="true"] .why { color: inherit; }
 .sws { display: inline-flex; gap: 2px; flex: none; align-items: center; }
 .sws .sw { width: 10px; height: 10px; border-radius: var(--r-chip); border: 1px solid var(--line); box-sizing: border-box; flex: none; }
 .sws .sw.none { background: repeating-linear-gradient(135deg, var(--panel-2) 0 2px, var(--line) 2px 3px); }
@@ -268,6 +268,30 @@ input[type="number"] { font-family: var(--mono); }
 #platePanel .list .off span { display: block; }
 #platePanel .list .off span:last-child { color: var(--muted); }
 
+/* the filament library: the reels a person owns, by material; a reel picked opens its details under it, each saved as
+   it is changed. Pinned under the title: how many reels, what they cost, and Add a reel */
+#filPanel { padding: 8px; }
+#f-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: -2px 6px 6px; }
+#f-sum { color: var(--muted); }
+#f-sum .n { font: var(--fs-s) var(--mono); }
+#f-said { margin: 6px 6px 0; color: var(--muted); overflow-wrap: anywhere; }
+#f-said:empty { display: none; }
+#filPanel .list .reel > span:last-child { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#filPanel .list .reel.out .pt > span:last-child { color: var(--muted); }
+#filPanel .list button[aria-pressed="true"].reel.out .pt > span:last-child { color: inherit; }
+#filPanel .list p { margin: 2px 6px 8px; }
+#filPanel .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0 6px 12px 22px; }
+#filPanel .form label { color: var(--muted); margin-top: 6px; }
+#filPanel .form .hint { color: var(--muted); font-size: var(--fs-s); }
+#filPanel .form .pair { display: flex; align-items: center; gap: 6px; }
+#filPanel .form .pair input:first-child { flex: 1; min-width: 0; }
+#filPanel .form .pair input + input { width: 64px; }
+#filPanel .form select { width: 100%; min-width: 0; }
+#filPanel .form a { color: var(--accent); font-size: var(--fs-s); justify-self: start; padding: 2px 0; }
+#filPanel .form button.sm { justify-self: start; width: auto; justify-content: center; margin-top: 12px; }
+#setPanel input[type="text"], #filPanel input[type="text"], #filPanel input[type="date"], #filPanel input[type="number"] { box-sizing: border-box; height: var(--hit);
+  font: var(--fs) var(--font); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 0 6px; width: 100%; min-width: 0; }
+#filPanel input[type="number"] { font-family: var(--mono); }
 /* the readout: the picked part, or what Measure picked */
 #readout { padding: 8px; font-family: var(--mono); }
 #readout .h { font-family: var(--font); color: var(--muted); margin: 0 6px; }
@@ -303,8 +327,7 @@ input[type="number"] { font-family: var(--mono); }
 #setPanel label { color: var(--muted); margin-top: 6px; }
 #setPanel .hint { color: var(--muted); font-size: var(--fs-s); }
 #setPanel select, #setPanel input[type="text"] { width: 100%; min-width: 0; }
-#setPanel input[type="text"] { box-sizing: border-box; height: var(--hit); font: var(--fs) var(--font); color: var(--fg); background: var(--panel-2);
-  border: 1px solid var(--line); border-radius: var(--r-btn); padding: 0 6px; }
+
 #setPanel .pair { display: flex; align-items: center; gap: 6px; }
 #setPanel .pair input { width: 70px; }
 #setPanel .h2 { grid-column: 1 / -1; margin: 8px 0 0; }
@@ -347,6 +370,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
   <button id="b-redo" class="panel" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
   <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="b-set" class="panel" type="button" aria-label="Project settings" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="b-fil" class="panel" type="button" aria-label="Filament library" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg></button>
   <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
 </div>
 
@@ -362,6 +386,11 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </section>
 <section id="clashPanel" class="panel" aria-label="Clashes" hidden>
   <div class="ph"><h2 id="c-title">Clashes</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="list scroll"></div>
+</section>
+<section id="filPanel" class="panel" aria-label="Filament library" hidden>
+  <div class="ph"><h2 id="f-title">Filaments</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="f-head"><div id="f-sum"></div><button id="f-add" class="sm" type="button" title="Add a reel to the library, then fill in its details">Add a reel</button></div>
+  <div class="list scroll" id="f-list"></div><div id="f-said" role="status"></div>
 </section>
 </div>
 
@@ -2772,6 +2801,14 @@ function showCard() {
   if (!x && pl.warnings.length) fact(dl, "Warnings", pl.warnings, "warn");
   if (x ? x.note : pl.note) fact(dl, "Note", x ? x.note : pl.note, "muted");
   note(rep.settings_file ? "From viewer.json and plynth.json" : "From viewer.json");
+  // whether the filament is on a reel the person owns: the filament library's, for every project
+  const withStock = fs.filter((f) => f.stock);
+  if (rep.library && rep.library.exists && withStock.length) {
+    const ls = group("Filament library");
+    fact(ls, "Stock", withStock.map((f) => (fs.length > 1 ? `${f.label}: ${f.stock.text.replace(/^./, (c) => c.toLowerCase())}` : f.stock.text)),
+      "");
+    note("From " + rep.library.file.replace(/^\/(Users|home)\/[^/]+/, "~"));
+  }
   const name = slicer && slicer.label;
   openBtn.hidden = !slicer || !pl.file;
   $("pc-open-lb").textContent = name ? "Open in " + name : "Open in slicer";
@@ -2881,6 +2918,157 @@ async function save(set) {
 }
 setBtn.onclick = () => showSettings(setPanel.hidden);
 
+// ---------- the filament library: the reels the person owns, one file for every project, which the agent edits too ----------
+// plynth reads and writes it (GET and POST filaments); each change carries the stamp of the library it was made
+// against, so a library the agent changed meanwhile is shown again rather than overwritten
+const filBtn = $("b-fil"), filPanel = $("filPanel");
+let lib = null, reelOn = null, removing = null;
+async function fetchLibrary() {
+  try { const r = await fetch("filaments", { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; }
+}
+if (!SHOT) ready.then(async () => { if (!FOLDER) return; lib = await fetchLibrary(); filBtn.hidden = !lib; });
+const money = (x) => {
+  if (!Number.isFinite(x.price)) return "";
+  try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: x.currency || "GBP" }).format(x.price); } catch { return x.price.toFixed(2); }
+};
+const baseMat = (m) => PL.baseMaterial(m) || "Material not set";
+// while it is open, the library is read again every few seconds, so a change the agent makes to the file shows; not
+// while a field in it is being typed in, which the next read would undo
+let libPoll = null;
+async function showFilaments(on) {
+  filPanel.hidden = !on; filBtn.setAttribute("aria-pressed", on);
+  clearTimeout(libPoll);
+  if (!on) { reelOn = null; return; }
+  renderLibrary();
+  const again = async () => {
+    if (filPanel.hidden) return;
+    if (!document.hidden && !filPanel.contains(document.activeElement && document.activeElement.matches("input") ? document.activeElement : null)) {
+      const got = await fetchLibrary();
+      if (got && (!lib || got.stamp !== lib.stamp)) { lib = got; renderLibrary(); }
+    }
+    libPoll = setTimeout(again, 4000);
+  };
+  again();
+}
+function renderLibrary() {
+  const body = $("f-list"), keep = body.scrollTop; body.textContent = "";
+  if (!lib) { const p = document.createElement("p"); p.textContent = "Reading the library…"; body.append(p); return; }
+  const reels = lib.reels || [], home = /^\/(Users|home)\/[^/]+/;
+  $("f-title").textContent = `Filaments · ${reels.length}`;
+  const sum = $("f-sum"); sum.textContent = "";
+  const known = reels.filter((r) => Number.isFinite(r.price)), cur = new Set(known.map((r) => r.currency || "GBP"));
+  sum.append(`${reels.length} reel${reels.length === 1 ? "" : "s"}`);
+  if (known.length && cur.size === 1) { const n = document.createElement("span"); n.className = "n"; n.textContent = " · " + money({ price: known.reduce((a, r) => a + r.price, 0), currency: [...cur][0] }); sum.append(n); }
+  sum.title = `The reels you own, in ${lib.file.replace(home, "~")}, which every project reads. An agent can edit it too, or use plynth filaments`;
+  if (lib.error) { const p = document.createElement("p"); p.textContent = lib.error; body.append(p); return; }
+  if (!reels.length) {
+    const p = document.createElement("p");
+    p.textContent = lib.exists ? "No reels in the library yet." : `No library yet. Add a reel here, or ask your agent to fill ${lib.file.replace(home, "~")}.`;
+    body.append(p); return;
+  }
+  const groups = new Map();
+  for (const r of reels) { const m = baseMat(r.material); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(r); }
+  for (const [m, list] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    const h = document.createElement("h2"); h.textContent = `${m} · ${list.length}`; body.append(h);
+    for (const r of list.sort((a, b) => String(a.colour || "").localeCompare(String(b.colour || "")) || String(a.bought || "").localeCompare(String(b.bought || "")))) {
+      const b = document.createElement("button"), pm = document.createElement("span"), pt = document.createElement("span"), nm = document.createElement("span");
+      const by = document.createElement("span"), n = document.createElement("span"), l = document.createElement("span"), pr = document.createElement("span");
+      b.type = "button"; b.className = "reel" + (r.left === 0 ? " out" : ""); b.setAttribute("aria-pressed", reelOn === r.id);
+      pm.className = "pm"; pt.className = "pt"; by.className = "why";
+      const g = document.createElement("span"); g.className = "sws"; g.setAttribute("aria-hidden", "true"); g.append(swatch(r.hex, r.pattern));
+      nm.textContent = r.colour || "Colour not set";
+      by.textContent = [r.brand, r.product].filter(Boolean).join(" · ") || (r.material && r.material !== m ? r.material : "");
+      pt.append(g, nm); pm.append(pt); if (by.textContent) pm.append(by);
+      l.textContent = r.left == null ? "–" : `${r.left}%`; pr.textContent = money(r);
+      n.append(l); if (pr.textContent) n.append(pr);
+      b.title = `${r.colour || "Colour not set"} ${m}` + (r.brand ? `, ${r.brand}` : "") + ": " + (r.left == null ? "amount left not recorded" : r.left === 0 ? "used up" : `${r.left}% left`)
+        + (r.bought ? `, bought ${r.bought}` : "") + (reelOn === r.id ? ". Click to close" : ". Click for its details");
+      b.append(pm, n); b.onclick = () => { reelOn = reelOn === r.id ? null : r.id; removing = null; renderLibrary(); };
+      body.append(b);
+      if (reelOn === r.id) body.append(reelForm(r));
+    }
+  }
+  body.scrollTop = keep;
+}
+// a reel's details, each saved as it is changed
+function reelForm(r) {
+  const f = document.createElement("div"), id = (k) => `f-${k}`;
+  f.className = "form";
+  const row = (label, el, key) => { const l = document.createElement("label"); el.id = el.id || id(key); l.htmlFor = el.id; l.textContent = label; f.append(l, el); return el; };
+  const input = (type, key, value, extra = {}) => {
+    const i = document.createElement("input"); i.type = type; i.value = value ?? ""; Object.assign(i, extra);
+    i.onchange = () => setReel(r.id, { [key]: i.value.trim() === "" ? null : type === "number" ? +i.value : i.value.trim() });
+    return i;
+  };
+  row("Amount left (%)", input("number", "left", r.left, { min: 0, max: 100, step: 5, placeholder: "Not recorded" }), "left");
+  row("Colour name", input("text", "colour", r.colour), "colour");
+  row("Colour code", input("text", "hex", [].concat(r.hex || []).join(", "), { placeholder: "#1A1A1A, or several for a reel of more than one" }), "hex");
+  if (Array.isArray(r.hex) && r.hex.length > 1) {          // a reel of several colours: side by side, or fading along it
+    const sel = document.createElement("select");
+    sel.add(new Option("Side by side, as a tri-colour silk", "bands", false, r.pattern !== "gradient"));
+    sel.add(new Option("Fading along the reel", "gradient", false, r.pattern === "gradient"));
+    sel.onchange = () => setReel(r.id, { pattern: sel.value });
+    row("Colours on the reel", sel, "pattern");
+  }
+  row("Material", input("text", "material", r.material, { placeholder: "PLA, PETG…" }), "material");
+  row("Brand", input("text", "brand", r.brand), "brand");
+  row("Product", input("text", "product", r.product), "product");
+  const price = document.createElement("div"); price.className = "pair";
+  const pv = input("number", "price", r.price, { min: 0, step: 0.01 }), pc = input("text", "currency", r.currency, { placeholder: "GBP", maxLength: 3 });
+  pv.setAttribute("aria-label", "Price"); pc.setAttribute("aria-label", "Currency"); pv.id = id("price");
+  price.append(pv, pc); row("Price", price, "pricepair").previousSibling.htmlFor = pv.id;
+  row("Date bought", input("date", "bought", r.bought), "bought");
+  row("Link", input("text", "link", r.link, { placeholder: "https://…" }), "link");
+  if (r.link && /^https?:\/\//i.test(r.link)) {
+    const a = document.createElement("a"); a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Open the link";
+    a.title = r.link; f.append(a);
+  }
+  row("Filament when new (g)", input("number", "weight", r.weight, { min: 1, step: 50, placeholder: "1000" }), "weight");
+  row("Notes", input("text", "notes", r.notes), "notes");
+  const hint = (t) => { const h = document.createElement("div"); h.className = "hint"; h.textContent = t; f.append(h); };
+  if (r.source) hint("From " + r.source);
+  // anything else the file holds for it, written by an agent or by hand, shown as it is
+  const own = new Set(["id", "material", "colour", "hex", "pattern", "brand", "product", "price", "currency", "link", "bought", "left", "weight", "notes", "source"]);
+  for (const [k, v] of Object.entries(r)) if (!own.has(k) && v != null) hint(`${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`);
+  const del = document.createElement("button"); del.type = "button"; del.className = "sm";
+  del.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  del.append(removing === r.id ? "Click again to remove" : "Remove reel");
+  del.title = "Take this reel out of the library";
+  del.onclick = () => {
+    if (removing !== r.id) { removing = r.id; renderLibrary(); setTimeout(() => { if (removing === r.id) { removing = null; renderLibrary(); } }, 4000); return; }
+    removing = null; changeLibrary({ op: "remove", id: r.id }, "Removed");
+  };
+  f.append(del);
+  return f;
+}
+const setReel = (id, set) => changeLibrary({ op: "set", id, set }, "Saved");
+async function changeLibrary(q, said) {
+  $("f-said").textContent = "Saving…";
+  let r;
+  const was = q.id && lib && (lib.reels || []).find((x) => x.id === q.id);
+  try { r = await (await fetch("filaments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...q, was, stamp: lib && lib.stamp }) })).json(); }
+  catch { r = { error: "plynth is not running" }; }
+  if (r.error) {
+    if (r.library) { lib = r.library; renderLibrary(); $("f-said").textContent = "Not saved: this reel was changed elsewhere meanwhile, so here it is as it is now. Make the change again."; }
+    else $("f-said").textContent = "Not saved: " + r.error;
+    return null;
+  }
+  lib = r;
+  if (r.removed && reelOn === r.removed) reelOn = null;
+  if (r.added) reelOn = r.added;
+  renderLibrary();
+  $("f-said").textContent = said;
+  if (!platePanel.hidden) refreshPlates();
+  return r;
+}
+$("f-add").onclick = async () => {
+  const mats = (lib && lib.reels || []).map((x) => baseMat(x.material)).filter((m) => m !== "Material not set");
+  const common = mats.sort((a, b) => mats.filter((x) => x === b).length - mats.filter((x) => x === a).length)[0] || "PLA";
+  const r = await changeLibrary({ op: "add", reel: { material: common, colour: "New reel", left: 100, bought: new Date().toISOString().slice(0, 10) } }, "Added: fill in its details");
+  if (r && r.added) { const c = $("f-colour"); if (c) { c.scrollIntoView({ block: "nearest" }); c.focus(); c.select(); } }
+};
+filBtn.onclick = () => showFilaments(filPanel.hidden);
+
 // ---------- overflow: a scrolling body fades at the edge where there is more, as it scrolls, grows or is resized ----------
 function cue(el) {
   el.classList.toggle("more-up", el.scrollTop > 1);
@@ -2904,6 +3092,7 @@ const CLOSE = new Map([
   [platePanel, () => showPlates(false)],
   [plateCard, () => (partOn ? pickPart(null) : showPlate(null))],   // the part, then back to the assembly; the list stays
   [setPanel, () => showSettings(false)],
+  [filPanel, () => showFilaments(false)],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
   [helpPop, () => showHelp(false)],
