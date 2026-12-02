@@ -499,7 +499,7 @@ ready.then(() => Promise.all([
   $("loading").hidden = true;
   if (SHOT) { shotReady(); return; }
   const prints = fingerprints();
-  restoreAfterRebuild();
+  if (!restoreAfterRebuild()) openFromAddress();
   compareBuild(prints);
   clashesOnLoad();
   push();
@@ -532,13 +532,21 @@ function shotStatus(error) {
   return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
 }
 const shotPicture = () => picture((b) => fetch("shot.png", { method: "POST", body: b }).catch(() => {}));
+// a part or group by its name in assembly.glb or its label, either case
+function named(want) {
+  const all = [...nodes.values()]; want = want.toLowerCase();
+  return all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
+}
+// ?view= is a standard view or a direction x,y,z towards the camera
+function viewDir(v) {
+  if (/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(v || "")) return v.split(",").map(Number);
+  return DIRS[{ iso: "home", underside: "bottom" }[v] || v];
+}
 function shotReady() {
   let error = null;
-  const want = (Q.get("isolate") || "").toLowerCase();
-  if (want) {
-    const all = [...nodes.values()];
-    const r = all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
-    if (r) { isolated = r; isolate(r); } else error = `no part called "${Q.get("isolate")}"; the names are: ` + all.map((x) => x.name).join(", ");
+  if (Q.get("isolate")) {
+    const r = named(Q.get("isolate"));
+    if (r) { isolated = r; isolate(r); } else error = `no part called "${Q.get("isolate")}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
   }
   const sz = /^(\d+)x(\d+)$/.exec(Q.get("size") || "");
   if (sz) {
@@ -547,10 +555,26 @@ function shotReady() {
   }
   if (Q.has("explode")) { const lv = Q.get("explode"); ex.lv = /^\d+$/.test(lv) ? +lv : 0; setExplode(true, false); }
   if (Q.has("ortho")) setOrtho(true);
-  const dir = { iso: "home", underside: "bottom" }[Q.get("view")] || Q.get("view") || "home";
-  aim(DIRS[dir] || DIRS.home, false, visibleBox());
+  aim(viewDir(Q.get("view")) || DIRS.home, false, visibleBox());
   if (error) { shotStatus(error); return; }
   requestAnimationFrame(() => requestAnimationFrame(shotPicture));   // once two frames are drawn
+}
+// the page opened, not by plynth shot, with ?view=, ?zoom= (2 is twice as close), ?pan=x,y (moves the view's centre
+// right and up by those fractions of its height) or ?pick=, a part to pick; scripts/hero uses them. A reload after a
+// rebuild keeps the view it had instead
+function openFromAddress() {
+  const d = viewDir(Q.get("view")), z = parseFloat(Q.get("zoom")), p = (Q.get("pan") || "").split(",").map(Number);
+  if (d) aim(d, false);
+  if (z > 0) place({ pos: camera.position.clone().sub(controls.target).divideScalar(z).add(controls.target), target: controls.target.clone() });
+  if (p.length === 2 && p.every(Number.isFinite)) {
+    camera.updateMatrixWorld();
+    const h = 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const by = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(p[0] * h)
+      .add(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(p[1] * h));
+    place({ pos: camera.position.clone().add(by), target: controls.target.clone().add(by) });
+  }
+  const r = Q.get("pick") && named(Q.get("pick"));
+  if (r) pick(r);
 }
 
 // ---------- browser tree ----------
@@ -1664,7 +1688,7 @@ setInterval(async () => {
 function restoreAfterRebuild() {
   let k = null;
   try { k = JSON.parse(sessionStorage.getItem(store + "-restore") || "null"); sessionStorage.removeItem(store + "-restore"); } catch {}
-  if (!k) return;
+  if (!k) return false;
   for (const n of k.expanded || []) expanded.add(n);
   applyState({ ...k.s, off: (k.s.off || []).filter((n) => nodes.has(n)) });
   setMode(k.mode || "edges");
@@ -1673,6 +1697,7 @@ function restoreAfterRebuild() {
   renderTree();
   const p = (opts.prints || []).find((x) => x.name === k.print);
   if (p) { showPrints(true); showPrint(p); }
+  return true;
 }
 
 // ---------- clash check: pairs of parts whose solids overlap by more than CLASH_TOL ----------
