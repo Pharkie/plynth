@@ -127,12 +127,21 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   and undo and redo of the view are under the cube. Orthographic, in Display
   or O, draws without perspective, so sizes read true across the view, and
   keeps the framing when you switch.
+- **Panels that keep clear of each other,** even in a narrow pane beside
+  the chat. The Browser, or Prints, sits top left with Clashes under it;
+  help and the picked part's readout sit under the view cube; the section
+  and explode bars sit above the toolbar. Panels that share a side share
+  its height, each scrolling inside itself. Every panel has a × to close
+  it, and Esc closes the one opened last.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
 - **Section.** Cut across any axis, or press Face and click a face of the
   model, such as a tilted screen: the plane takes that face's angle and
-  starts at the face. On a curved face it touches where you click. Drag the
+  starts at the face. On a curved face it touches where you click. The
+  section bar names the face, such as "Face: Tab5 › Glass"; Pick another,
+  or Face again, chooses a different one. Section brings back the last
+  plane you set up. Drag the
   arrow or type the offset to move the plane, and flip the side kept. The
   arrow is red, green or blue for the X, Y or Z axis, as on the view cube,
   and violet at any other angle. The plane shows as a faint
@@ -151,9 +160,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Clashes.** Finds pairs of parts whose solids overlap by more than
   0.05 mm, from intersecting triangles or one part inside another, and says
   how deep. Parts that only touch do not count. Both parts of each pair are
-  tinted; click a pair to show only those two. A line above the toolbar
-  says how many are left to check; click it, or Clashes in Display, to show
-  or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
+  tinted; click a pair to show only those two. A warning line above the
+  toolbar says how many are left to check; click it, or Clashes in Display,
+  to show or hide the list. Pairs that viewer.json's `clash_ok` allows, and pairs
   you mark as expected, stay in the list, greyed, and are not counted.
   Marking a pair is remembered by your browser and copies the line to add
   to `clash_ok`, since Plynth never writes your files.
