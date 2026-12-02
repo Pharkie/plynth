@@ -70,12 +70,19 @@ npx plynth shot ./out                            # writes plynth-iso.png here
 npx plynth shot ./out --view top --out top.png
 npx plynth shot ./out --explode --size 1200x800
 npx plynth shot ./out --isolate knob --view front --ortho
+npx plynth shot ./out --section z=20
+npx plynth shot ./out --section face:knob=-2
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
 spreads every level of the tree and `--explode=2` two of them. `--isolate`
 shows one part or group, by its name in `assembly.glb` or its label.
-`--ortho` draws without perspective. The picture fits whatever shows.
+`--ortho` draws without perspective. `--section x=10` cuts the model at
+x = 10 mm and keeps what is below that, and `y=` and `z=` work the same
+way. `--section face:knob` cuts at that part's largest flat face, keeping
+the part, and `face:knob=-2` cuts 2 mm into it. With a section and no
+`--view`, the picture looks straight at the cut. The picture fits whatever
+shows.
 `plynth shot` draws with Chrome, Chromium, Edge or Brave, whichever the
 machine has, run headless; set `PLYNTH_BROWSER` to its path if it is
 somewhere unusual.
@@ -123,10 +130,15 @@ OCP CAD Viewer's studio render is better than Plynth's today.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
-- **Section.** Cut across any axis, drag the arrow or type the offset, flip
-  the side kept. The plane shows as a faint sheet, like perspex pushed
-  through the model and a little larger than it, so you can see where it is
-  even where it cuts nothing. The cut faces are hatched.
+- **Section.** Cut across any axis, or press Face and click a face of the
+  model, such as a tilted screen: the plane takes that face's angle and
+  starts at the face. On a curved face it touches where you click. Drag the
+  arrow or type the offset to move the plane, and flip the side kept. The
+  arrow is red, green or blue for the X, Y or Z axis, as on the view cube,
+  and the accent colour at any other angle. The plane shows as a faint
+  sheet, like perspex pushed through the model and a little larger than it,
+  so you can see where it is even where it cuts nothing. The cut faces are
+  hatched.
 - **Explode.** Moves the parts out from the centre and back, with one slider
   for how far and another for how many tree levels open up, from 1 to All:
   1 moves the top-level parts as units, All moves every part and splits a

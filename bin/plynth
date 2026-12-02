@@ -26,11 +26,18 @@ shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
 
     --view iso|front|back|left|right|top|underside   (default iso)
-    --out FILE.png           (default plynth-VIEW.png, here)
+    --out FILE.png           (default plynth-VIEW.png, or plynth-section.png, here)
     --size WIDTHxHEIGHT      (default 1600x1000)
     --explode, --explode=N   all levels, or N levels of the tree
     --isolate NAME           only that part or group, by its name or label
     --ortho                  orthographic, so sizes read true across the picture
+    --section x=10           cut the model at x = 10 mm and keep what is below that;
+                             y=-5 and z=2 work the same way
+    --section face:NAME      cut at the largest flat face of that part (of two the
+                             same size, the one facing up or to the front), keeping
+                             the part; face:NAME=-2 cuts 2 mm into it, along its normal.
+                             With --section and no --view, the picture looks straight
+                             at the cut
 
 PLYNTH_BROWSER names the browser to use, if it is somewhere unusual.`;
 
@@ -146,7 +153,7 @@ function findBrowser() {
   return list.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
 function shot(args) {
-  const o = { view: "iso", size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, folder: null };
+  const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null };
   for (let i = 0; i < args.length; i++) {
     const a = args[i], [k, v] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, null];
     const val = () => v ?? args[++i] ?? fail(`${k} needs a value`);
@@ -156,19 +163,22 @@ function shot(args) {
     else if (k === "--isolate") o.isolate = val();
     else if (k === "--explode") o.explode = v ?? "";
     else if (k === "--ortho") o.ortho = true;
+    else if (k === "--section") o.section = val();
     else if (k === "-h" || k === "--help") { console.log(HELP); process.exit(0); }
     else if (k.startsWith("-")) fail(`shot: no option ${k}; ${CMD} --help lists them`);
     else if (o.folder) fail("shot: one folder at a time");
     else o.folder = a;
   }
   if (!o.folder) fail(`shot: which folder? ${CMD} shot FOLDER [options]`);
-  if (!VIEWS.includes(o.view)) fail(`shot: --view is one of ${VIEWS.join(", ")}`);
+  if (o.view !== null && !VIEWS.includes(o.view)) fail(`shot: --view is one of ${VIEWS.join(", ")}`);
+  if (o.section !== null && !/^[xyz]=-?\d+(\.\d+)?$/i.test(o.section) && !/^face:./i.test(o.section))
+    fail("shot: --section is x=, y= or z= and a number of mm, such as z=2, or face:NAME");
   const m = /^(\d+)x(\d+)$/.exec(o.size);
   if (!m || +m[1] < 100 || +m[2] < 100 || +m[1] > 8000 || +m[2] > 8000) fail("shot: --size is WIDTHxHEIGHT, such as 1600x1000");
   if (o.explode !== null && !/^\d*$/.test(o.explode)) fail("shot: --explode=N takes a number of levels");
   const folder = path.resolve(o.folder.replace(/^~(?=$|\/)/, os.homedir()));
   if (!fs.existsSync(path.join(folder, "assembly.glb"))) fail(`shot: no assembly.glb in ${o.folder}`);
-  const out = path.resolve(o.out || `plynth-${o.view}.png`);
+  const out = path.resolve(o.out || `plynth-${o.view || (o.section !== null ? "section" : "iso")}.png`);
   const browser = findBrowser();
   if (!browser && process.env.PLYNTH_BROWSER) fail(`shot: PLYNTH_BROWSER names ${process.env.PLYNTH_BROWSER}, and there is nothing there`);
   if (!browser) fail("shot needs Chrome, Chromium, Edge or Brave, and found none in the usual places. "
@@ -193,7 +203,9 @@ function shot(args) {
     process.exit(0);
   }
   server.listen(0, "127.0.0.1", () => {
-    const q = new URLSearchParams({ f: "model", shot: "", view: o.view, size: `${m[1]}x${m[2]}` });
+    const q = new URLSearchParams({ f: "model", shot: "", size: `${m[1]}x${m[2]}` });
+    if (o.view) q.set("view", o.view);
+    if (o.section !== null) q.set("section", o.section);
     if (o.explode !== null) q.set("explode", o.explode);
     if (o.isolate) q.set("isolate", o.isolate);
     if (o.ortho) q.set("ortho", "");
