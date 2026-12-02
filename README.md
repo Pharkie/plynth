@@ -41,6 +41,17 @@ page open beside its chat, in any browser.
 
 ![The example model in Plynth](docs/screenshot.jpg)
 
+## From the model to what you print
+
+Press **Prints** and the assembly gives way to the files you will actually
+print, each one alone on a bed, laid the way it prints, with its weight in
+grams and any support it needs. You see what you're about to print, in the
+orientation you'll print it, without opening a slicer to find out. When the
+model changes, the prints change with it.
+
+Your build lists its print files in `viewer.json` (see below), so it works for
+any project that writes STL files.
+
 ## Quick start
 
 You need Node 18 or later and a browser.
@@ -110,6 +121,8 @@ Where Plynth fits:
 - **Familiar CAD mouse controls and a view cube:** right-drag to orbit, middle-drag to pan, scroll to zoom, so it handles like the CAD you know.
 - **A tree grouped your way,** with your own names, finishes and moving parts
   set in a small JSON file.
+- **From the model to what you print,** each print file laid as it prints,
+  with its grams and any support, one click from the assembly.
 - **It works offline.** Everything the page needs comes in the package.
 
 OCP CAD Viewer's studio render is better than Plynth's today.
