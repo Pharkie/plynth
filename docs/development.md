@@ -1,0 +1,64 @@
+# Working on Plynth
+
+Running Plynth from a clone, changing how the page looks, and updating
+three.js. Before naming or showing Plynth anywhere, read [brand.md](brand.md):
+the logo, the colours, the type and the three lines.
+
+## Running it from a clone
+
+To run it from a clone and try the example:
+
+```sh
+git clone https://github.com/Pharkie/plynth.git
+ln -s "$PWD/plynth/bin/plynth" ~/.local/bin/plynth   # any folder on your PATH
+plynth plynth/example/out
+```
+
+## Changing how the page looks
+
+[design-system.md](design-system.md) holds the page's rules: what
+each colour means, the type sizes, the buttons, where panels go, the icons
+and the motion. Follow it, and add a rule there when a change needs one.
+Before a release, run the checks:
+
+```sh
+node scripts/check-design.mjs
+node scripts/check-plates.mjs
+node scripts/check-filaments.mjs
+node scripts/check-syntax.mjs
+```
+
+The first fails on a colour that is not one of the page's tokens, text under
+11 px, and a panel with no way to close it. The second checks the plates:
+nothing overlapping or off the bed, a test alone, one filament a plate
+unless a part needs more, a plate's 3MF carrying each part's own settings,
+and, where Bambu Studio is installed, Bambu Studio reading them. The third
+checks the filament library on a made-up one: importing orders once each,
+edits that never overwrite someone else's, and stock that is never a
+guess.
+The last parses every script in the page, the viewer and the server, so a
+slip that would stop the page at "Loading the model" fails here first. Then
+load the page in a browser and read its console.
+
+## Updating three.js
+
+The page uses three.js 0.160.0, kept in `viewer/vendor/three` with only the
+files it imports. To change version, copy the same files from the new
+version's npm package, then change the version in the comment above the
+page's import map and in `THIRD_PARTY_NOTICES.md`:
+
+```sh
+V=0.160.0; T=viewer/vendor/three
+npm pack three@$V && tar xzf three-$V.tgz
+cp package/build/three.module.min.js package/LICENSE $T/
+for f in controls/OrbitControls loaders/GLTFLoader loaders/STLLoader environments/RoomEnvironment \
+         utils/BufferGeometryUtils lines/Line2 lines/LineSegments2 \
+         lines/LineMaterial lines/LineGeometry lines/LineSegmentsGeometry; do
+  cp package/examples/jsm/$f.js $T/addons/$f.js
+done
+rm -r package three-$V.tgz
+```
+
+Newer versions split the build in two: if `three.module.min.js` imports
+`three.core.min.js`, copy that as well. Then check the page with the network
+off.

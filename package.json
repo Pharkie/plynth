@@ -11,6 +11,12 @@
     "viewer/",
     "assets/",
     "README.md",
+    "docs/features.md",
+    "docs/printing.md",
+    "docs/file-formats.md",
+    "docs/filaments.md",
+    "docs/command-line.md",
+    "docs/comparison.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],

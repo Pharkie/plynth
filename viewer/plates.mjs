@@ -1,6 +1,6 @@
 // The print plates: a project's print files grouped onto the fewest bed-sized plates, and laid out on each.
 // Shared by the page and by plynth, which writes each plate's 3MF and slices it, so both see the same plates.
-// Plain JavaScript, no dependencies; the README's "Plates" section is the schema.
+// Plain JavaScript, no dependencies; docs/file-formats.md (viewer.json's prints and plates, and plynth.json) is the schema.
 //
 // Three ways a project says what goes where, the strongest first:
 //   1. plates, declared in plynth.json or viewer.json: each plate's parts, with or without their place on the bed;

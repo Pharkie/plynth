@@ -1,0 +1,103 @@
+# The command line
+
+`plynth` serves the page, and its other commands let your agent check its own
+work: draw the model to a picture, list the parts that overlap, and read the
+print plates and open one in your slicer. `plynth --help` lists them all.
+
+## Running it
+
+```sh
+npx plynth V1=out V2=out/v2   # several folders, with a menu to switch
+PORT=8741 npx plynth out      # another port (the default is 8740)
+npx plynth --no-open out      # serve without opening a browser
+npx plynth --open out         # open the browser, even when an agent runs it
+npx plynth --slicer BambuStudio out   # the app Open in slicer uses
+```
+
+If a viewer on that port already serves the folder, `plynth` just opens the
+page. If something else holds the port, it names a free one.
+
+The page is meant to be seen in the agent's own browser pane, beside the
+chat, not in a separate browser window. So when an agent runs `plynth`, it
+opens no window: it prints the address, and the agent opens that in its pane.
+It knows an agent runs it from the environment: `CLAUDECODE=1`, which Claude
+Code sets, or `GEMINI_CLI=1`, which Gemini CLI sets. `--open` opens the system
+browser anyway.
+
+## plynth shot
+
+The agent can look at its own work too. After each rebuild it can run
+`plynth shot`, which draws the model to a PNG with nobody at the screen, and
+then open the picture:
+
+```sh
+npx plynth shot ./out                            # writes plynth-iso.png here
+npx plynth shot ./out --view top --out top.png
+npx plynth shot ./out --explode --size 1200x800
+npx plynth shot ./out --isolate knob --view front --ortho
+npx plynth shot ./out --section z=20
+npx plynth shot ./out --section face:knob=-2
+npx plynth shot ./out --hide box_lid --style xray
+npx plynth shot ./out --spread 2 --levels 2
+npx plynth shot ./out --motion Lid --at 50%
+npx plynth shot ./out --plate Panel
+```
+
+`--view` is iso, front, back, left, right, top or underside. `--explode`
+spreads every level of the tree and `--explode=2` two of them. `--isolate`
+shows one part or group, by its name in `assembly.glb` or its label.
+`--ortho` draws without perspective. `--section x=10` cuts the model at
+x = 10 mm and keeps what is below that, and `y=` and `z=` work the same
+way. `--section face:knob` cuts at that part's largest flat face, keeping
+the part, and `face:knob=-2` cuts 2 mm into it. With a section and no
+`--view`, the picture looks straight at the cut. `--hide` hides parts or
+groups, and `--show` brings back ones viewer.json hides. `--style` is
+shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
+`--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
+Play's motions, by its label, at a moment in ms, in seconds or as a share
+of it. `--plate` draws one of the print plates on its bed. The picture fits
+whatever shows.
+
+The agent cannot watch the parts move, so `--frames` lays the moments out
+for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
+nine moments of the transition in a grid on one PNG, each named by where it
+is, with the camera held still so the movement shows. Add `--mp4` for a film
+of it to watch yourself; it needs ffmpeg.
+
+```sh
+npx plynth shot ./out --explode --frames 9
+npx plynth shot ./out --motion Lid --frames 9 --mp4
+```
+
+## plynth clashes
+
+`plynth clashes` gives the agent the Clashes panel's list, from the same
+check: each pair of parts that overlap, whether it is to check or expected,
+how deep and where. `--json` gives it to a script, and `--hide`, `--show`
+and `--isolate` choose the parts as they do for `shot`.
+
+```sh
+npx plynth clashes ./out --json
+```
+
+`plynth shot` and `plynth clashes` draw with Chrome, Chromium, Edge or
+Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to its
+path if it is somewhere unusual.
+
+## plynth plates, open and settings
+
+The agent sees the plates as the panel shows them, with each one's time,
+filament and settings, and can open one in your slicer as the button does:
+
+```sh
+npx plynth plates ./out              # --json for a script, --reslice to ask Bambu Studio again
+npx plynth open ./out "Panel"
+npx plynth settings ./out printer="Bambu Lab X1 Carbon 0.4 nozzle"
+```
+
+The settings it changes are `plynth.json`'s, in
+[File formats](file-formats.md#plynthjson).
+
+## plynth filaments
+
+Lists and edits the filament library: see [Filament library](filaments.md).
