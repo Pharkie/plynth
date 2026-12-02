@@ -1887,6 +1887,7 @@ async function showPrint(p) {
     if (measuring()) measureOn(false); if (picked) pick(picked); if (sec.on) { sec.on = false; applySection(); }
     if (ex.on || ex.cur) setExplode(false, false); stopPlay(); if (!clashPanel.hidden) showClashes(false);
     clashNote.hidden = $("changes").hidden = true;
+    if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); }   // no pick to wait for in a print
   }
   const back = printing && !p;
   printing = p; model.visible = !p;
