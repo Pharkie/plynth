@@ -79,7 +79,7 @@ Where Plynth fits:
 - **It reads the files your build writes,** so an agent needs nothing but
   `export_gltf`.
 - **It reloads after each build and keeps your view.**
-- **Fusion's mouse and view cube,** so it handles like the CAD you know.
+- **Mouse controls modelled on Autodesk Fusion's, and a view cube,** so it handles like the CAD you know.
 - **A tree grouped your way,** with your own names, finishes and moving parts
   set in a small JSON file.
 - **It works offline.** Everything the page needs comes in the package.
@@ -263,4 +263,7 @@ for the code Plynth includes from others.
   Bernhard Walter, the viewer inside OCP CAD Viewer.
 - The look and feel follow [supergeometry.app](https://supergeometry.app).
   None of its code is used.
-- The mouse and view cube follow Autodesk Fusion.
+- The mouse controls are modelled on Autodesk Fusion's.
+
+Autodesk and Fusion are trademarks of Autodesk, Inc. Plynth is not affiliated
+with or endorsed by Autodesk.
