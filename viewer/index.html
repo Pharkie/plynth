@@ -2489,10 +2489,11 @@ async function fetchPlates(slice = true) {
   await Promise.all(prints.map(async (p) => { try { const { g } = await printGeom(p); const a = g.attributes.position.array; fps.set(p.name, PL.footprintOf(a)); st.set(p.name, PL.meshStats(a)); } catch {} }));
   const pl = PL.planPlates({ prints, declared: opts.plates || [], footprint: (n) => fps.get(n) || null,
     modelColour: (n) => { const r = nodes.get(n); return r && r.color ? r.color.toUpperCase() : null; } });
-  const fil = (f) => ({ label: f.label, colour: f.hex || f.colour, from_model: f.fromModel || undefined });
+  const fil = (f) => ({ label: f.label, colour: f.hex || f.colour, from_model: f.fromModel || undefined, agreed: f.agreed === false ? false : undefined });
   const est = (xs) => PL.roughEstimate(xs.filter((x) => st.has(x.name)).map((x) => ({ stats: st.get(x.name), profile: x.filaments[0] && x.filaments[0].material === "PLA" ? { density: 1.24 } : {} })));
   return { bed: pl.bed, exclude: pl.exclude, printer: null, slicer: { error: "plynth is not running" }, busy: false, errors: [], unplaced: pl.unplaced, calibration: { slices: 0 },
     plates: pl.plates.map((p) => ({ ...p, file: null, slice: null, estimate: est(p.parts), filaments: p.filaments.map(fil),
+      not_agreed: p.parts.filter((x) => x.filaments.some((f) => f.agreed === false)).map((x) => x.label),
       parts: p.parts.map((x) => ({ ...x, filaments: x.filaments.map(fil), slice: null, estimate: est([x]) })) })) };
 }
 const planSig = (r) => JSON.stringify(r && [r.bed, r.exclude, r.plates.map((p) => [p.id, p.parts.map((x) => [x.name, x.x, x.y, x.rot, x.filaments])])]);
@@ -2714,7 +2715,10 @@ function showCard() {
   const hint = (t) => { const h = document.createElement("span"); h.className = "hint"; h.textContent = t; return h; };
   const fromModel = fs.some((f) => f.from_model) || (x && x.filaments.some((f) => f.from_model));
   const inherited = x && x.inherits ? [hint("Plate filament. Recorded for this part: " + ((x.recorded || []).join(", ") || "nothing"))] : [];
-  fact(dl, fs.length > 1 ? "Filaments" : "Filament", fs.map(fil).concat(inherited.length ? inherited : fromModel ? [hint("Colour from the model")] : []));
+  const slicedAs = x && (x.sliced_as || (x.sliceAs && x.sliceAs.map((f) => f.label)));
+  const asked = slicedAs ? [hint(`Sliced as ${slicedAs.join(" and ")} (plate filament) meanwhile`)] : [];
+  const open = !x && pl.not_agreed && pl.not_agreed.length ? [hint("Not agreed yet: " + pl.not_agreed.join(", "))] : [];
+  fact(dl, fs.length > 1 ? "Filaments" : "Filament", fs.map(fil).concat(asked.length ? asked : inherited.length ? inherited : fromModel ? [hint("Colour from the model")] : [], open));
   const words = [];
   for (const [k, v] of PL.settingWords(pl.settings)) words.push(`${k}: ${v}`);
   for (const p of x ? [x] : pl.parts) for (const [k, v] of PL.settingWords(p.settings)) words.push(x ? `${k}: ${v}` : `${p.label}: ${k.toLowerCase()} ${v}`);
@@ -2796,7 +2800,7 @@ async function showSettings(on) {
   for (const { material, profile, default: dflt } of mats) {
     const i = document.createElement("input"); i.type = "text"; i.value = profile || ""; i.placeholder = dflt ? dflt + " (printer default)" : "Generic profile";
     i.onchange = () => { const f = { ...(u.filaments || {}) }; if (i.value.trim()) f[material] = i.value.trim(); else delete f[material]; save({ filaments: f }); };
-    row(material + " filament profile", i);
+    row(material === "default" ? "Default filament profile" : material + " filament profile", i);
   }
   if (ch.bambu) {                              // Bambu Studio slices by itself; this asks it again, from scratch
     const b = document.createElement("button"); b.type = "button"; b.className = "sm"; b.id = "s-reslice"; b.textContent = "Slice all plates again";

@@ -442,7 +442,7 @@ point on the bed. Every other key is optional:
 | Key | What it does |
 |---|---|
 | `label` | Its name in the panel, if not its `name` tidied up |
-| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb`. Without a colour, the part's colour in `assembly.glb`. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
+| `filament` | What it prints in: `{"material", "colour"}`, a colour a name or `#rrggbb` (or both, as `"hex"`). Without a colour, the part's colour in `assembly.glb`. `{"agreed": false}` marks a part whose filament is still to be decided: the card says "Filament not agreed yet", and it is sliced as its plate's meanwhile. A two-colour part gives `filaments`, a list, one for each body in its 3MF in order |
 | `settings` | Its own slicer settings, in Bambu Studio's names. Supports, brims and the like are set for that part alone; anything else, such as `layer_height`, is the whole plate's, so a part that needs it gets a plate of its own |
 | `test` | A quick test print: it gets a plate of its own |
 | `plate` | The plate it goes on, by name, or `false` for a file that is not printed |

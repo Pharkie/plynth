@@ -9,7 +9,8 @@
 //      parts that fit one plate (the sofa's V3 panel plate) are spread over two;
 //   2. prints of different filaments share a plate the project did not declare, or a declared plate loses a part;
 //   3. a part on a declared plate whose filament is not recorded does not take the plate's, or a part with no colour
-//      does not take its colour in the model, named in words;
+//      does not take its colour in the model, named in words, or a part whose filament is not agreed is not said so
+//      (and sliced as its plate's meanwhile);
 //   4. the rough estimate of a plain box is not the box's walls, tops and bottoms and infill;
 //   5. a plate's 3MF does not carry each part's own settings, the printer, process and filament, and the moves
 //      the plan gives (read back from the ZIP, not from what was meant to go in);
@@ -86,6 +87,13 @@ const fc = plan.plates.find((pl) => pl.parts.some((x) => x.name === "c")).parts.
 check(fa.label === "black PETG" && fa.hex === "#292B2E" && fa.fromModel, `3: a PETG part drawn #292B2E is "${fa.label}", not black PETG in the model's shade`);
 check(fb.label === "blue, material not set", `3: a part with nothing recorded, drawn blue, is "${fb.label}"`);
 check(fc.label === "Filament not set", `3: a part with nothing recorded or drawn is "${fc.label}"`);
+// a filament not agreed yet is said so, takes no colour from the model, and is sliced as its plate's meanwhile
+plan = P.planPlates({ prints: [{ name: "q", file: "q.stl", filament: { agreed: false }, plate: "Black" }, { name: "r", file: "r.stl", filament: { agreed: false } }],
+  declared: [{ name: "Black", filament: { material: "PETG", colour: "black" } }], settings, footprint: () => P.footprintOf(box(30, 30, 5)), modelColour: () => "#C8282D" });
+const q = plan.plates.find((pl) => pl.name === "Black").parts[0], r = plan.plates.find((pl) => pl.parts.some((x) => x.name === "r")).parts[0];
+check(q.filaments[0].label === "Filament not agreed yet" && q.sliceAs && q.sliceAs[0].label === "black PETG" && plan.plates.find((pl) => pl.name === "Black").filaments[0].label === "black PETG",
+  `3: a part whose filament is not agreed, on a black PETG plate, is "${q.filaments[0].label}", sliced as ${q.sliceAs && q.sliceAs[0].label}`);
+check(r.filaments[0].label === "Filament not agreed yet" && !r.filaments[0].fromModel, `3: a part not agreed took the model's colour: "${r.filaments[0].label}"`);
 // the sofa's V3 panel plate: the halves, the backpack, the VU pod and the cable key fit one X1C plate, 5 apart
 const v3 = { pr: [243, 141.8, 29.5], pl: [55, 141.8, 17], bp: [75.4, 67.2, 8.9], vu: [50, 43, 36], ck: [10.4, 23.4, 4] };
 plan = P.planPlates({ prints: Object.keys(v3).map((k) => ({ name: k, file: k + ".stl", plate: "Panel" })), declared: [{ name: "Panel" }],

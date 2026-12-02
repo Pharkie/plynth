@@ -41,8 +41,14 @@ export function colourName(hex) {
 
 // a filament as given, "black PETG" or {material, colour, profile}, as {material, colour, hex, profile, label, key}; a
 // colour given as #rrggbb is named in words and keeps its own shade
+// {"agreed": false}: the project has not agreed a filament for the part yet. That is a question for the person, not a
+// fault: the part is shown as such, takes no colour from the model, and is sliced as its plate's filament meanwhile
 export function filamentOf(f) {
   if (f == null || f === "") return { material: null, colour: null, hex: null, profile: null, label: "Filament not set", key: "" };
+  if (typeof f === "object" && f.agreed === false) {
+    const label = f.label || "Filament not agreed yet";
+    return { material: f.material || null, colour: null, hex: null, profile: null, label, agreed: false, key: "not-agreed|" + label.toLowerCase() };
+  }
   if (typeof f === "string") return { material: null, colour: null, hex: null, profile: null, label: f, key: f.trim().toLowerCase() };
   const material = f.material || null, profile = f.profile || null, given = f.colour || f.color || null;
   const hex = f.hex || colourHex(given), colour = given && /^#/.test(given) && hex ? colourName(hex) : given;
@@ -53,7 +59,7 @@ export function filamentOf(f) {
 }
 // a filament with no colour takes the part's colour in the model, as the page draws it: what is seen is what prints
 export function withModelColour(f, hex) {
-  if (!hex || f.colour || (f.label && f.label !== filamentOf({ material: f.material }).label && f.key !== "")) return f;
+  if (!hex || f.colour || f.agreed === false || (f.label && f.label !== filamentOf({ material: f.material }).label && f.key !== "")) return f;
   return filamentOf({ material: f.material, profile: f.profile, colour: hex, hex, fromModel: true });
 }
 
@@ -224,8 +230,9 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   function addPart(pl, p, x, y, rot, f) {
     const [w, d] = turnedSize(f, rot);
     // on a plate that names its filament, a part whose own is not recorded, or has no colour, prints in the plate's
-    let filaments = p.filaments, inherits = false;
-    if (p.onPlate && p.filaments.length === 1) {
+    let filaments = p.filaments, inherits = false, sliceAs = null;
+    if (p.onPlate && p.filaments.some((f) => f.agreed === false)) sliceAs = p.filaments.map((f, i) => (f.agreed === false ? p.onPlate[Math.min(i, p.onPlate.length - 1)] : f));
+    else if (p.onPlate && p.filaments.length === 1) {
       const own = p.filaments[0], pf = p.onPlate[0];
       const same = (a, b) => a && b && String(a).toLowerCase() === String(b).toLowerCase();
       const vague = !own.key || (own.material && !own.colour && same(own.material, pf.material)) || (!own.material && own.colour && same(own.colour, pf.colour));
@@ -234,7 +241,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     }
     if (!inherits) filaments = modelled({ ...p, filaments });
     pl.parts.push({ name: p.name, label: printName(p), file: p.file, x: round(x), y: round(y), rot, w: round(w), d: round(d),
-      cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, filaments, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
+      cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, filaments, sliceAs, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
       grams: p.grams, test: p.test, note: p.note });
     used.add(p.name);
   }
@@ -309,7 +316,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     centre(pl, bed, exclude, spacing);
     pl.test = pl.test || (pl.parts.length > 0 && pl.parts.every((x) => x.test));
     const fil = new Map();
-    for (const x of pl.parts) for (const f of x.filaments) if (!fil.has(f.key)) fil.set(f.key, f);
+    for (const x of pl.parts) for (const f of x.sliceAs || x.filaments) if (!fil.has(f.key)) fil.set(f.key, f);
     pl.filaments = [...fil.values()];
     // the whole plate's settings: the declaration's, then its prints', and a clash between two prints is named
     const s = { ...(pl.declaredSettings || {}) };

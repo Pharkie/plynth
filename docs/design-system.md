@@ -110,8 +110,10 @@ green says only "this is the next step".
   not. In a list a rough figure has a `~`.
 - **What is seen is what prints.** A part's filament colour is the project's;
   where the project gives none, the part's colour in the model, named in
-  plain words ("black PETG") with "Colour from the model" beside it. Only
-  where there is truly nothing does the card say "not set".
+  plain words ("black PETG") with "Colour from the model" beside it. A part
+  the project marks as not agreed reads "Filament not agreed yet", a
+  question for the person rather than a fault, with what it is sliced as
+  meanwhile. Only where there is truly nothing does the card say "not set".
 
 ## Spacing and corners
 
