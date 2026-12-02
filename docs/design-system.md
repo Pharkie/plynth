@@ -1,0 +1,235 @@
+# Plynth's design system
+
+The rules the page follows, so that each new feature looks and behaves like
+the rest. Everything here is in `viewer/index.html` today: the tokens at the
+top of its CSS, the layout and the controls. When a change needs something
+this file does not cover, add the rule here in the same change.
+
+`node scripts/check-design.mjs` checks the parts a script can check. The rest
+is checked by looking: see the end of this file.
+
+## Colour
+
+Every colour on the page comes from a token in `:root`. A colour with a
+meaning has one meaning, and a meaning has one colour. A new meaning needs a
+new hue and a line in these tables.
+
+### Surfaces, lines and text
+
+| Token | Light | Dark | For |
+|---|---|---|---|
+| `--stage` | `#dde1e6` | `#2b2f35` | Behind the model |
+| `--panel` | `#ffffff` | `#1f2328` | Panels, the toolbar, notes |
+| `--panel-2` | `#eef1f4` | `#2a3037` | Hover, and inputs |
+| `--line` | `#cdd3da` | `#3b424b` | Borders and dividers |
+| `--fg` | `#1c2127` | `#e8ebef` | Text |
+| `--muted` | `#5b6571` | `#a3acb6` | Titles, labels, hints, hidden parts' names |
+| `--shadow` | one value | | The shadow under a panel |
+| `--wire`, `--grid`, `--grid-2` | | | Wireframe and hidden edges, the ground grid |
+
+### Meanings, as ink on the panels
+
+These change with the theme, so that text in them passes WCAG AA on a panel.
+
+| Token | Light | Dark | Means | Used for |
+|---|---|---|---|---|
+| `--accent` | `#2f6fe0` | `#4f8ff7` | What you act on | Pressed buttons, the focus ring, slider fills, the picked part's row |
+| `--on-accent` | `#ffffff` | `#0b1220` | | Text on the accent |
+| `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon |
+| `--warn-bg`, `--warn-line` | `#fff3e0`, `#f0b46b` | `#3a2c17`, `#8a5a1c` | | The clash line's fill and border |
+| `--measure` | `#b93a09` | `#ff9a5c` | A measured number | The readout's values, a clash's depth |
+| `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild |
+
+### Marks in the model
+
+These are drawn on the model, so they are the same in both themes.
+
+| Token | Value | Means |
+|---|---|---|
+| `--x`, `--y`, `--z` | `#e5484d`, `#30a46c`, `#3e63dd` | The X, Y and Z axes: the origin axes, the view cube, the section arrow and sheet, the chips on Flat, Front and Side |
+| `--plane` | `#8e4ec6` | A section plane at an angle: its arrow, its sheet and the Face chip |
+| `--accent-mark` | `#3d8bff` | What a click would take (hover in Measure and Face, the view cube's hover), and the picked part's tint |
+| `--measure-mark` | `#ff8a1f` | What Measure picked, and the spot a pick marks for Copy reference |
+| `--warn-mark` | `#ffc53d` | Parts that clash, and the deepest point of an isolated pair |
+| `--changed-mark` | `#00a2c7` | The parts the last build changed, for five seconds |
+| `--cut`, `--cut-line` | `#e7a3b1`, `#a24a5f` | The hatched faces of a section |
+
+The script reads these with `css("--token")`. A colour literal in the script
+is allowed only where no meaning is carried: materials, textures and lights,
+the view cube's own drawing, and the neutral edge lines.
+
+Two pairs share a hue on purpose: Z and the accent are both blue, and the
+accent and `--accent-mark` are one meaning in two forms. Blue is never used
+for a direction other than Z, which is why a plane at an angle is violet.
+
+## Type
+
+- **Inter**, falling back to the system's sans serif, for words.
+  **`--mono`** for numbers that are read or compared: sizes, offsets, slider
+  values, grams, depths. Labels stay in Inter, even beside numbers in the
+  readout.
+- **Two sizes.** `--fs`, 12.5 px, for everything, and `--fs-s`, 11 px, for
+  panel titles and section heads (600 weight, capitals, 0.08 em tracking, in
+  `--muted`) and for small numbers beside a slider or in a list.
+- **11 px is the minimum.** Plynth often sits in a narrow side pane beside
+  an agent's chat, where the person cannot zoom the page without losing the
+  model. At 11 px Inter's lower-case letters are 6 px tall, about the least
+  that stays crisp at 100 % on an ordinary screen; below it, letters run
+  together. The check fails on anything smaller, and on a size it cannot
+  read, so give sizes in px or as a token.
+- A panel's title is its name, in the small capitals above. The readout is
+  the exception: its title is the picked part's name, in `--fg` and 600
+  weight, or a hint in `--muted` while nothing is picked.
+
+## Spacing and corners
+
+- **Spacing** steps are 2, 4, 6, 8, 12 and 16 px.
+- A panel has 8 px of padding. Its title, its text and the words in its
+  full-width buttons all start 14 px from its edge, and so do the bars'.
+- Panels are 12 px apart, and 12 px from the window's edge. The bars in the
+  bottom stack are 6 px apart.
+- **Corners:** `--r` 10 px for panels, `--r-btn` 8 px for buttons and inputs,
+  `--r-sm` 6 px for tree rows and the hover tag, `--r-chip` 3 px for swatches
+  and chips.
+
+## Buttons
+
+Every button is at least `--hit`, 32 px, square. Two places go down to
+24 px, the floor WCAG 2.2 AA sets for targets: the Browser's rows, which are
+26 px tall so a long tree fits, and Mark as expected under a clash, so the
+list stays short.
+
+| Kind | Looks | Where |
+|---|---|---|
+| Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights |
+| Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG and Help, under the view cube |
+| Menu row | A dot and words, full width | The Display menu |
+| Segmented | Equal buttons side by side, one pressed | Theme |
+| List row | Words left, a number right | Clashes, Prints |
+
+A **chip** is the 10 px swatch inside a small button that names its colour:
+an axis on Flat, Front and Side, violet and slanted on Face.
+
+**The toolbar holds at most seven tools, and Prints** when the build lists
+print files. A new tool goes in the Display menu, or replaces one.
+
+States, the same on every kind:
+
+- **Hover:** `--panel-2` fill and a `--line` border.
+- **Pressed** (`aria-pressed="true"`): `--accent` fill, `--on-accent` text.
+  The clash line is the one switch that keeps its own colours when pressed
+  and gains a stronger amber border, since amber is its message.
+- **Disabled:** 35 % opacity, no hover, no pointer.
+- **Focus:** see below.
+
+## Panels
+
+The model fills the window. Panels float over it in three places, and
+nothing that stays open overlaps anything else that stays open:
+
+- **The left column:** the Browser, or Prints in its place, then Clashes.
+- **The right column:** the view cube and its buttons, then Help, then the
+  readout.
+- **The bottom stack:** the note after a rebuild, the clash line, the explode
+  bar, the section bar, then the toolbar.
+
+Both columns are one width, `--colw`, whatever is open in them, so opening a
+panel never moves another. The columns end above the bottom stack, or run
+to the bottom beside it when the window is wide enough for the toolbar to
+fit between them. Panels in a column share its height and each scrolls
+inside itself.
+
+- **Every panel has a ×** at its top right, and Esc closes the one opened
+  last. The Browser is always there, so it has a **fold** instead, at its top
+  left, which shrinks it to its title for a narrow pane, and stays folded
+  through reloads. The toolbar and the rebuild note have no ×, and say why in
+  `data-no-close`: the toolbar is always there, and the note closes itself
+  after nine seconds, or on a click.
+- **Popovers** may overlay panels while they are open: the Display menu,
+  the hover tag and the short notes in the middle of the view. The Display
+  menu opens above the toolbar, closes on a click anywhere else, on Esc
+  (before any panel) or on Display again, and scrolls when the window is
+  short. Help is a panel, so it stays open beside the Display menu.
+- A new panel goes in one of the three places. If none fits, the layout
+  changes here first.
+
+## Icons
+
+Outline icons on a 24 px grid, 1.7 px stroke (2 px in close and fold), round
+caps and joins, drawn in `currentColor`. Sizes: 22 px in the toolbar, 18 px by default, 15 px in tree
+rows and the clash line, 14 px in close, fold and small buttons.
+
+One icon per meaning, and one meaning per icon:
+
+| Icon | Means |
+|---|---|
+| × | Close a panel, or stop what it does (Section, Explode) |
+| Bin | Delete. Nothing in Plynth deletes today; anything that does gets the bin, never the × |
+| Chevron | Fold or unfold: right when folded, down when open |
+| Camera | Save the view as an image |
+| ? in a circle | Help |
+| Eye, eye struck through | Shown, hidden |
+| Cube | A group in the Browser |
+| Monitor | Display |
+| House | Home view |
+| Warning triangle | Needs checking |
+| Two squares | Copy |
+
+The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
+Prints) each mean their tool and appear nowhere else.
+
+## Motion
+
+- The camera turns in 380 ms and parts explode in 650 ms, both eased in and
+  out. Tree and fold chevrons turn in 120 ms.
+- Changed parts glow at full strength for two seconds, then fade over three.
+- Play runs the motions in `viewer.json` at their own timing.
+- **With reduced motion** set in the system, the camera and explode jump
+  straight to where they are going, and no CSS transition runs. Play still
+  plays, since the person pressed it, and the changed glow still fades,
+  since it is a colour, not movement.
+
+## Focus and contrast
+
+- Every button, input and menu can be reached with Tab and shows a 2 px
+  `--accent` ring, 2 px outside it. Two things answer only to a pointer: the
+  view cube, whose Home has a button and the H key, and the rebuild note,
+  which Esc closes. Inside the Browser, a list and the
+  Display menu, the ring sits inside the button, where scrolling cannot clip
+  it, and turns `--on-accent` on a pressed one.
+- Text passes WCAG AA, 4.5:1, in both themes, disabled controls aside, as
+  WCAG allows. Hidden parts' names use `--muted`, which passes. As measured:
+
+| Text on | Light | Dark |
+|---|---|---|
+| `--fg` on `--panel` | 16.2 | 13.2 |
+| `--muted` on `--panel` | 5.9 | 6.9 |
+| `--muted` on `--panel-2` | 5.2 | 5.8 |
+| `--muted` on `--stage` ("units: mm") | 4.5 | 5.9 |
+| `--on-accent` on `--accent` | 4.7 | 5.9 |
+| `--accent` on `--panel` | 4.7 | 5.0 |
+| `--measure` on `--panel` | 5.7 | 7.5 |
+| `--warn` on `--warn-bg` | 5.5 | 7.7 |
+| `--changed` on `--panel` | 5.0 | 8.3 |
+| `--fg` on the picked row | 12.8 | 10.2 |
+
+## Checking
+
+Before each release:
+
+```sh
+node scripts/check-design.mjs
+```
+
+It fails, naming the line, on a colour literal in the CSS outside `:root`'s
+token blocks or in a `style` attribute, on a font size under 11 px, on a
+panel with no × or fold that does not say why in `data-no-close`, and on
+the two dark token blocks differing. Its `EXCEPTIONS` list, empty today,
+takes a colour literal that cannot be a token, with the reason.
+
+The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
+480 px wide, in light and dark, with the Browser, Clashes, Help, the readout
+and both bars open, then again with the Display menu open, and read every
+one.

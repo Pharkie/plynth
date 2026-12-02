@@ -132,7 +132,9 @@ OCP CAD Viewer's studio render is better than Plynth's today.
   help and the picked part's readout sit under the view cube; the section
   and explode bars sit above the toolbar. Panels that share a side share
   its height, each scrolling inside itself. Every panel has a × to close
-  it, and Esc closes the one opened last.
+  it, and Esc closes the one opened last. The Browser folds to its title,
+  and the Display menu opens over the panels and closes when you click
+  anywhere else.
 - **Browser tree.** The assembly as you nested it, an eye on every row, and
   Isolate. Click a part or its row to pick it and see its size, surface area
   and volume.
@@ -231,6 +233,20 @@ git clone https://github.com/Pharkie/plynth.git
 ln -s "$PWD/plynth/bin/plynth" ~/.local/bin/plynth   # any folder on your PATH
 plynth plynth/example/out
 ```
+
+### Changing how the page looks
+
+[docs/design-system.md](docs/design-system.md) holds the page's rules: what
+each colour means, the type sizes, the buttons, where panels go, the icons
+and the motion. Follow it, and add a rule there when a change needs one.
+Before a release, run the check:
+
+```sh
+node scripts/check-design.mjs
+```
+
+It fails on a colour that is not one of the page's tokens, text under 11 px,
+and a panel with no way to close it.
 
 ### Updating three.js
 
