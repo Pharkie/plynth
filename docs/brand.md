@@ -42,6 +42,7 @@ type the word in a font or rebuild the logo from parts.
 | `assets/logo/plynth-stacked-light.svg`, `-dark.svg` | Square spaces: an avatar, an app icon with its name, a sticker |
 | `assets/logo/plinth-mark-light.svg`, `-dark.svg` | The mark alone, where the logo would be smaller than its minimum |
 | `assets/logo/favicon.svg` | The browser tab. The light mark, and the dark one when the browser is dark |
+| `brand/social-card.png` | The card GitHub shows when the repository's link is shared, 1280 x 640: the logo, the line, the descriptor and "Free and open source · npx plynth" on the left, Plynth with the sofa console on the right. Uploaded by hand in the repository's Settings > General > Social preview. [The social card](#the-social-card) says how to rebuild it |
 
 Light files go on light grounds and dark files on dark. On GitHub, give both
 through `<picture>` with `prefers-color-scheme`, as the README header does,
@@ -118,6 +119,22 @@ uv run --with fonttools --with uharfbuzz python brand/logo.py
 
 Fraunces is in `brand/fonts/` under the SIL Open Font License, with the
 licence beside it.
+
+## The social card
+
+`brand/social-card.html` is the card, and `brand/social_card.py` renders it
+to `brand/social-card.png` with headless Chrome:
+
+```
+uv run --with websockets python brand/social_card.py
+```
+
+It needs the network for Inter. It stops if a font does not load, or if any
+text comes within 40 px of an edge, because GitHub crops the edges in some
+previews. The right half is `brand/social-card-console.jpg`. To draw it again
+from the page as it is now, with the sofa console's model, add `--picture`
+(and `--with pillow`). GitHub keeps its own copy of the card, so upload each
+new PNG again in Settings > General > Social preview.
 
 ## What was tried and dropped
 
