@@ -94,8 +94,11 @@ every step. A pair that is clear where the model stands but meets partway
 through a motion is listed under In motion, once per motion, with where it
 first happens: "Lid × Hinge, Lid at -72°". The step is a degree of a turn or
 a quarter of a millimetre of a slide, so the contact is found to within that.
-`clash_ok` and marked pairs apply here too. The model's parts are not moved
-by the check, and it waits while Play runs or the model is exploded. Fixing
+`clash_ok` and marked pairs apply here too. A joint with limits is also swept
+on its own, from 0 to each limit, so a contact a hand can reach but Play never
+shows is found as well: "Knob × Pad, Knob, Press at -0.5 mm". The model's parts
+are not moved by the check, and it waits while Play runs or the model is
+exploded. Fixing
 a contact is a change to the model's code, as with any other clash.
 
 ### Point at a spot
@@ -120,10 +123,22 @@ and foam.
 
 Key, fill, ambient and colour temperature, remembered by your browser.
 
-### Play
+### Play and pose
 
-Runs the motions in `viewer.json` in turn: parts slide and turn, eased between
-keyframes.
+Play runs the motions in `viewer.json` in turn: parts slide and turn, eased
+between keyframes. It opens the motion bar above the toolbar, which shows the
+motion running with a slider for each of its joints, moving as it plays.
+
+Move a slider, or drag a part a joint moves, and the part goes where you put
+it, within the joint's limits; with none, as far as Play takes it. A part you
+can drag shows a hand under the pointer, and a click still picks it. Parts that
+clash in the pose are tinted amber as they move, by the same check as Clashes,
+and the bar names them. Pick another motion in the bar and the first keeps its
+pose, so a lid can stay open while you turn the knob beside it. A rebuild keeps
+the pose, and Play, the × or Esc puts every part back. Limits come from
+viewer.json: see [File formats](file-formats.md#viewerjson). The agent poses
+joints with [`plynth shot --pose`](command-line.md#plynth-shot) and lists what
+clashes in a pose with `plynth clashes --pose`.
 
 ### Plates
 

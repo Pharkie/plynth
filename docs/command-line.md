@@ -40,6 +40,7 @@ npx plynth shot ./out --section face:knob=-2
 npx plynth shot ./out --hide box_lid --style xray
 npx plynth shot ./out --spread 2 --levels 2
 npx plynth shot ./out --motion Lid --at 50%
+npx plynth shot ./out --pose "Lid=-40" --pose "Knob:Press=-0.5"
 npx plynth shot ./out --plate Panel
 npx plynth shot ./out --drawing 1
 ```
@@ -56,7 +57,11 @@ groups, and `--show` brings back ones viewer.json hides. `--style` is
 shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
 `--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
 Play's motions, by its label, at a moment in ms, in seconds or as a share
-of it. `--plate` draws one of the print plates on its bed. `--drawing` draws one
+of it. `--pose` sets joints by hand, as the motion bar does, in mm or degrees
+from where the build puts the part: a value for each of a motion's joints in
+turn, `"Knob=-90,-0.5"`, or one joint by its name, `"Knob:Press=-0.5"`. A
+joint stays within its limits, or as far as Play takes it where it has none,
+and `--pose` repeats for several motions. `--plate` draws one of the print plates on its bed. `--drawing` draws one
 of the build's drawing sheets, by its number, title or file, fitted to
 `--size` on its own; make the picture larger to read small numbers, such as
 `--drawing 1 --size 4000x2800`. The picture fits whatever shows.
@@ -81,7 +86,13 @@ and `--isolate` choose the parts as they do for `shot`.
 
 ```sh
 npx plynth clashes ./out --json
+npx plynth clashes ./out --pose "Lid=-90"
 ```
+
+`--pose` checks the parts posed by hand, as shot's `--pose` sets them, so the
+agent sees what the motion bar shows a person. The list says what is posed.
+`--json` gives every joint as well, with its limits, or `null` where it has
+none.
 
 Add `--motions` to step each motion in viewer.json as well, and run the same
 check at every step. It lists the pairs that are clear where the model stands
@@ -93,12 +104,18 @@ npx plynth clashes ./out --motions
 ```
 
 ```
-Through the motions: 1 contact to check (first contact of each pair, steps of 1° and 0.25 mm)
+Through the motions: 2 contacts to check (first contact of each pair, steps of 1° and 0.25 mm)
   Lid × Hinge in Lid at -72°: 0.31 mm deep
+  Lid × Stop in Lid, Open at -104°, through its limits: 0.20 mm deep
+Joints swept through their limits (min to max in viewer.json):
+  Lid, Open: -110° to 0°
 ```
 
 A step is a degree of a turn or a quarter of a millimetre of a slide,
 whichever joint travels further, so a value is right to within one step.
+Then each joint with limits is swept on its own, from 0 to its max and then
+to its min, the motion's other joints at 0. A pair it meets that the motion
+did not is listed with that joint's value and "through its limits".
 `clash_ok` applies as it does to the standing list, and a pair that already
 overlaps where the model stands is left to that list. With `--json` the
 contacts come under `motions`.

@@ -42,7 +42,7 @@ Every key is optional.
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
 | `slicer` | your computer's app for the file | The app Plates' Open button opens a plate in: on a Mac its name in Applications, such as `"BambuStudio"`; elsewhere a command or a program's path. plynth.json's `slicer`, and `--slicer`, override it |
-| `motions` | none | What Play moves |
+| `motions` | none | What Play moves, and the joints the motion bar poses by hand |
 | `prints` | none | The print files, for the Plates panel: see below |
 | `plates` | none | The plates the project chooses, by name: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
@@ -62,7 +62,25 @@ A motion moves some parts together through joints and keyframes:
 A joint is a slide, `{"slide": [x, y, z]}`, in mm, or a turn about an axis
 through a point, `{"turn": [x, y, z], "at": [x, y, z]}`, in degrees. Each
 frame is `[ms, one value per joint]`. Directions and points are in the
-model's frame. Play runs the motions in turn, then puts everything back.
+model's frame, and a value counts from where the build puts the parts, at 0.
+Play runs the motions in turn, then puts everything back.
+
+A joint can also carry its limits, `min` and `max`, and a `label`:
+
+```json
+{"label": "Lid", "nodes": ["box_lid", "knob"],
+ "joints": [{"turn": [1, 0, 0], "at": [0, 30, 30], "min": -110, "max": 0, "label": "Open"}],
+ "frames": [[0, 0], [800, -70], [1600, -70], [2400, 0]]}
+```
+
+The motion bar poses a joint by hand only within its limits, and Clashes
+sweeps it from 0 to each of them, so a contact a hand can reach but Play never
+shows is found too. Without limits, a joint is posed as far as its frames take
+it either way, and swept only as Play moves it. A limit belongs to the design,
+so write it in the build, beside the stop it describes. `label` names the
+joint in the motion bar and in Clashes; without one it is Slide or Turn,
+numbered when a motion has two of a kind. `frames` is optional: a motion with
+none is posed by hand and swept through its limits, and Play leaves it out.
 
 `prints` lists the files you print, and says what each is printed in:
 
