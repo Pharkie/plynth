@@ -19,12 +19,13 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the checks:
+Before a release, run the five checks:
 
 ```sh
 node scripts/check-design.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
+node scripts/check-motions.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -36,6 +37,11 @@ and, where Bambu Studio is installed, Bambu Studio reading them. The third
 checks the filament library on a made-up one: importing orders once each,
 edits that never overwrite someone else's, and stock that is never a
 guess.
+The motions check builds a made-up model, an arm that turns into a post, a
+slider that slides into a wall, and a pair that clash_ok allows, and checks
+that clashes through a motion finds each contact within a step of where plain
+geometry puts it, leaves the allowed and the already-overlapping pairs to
+their own lists, and leaves the parts where they were. It needs a browser.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
