@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the eight checks:
+Before a release, run the nine checks:
 
 ```sh
 node scripts/check-design.mjs
@@ -29,6 +29,7 @@ node scripts/check-filaments.mjs
 node scripts/check-motions.mjs
 node scripts/check-joints.mjs
 node scripts/check-images.mjs
+node scripts/check-isolate.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -60,6 +61,13 @@ quarter, that a side face takes none of it, that the picture rises with the
 plaque when posed and stays on it exploded, that glow brightens it, and that
 `plynth shot` names each picture it could not put on. It needs a browser for
 the last part.
+The isolate check drives the page itself, clicking as a person would, on a
+made-up pod with a part either side, and checks that Isolate works in either
+order: a part picked first is isolated at once, and pressed with nothing
+picked it waits for a pick. Then that turning Isolate off lets go of the pick
+however it ends (its button, an eye in the Browser, undo, a clash pair let
+go), so the next press waits again; that Esc and opening a print stop it
+waiting; and that the console stays clean. It needs a browser, and Node 22.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
