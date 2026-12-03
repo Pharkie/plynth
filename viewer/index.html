@@ -269,7 +269,7 @@ input[type="number"] { font-family: var(--mono); }
 #clashPanel button.mark { width: auto; min-height: 24px; align-self: flex-end; padding: 0 8px; font-size: var(--fs-s); color: var(--muted); }
 #clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
 #clashPanel .mrow { flex-direction: row; justify-content: space-between; gap: 10px; padding: 4px 6px; }
-#clashPanel .mrow > span:last-child { font: var(--fs-s) var(--mono); color: var(--measure); white-space: nowrap; }
+#clashPanel .mrow > span:last-child { font: var(--fs-s) var(--mono); color: var(--measure); text-align: right; flex: none; max-width: 45%; }
 #clashPanel .mrow.ok, #clashPanel .mrow.ok > span:last-child { color: var(--muted); }
 #clashPanel .ok .pair { color: var(--muted); }
 #clashPanel .ok .pair > span:last-child { font-family: var(--font); color: var(--muted); }
@@ -2631,7 +2631,7 @@ function showClashes(on) {
   $("c-sum").title = `Pairs of parts whose solids overlap by more than ${CLASH_TOL} mm`;
   const redo = () => showClashes(true);
   if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
-  else if (!check.length) say("Nothing to check: every overlap here is expected.");
+  else if (!check.length && !mcheck.length) say("Nothing to check: every overlap here is expected.");
   if (clash.mrunning) say("Stepping the motions…");
   const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
     const i = list.indexOf(c), r = document.createElement("div"), b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");

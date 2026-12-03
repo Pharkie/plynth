@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Check clashes through a motion before each release, on a made-up model, with a headless browser.
 //
-//     node scripts/check-motions.mjs
+//     node scripts/check-motions.mjs [DIR]    # DIR keeps the made-up model there, to look at with plynth
 //
 // The model: a post that stands still, an arm that turns about the origin, a second post the same arm would hit
 // but that clash_ok allows, a third that the arm already overlaps where it stands, and a slider that slides into
@@ -45,7 +45,7 @@ function glb(parts) {                           // [{name, box}] to a GLB
     meshes.push({ primitives: [{ attributes: { POSITION: i * 2 }, indices: i * 2 + 1, material: i }] });
     nodes.push({ name: p.name, mesh: i });
   });
-  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials: mats,
+  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: "model", children: nodes.map((_, i) => i) }], meshes, materials: mats,
     accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, c)]);
   const J = pad(json, 0x20), B = pad(bin, 0), h = Buffer.alloc(12), c = Buffer.alloc(8);
@@ -63,8 +63,8 @@ function model(dir, { sweep = 70 } = {}) {
     { name: "arm", box: box(ARM.x, ARM.y, [0, 2]) },
     { name: "post", box: box(POST.x, POST.y, [0, 2]) },
     { name: "free_post", box: box(POST.x, [-6, -4], [0, 2]) },
-    { name: "rest_post", box: box([9, 10], [-0.5, 0.5], [0, 2]) },             // the arm already overlaps it where it stands
-    { name: "slider", box: box([20, 24], [0, 4], [0, 2]) },
+    { name: "rest_post", box: box([9, 10], [-0.5, 0.5], [0.5, 1.5]) },             // the arm already overlaps it where it stands
+    { name: "slider", box: box([21, 23], [0, 4], [0.5, 1.5]) },
     { name: "wall", box: box([20, 24], [-10, -2], [0, 2]) },                   // the slider, sliding in -y, meets it at y 0 to -2
     { name: "clear", box: box([40, 44], [0, 4], [0, 2]) },
     { name: "far", box: box([60, 64], [0, 4], [0, 2]) },
@@ -102,7 +102,8 @@ function firstAngle() {
   return null;
 }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-motions-"));
+const keep = process.argv[2] ? path.resolve(process.argv[2]) : null;
+const tmp = keep || fs.mkdtempSync(path.join(os.tmpdir(), "plynth-motions-"));
 try {
   model(tmp);
   const standing = run(tmp), r = run(tmp, "--motions"), mo = r.motions;
@@ -129,7 +130,7 @@ try {
 } catch (e) {
   fails.push(`could not run: ${e.message.split("\n")[0]}`);
 } finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+  if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
 }
 if (fails.length) { console.error("check-motions failed:\n" + fails.map((f) => "  " + f).join("\n")); process.exit(1); }
 console.log("check-motions: ok");
