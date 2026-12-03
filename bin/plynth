@@ -23,6 +23,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} settings FOLDER [KEY=VALUE ...]   # the project's settings: printer, bed and so on
     ${CMD} open FOLDER PLATE          # open a plate (by name or number) in the slicer
     ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
+    ${CMD} drawings FOLDER [--json]   # the build's drawing sheets, as the Drawings panel lists them
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. The page
 shows the first folder; with more than one, it has a menu to switch between
@@ -78,6 +79,10 @@ Filaments panel edits the same file, and so may an agent, directly or so:
 
 The Plates card says whether each plate's filament is in it.
 
+drawings lists the drawing sheets viewer.json's "drawings" names, as the
+page's Drawings panel does: each one's number, title, file and when the
+build drew it. shot --drawing draws one to a PNG.
+
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
 
@@ -101,6 +106,8 @@ writes a PNG, so an agent can look at what it built:
     --section x=10           cut the model at x = 10 mm and keep what is below that;
                              y=-5 and z=2 work the same way
     --plate NAME             one of the print plates, by its name, on its bed
+    --drawing NAME           one of the build's drawing sheets, by its number, title or
+                             file, fitted to --size; make that larger to read small numbers
     --section face:NAME      cut at the largest flat face of that part (of two the
                              same size, the one facing up or to the front), keeping
                              the part; face:NAME=-2 cuts 2 mm into it, along its normal.
@@ -124,7 +131,7 @@ unusual.`;
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
   ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".bin": "application/octet-stream",
-  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".css": "text/css" };
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".css": "text/css" };
 
 function fail(msg) { console.error(`${CMD}: ${msg}`); process.exit(1); }
 
@@ -512,7 +519,7 @@ const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" 
 
 async function shot(args) {
   const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
-    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null };
+    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null };
   const folder = readArgs(args, "shot", o, (k, v, val) => {
     if (k === "--view") o.view = val();
     else if (k === "--out") o.out = val();
@@ -528,6 +535,7 @@ async function shot(args) {
     else if (k === "--frames") o.frames = val();
     else if (k === "--mp4") o.mp4 = true;
     else if (k === "--plate") o.plate = val();
+    else if (k === "--drawing") o.drawing = val();
     else return false;
     return true;
   });
@@ -554,7 +562,10 @@ async function shot(args) {
   if (o.mp4 && !hasFfmpeg()) fail("shot: --mp4 needs ffmpeg on the PATH, and there is none; leave --mp4 out for the picture alone");
   if (o.plate !== null && (exploding || o.motion !== null || o.section !== null || o.isolate))
     fail("shot: a plate is drawn on its own bed, so --plate does not go with --explode, --motion, --section or --isolate");
-  const name = o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
+  if (o.drawing !== null && (exploding || o.motion !== null || o.section !== null || o.isolate || o.plate !== null || o.view !== null
+    || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length))
+    fail("shot: a drawing is a sheet of its own, so --drawing takes only --size and --out");
+  const name = o.drawing !== null ? `drawing-${slug(o.drawing)}` : o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
     : o.motion !== null ? `motion-${slug(o.motion)}` : o.plate !== null ? `plate-${slug(o.plate)}` : o.view || (o.section !== null ? "section" : "iso");
   const out = path.resolve(o.out || `plynth-${name}.png`), film = o.mp4 ? out.replace(/\.png$/i, "") + ".mp4" : null;
 
@@ -573,6 +584,7 @@ async function shot(args) {
   if (o.frames !== null) q.frames = o.frames;
   if (film) q.mp4 = "";
   if (o.plate !== null) q.plate = o.plate;
+  if (o.drawing !== null) q.drawing = o.drawing;
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
   const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
   let got = 0;
@@ -772,6 +784,35 @@ async function filamentsCli(args) {
   process.exit(0);
 }
 
+// ---------- plynth drawings: the Drawings panel's list, for an agent ----------
+async function drawingsCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const flags = args.filter((a) => a.startsWith("-")), rest = args.filter((a) => !a.startsWith("-"));
+  for (const f of flags) if (f !== "--json") fail(`drawings: no option ${f}; ${CMD} --help lists them`);
+  if (rest.length > 1) fail("drawings: one folder at a time");
+  const folder = folderArg(rest[0], "drawings");
+  const PD = await import(require("url").pathToFileURL(path.join(__dirname, "..", "viewer", "drawings.mjs")).href);
+  const { list, refused } = PD.drawingList(readOptions(folder));
+  const sheets = list.map((d) => {
+    const file = path.join(folder, d.file);
+    let st = null;
+    try { st = fs.statSync(file); if (!st.isFile()) st = null; } catch {}
+    return { number: d.number, title: d.title, file: d.file, path: file, drawn: st ? st.mtime.toISOString() : null, bytes: st ? st.size : null };
+  });
+  if (flags.includes("--json")) { console.log(JSON.stringify({ folder, drawings: sheets, refused }, null, 1)); process.exit(0); }
+  const when = (t) => { const d = new Date(t); return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
+  console.log(sheets.length ? `${sheets.length} drawing${sheets.length === 1 ? "" : "s"} in ${tilde(folder)}, as viewer.json lists them:`
+    : `viewer.json in ${tilde(folder)} lists no drawings` + (refused.length ? " it can show" : ""));
+  for (const d of sheets) {
+    console.log(`  ${d.number}. ${d.title}`);
+    console.log(`     ${d.file}: ${d.drawn ? `drawn ${when(d.drawn)}` : "not drawn yet"}`);
+    if (d.drawn) console.log(`     ${tilde(d.path)}`);
+  }
+  for (const r of refused) console.log(`! left out: ${r}`);
+  if (sheets.some((d) => d.drawn)) console.log(`${CMD} shot ${rest[0]} --drawing N draws one to a PNG.`);
+  process.exit(0);
+}
+
 // ---------- plynth open: a plate's 3MF, or a print's file, in the slicer, as the Plates panel's button does ----------
 async function openCli(args) {
   if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
@@ -800,6 +841,7 @@ function main() {
   if (args[0] === "plates") return platesCli(args.slice(1));
   if (args[0] === "settings") return settingsCli(args.slice(1));
   if (args[0] === "filaments") return filamentsCli(args.slice(1));
+  if (args[0] === "drawings") return drawingsCli(args.slice(1));
   if (args.includes("--open") && args.includes("--no-open")) fail("--open and --no-open: give one or the other");
   const agent = !args.includes("--no-open") && !args.includes("--open") && agentRuns();   // an agent's, unless told
   const noOpen = !!agent || args.includes("--no-open");

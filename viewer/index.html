@@ -17,6 +17,7 @@
   /* surfaces and lines */
   --stage: #dde1e6; --panel: #ffffff; --panel-2: #eef1f4; --fg: #1c2127; --muted: #5b6571; --line: #cdd3da;
   --shadow: 0 6px 24px rgba(0,0,0,.18);
+  --paper: #ffffff;                                              /* behind a drawing sheet, in both themes, as paper is */
   /* meanings, as ink on the panels: each colour means one thing */
   --accent: #2f6fe0; --on-accent: #ffffff;                       /* what you act on: pressed, focus, the pick */
   --warn: #a14a00; --warn-bg: #fff3e0; --warn-line: #f0b46b;     /* needs checking: clashes */
@@ -159,7 +160,8 @@ input[type="number"] { font-family: var(--mono); }
 #side { position: fixed; top: 166px; right: 14px; display: flex; gap: 6px; }
 #side button { position: static; padding: 6px; }
 
-/* the toolbar: at most seven tools and Plates, an icon over a label; the labels go below 560 px */
+/* the toolbar: at most seven tools, and Plates and Drawings, an icon over a label. The labels go when they do not all
+   fit across the window, which depends on the build's tools (fitTools), and always below 560 px */
 #tools { display: flex; align-items: stretch; gap: 2px; padding: 4px; flex: none; overflow-x: auto; }
 #tools .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
 #tools button { min-width: 58px; padding: 8px 6px 7px; }
@@ -167,6 +169,8 @@ input[type="number"] { font-family: var(--mono); }
 #t-display .lb::after { content: "\a0▴"; font-size: var(--fs-s); color: var(--muted); }
 #t-display[aria-pressed="true"] .lb::after { color: inherit; }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
+#tools.compact .lb { display: none; }
+#tools.compact button { min-width: 0; padding: 9px 8px; }
 
 /* the Display menu: a popover above the toolbar, over the panels while it is open */
 #hud #dispPop { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(320px, calc(100vw - 24px)); }
@@ -373,6 +377,24 @@ input[type="number"] { font-family: var(--mono); }
 button.go { flex-direction: row; gap: 8px; min-height: 40px; margin: 12px 6px 6px; padding: 6px 12px; line-height: 1.3; text-align: center; text-wrap: balance;
   background: var(--go); color: var(--on-go); border-color: transparent; font-weight: 600; }
 button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); border-color: transparent; }
+/* Drawings: the build's sheets, a row each, last in the left column */
+#drawPanel { padding: 8px; }
+#drawPanel .list p { margin: 6px 6px 4px; }
+/* a drawing, open: over the whole window, model and panels, since a sheet is read on its own and its numbers need the
+   room. The sheet lies on the stage like paper on a desk; its bar is top left: the title, the zoom and the × */
+#sheet { position: fixed; inset: 0; z-index: 20; background: var(--stage); overflow: hidden; cursor: grab; touch-action: none; outline: none; }
+#sheet.drag { cursor: grabbing; }
+#sh-img { position: absolute; left: 0; top: 0; max-width: none; background: var(--paper); box-shadow: var(--shadow); user-select: none; -webkit-user-drag: none; }
+#sh-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 24px; color: var(--muted); text-align: center; pointer-events: none; }
+#sh-bar { top: 12px; left: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 14px; cursor: default; }
+#sh-bar > .body { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; min-height: var(--hit); }
+#sh-bar .grp { display: flex; align-items: center; gap: 4px; }
+#sh-title { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+#sh-title select { max-width: 100%; font-weight: 600; }
+#sh-said { color: var(--changed); }
+#sh-said:empty { display: none; }
+#sh-zoom { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 42px; text-align: center; }
+#sh-bar button.ic { padding: 0; width: var(--hit); justify-content: center; }
 #units { position: fixed; right: 14px; bottom: 18px; font: var(--fs-s) var(--font); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
   transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
@@ -426,6 +448,10 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
   <div id="f-head" class="band"><div id="f-sum"></div><button id="f-add" class="sm" type="button" title="Add a reel to the library, then fill in its details">Add a reel</button></div>
   <div class="list scroll" id="f-list"></div><div id="f-said" role="status"></div>
 </section>
+<section id="drawPanel" class="panel" aria-label="Drawings" hidden>
+  <div class="ph"><h2>Drawings</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="list scroll"></div><div id="d-foot" class="foot"></div>
+</section>
 </div>
 
 <div id="colR">
@@ -444,6 +470,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
+    <dt>A drawing</dt><dd>scroll zooms, drag pans, 0 fits</dd>
     <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
   </dl></div>
@@ -527,12 +554,30 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
   <button id="t-measure" type="button" aria-pressed="false" title="Click two points"><svg class="i" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="m7 17 2 2M10 14l2 2M13 11l2 2M16 8l2 2"/></svg><span class="lb">Measure</span></button>
   <span class="sep" id="plates-sep" hidden></span>
   <button id="t-plates" type="button" aria-pressed="false" title="The print plates: the parts laid out as they print, plate by plate" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18M7 20v-5h10v5M10 3h4v5l-2 2-2-2z"/></svg><span class="lb">Plates</span></button>
+  <button id="t-drawings" type="button" aria-pressed="false" title="The build's drawing sheets: each view of a part with its dimensions, to read the numbers" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h10M7 7v4M17 7v4M14 20v-4h7"/></svg><span class="lb">Drawings</span></button>
 </nav>
 </div>
 </div>
 </div>
 <div id="units">units: mm</div>
 <div id="tag" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" tabindex="-1" hidden>
+  <img id="sh-img" alt="" draggable="false">
+  <div id="sh-msg" hidden></div>
+  <div id="sh-bar" class="panel">
+    <div class="body">
+    <div id="sh-title"></div>
+    <span id="sh-said" role="status"></span>
+    <span class="grp">
+    <button id="sh-out" class="sm ic" type="button" aria-label="Zoom out" title="Zoom out (-)"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M7.5 10.5h6"/></svg></button>
+    <span id="sh-zoom" title="The sheet's size on the screen: 100% is its own size"></span>
+    <button id="sh-in" class="sm ic" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+    <button id="sh-fit" class="sm" type="button" title="Fit the sheet to the window (0)">Fit</button>
+    </span>
+    </div>
+    <button class="x" type="button" aria-label="Close" title="Back to the model (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</section>
 
 <!-- three.js 0.160.0, kept in vendor/three so the page works offline; the README says how to update it -->
 <script type="importmap">
@@ -550,6 +595,7 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import * as PL from "./plates.mjs";
+import * as PD from "./drawings.mjs";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -584,6 +630,7 @@ function applyOptions(o) {
   if (opts.play_hint) $("t-play").title = opts.play_hint;
   $("t-plates").hidden = $("plates-sep").hidden = $("b-set").hidden = !(opts.prints || []).length;
   if ((opts.prints || []).length && !SHOT) setTimeout(countPlates, 0);    // Plates (4) on the toolbar, before it is opened
+  drawingsFrom(opts);                                                       // Drawings (2), and the sheets to list
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
@@ -750,7 +797,8 @@ cap.renderOrder = 2; cap.visible = false; cap.onAfterRender = (r) => r.clearSten
 // ---------- load ----------
 let motion = [], floorZ = null;
 const ready = chooseFolder();
-ready.then(() => Promise.all([
+if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotStatus("the page failed: " + ((e && e.message) || e)));
+else ready.then(() => Promise.all([
   new GLTFLoader().loadAsync(OUT + "assembly.glb?" + Date.now()),
   fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
 ])).then(([g, mo]) => {
@@ -1023,6 +1071,8 @@ function openFromAddress() {
   }
   const r = Q.get("pick") && named(Q.get("pick"));
   if (r) pick(r);
+  const dw = Q.get("drawing") && PD.findDrawing(sheets, Q.get("drawing"));
+  if (dw) openSheet(dw);
 }
 
 // ---------- browser tree ----------
@@ -2393,7 +2443,8 @@ setInterval(async () => {
   if (!t || t === builtAt) return;
   try {
     sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
-      plates: !platePanel.hidden, expanded: [...expanded] }));
+      plates: !platePanel.hidden, expanded: [...expanded],
+      drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
   } catch {}
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
   setTimeout(() => location.reload(), 600);
@@ -2409,6 +2460,9 @@ function restoreAfterRebuild() {
   setOrtho(!!k.ortho);
   renderTree();
   if (k.plates || k.plate) { reopen = { id: k.plate, part: k.part }; showPlates(true); }
+  if (k.drawings) showDrawings(true);
+  const d = k.sheet && sheets.find((x) => x.file === k.sheet.file);
+  if (d) openSheet(d, k.sheet.fitted ? null : k.sheet);
   return true;
 }
 
@@ -3066,6 +3120,7 @@ function plateCount(n) {
   const b = $("t-plates");
   b.querySelector(".lb").textContent = n ? `Plates (${n})` : "Plates";
   b.setAttribute("aria-label", n ? `Plates, ${n}` : "Plates");
+  fitTools();
 }
 async function countPlates() {
   if (!FOLDER) return;
@@ -3415,6 +3470,229 @@ $("f-add").onclick = async () => {
 };
 filBtn.onclick = () => showFilaments(filPanel.hidden);
 
+// ---------- drawings: the sheets the build lists in viewer.json, a row each; one opened covers the window, to zoom and pan ----------
+// Each sheet is watched while the panel or the sheet is open, so one the build draws again shows at once, kept where it
+// was zoomed to. A rebuild of the model reloads the page, which opens the same sheet again (restoreAfterRebuild)
+const drawPanel = $("drawPanel"), drawBtn = $("t-drawings"), sheetEl = $("sheet");
+let sheets = [], sheetsRefused = [], drawing = null;   // the list; the sheet open: {d, tag, w, h, z, x, y, fitZ, fitted}
+const sheetStamps = new Map();                       // each sheet's file: {tag, at} as plynth serves it, or {missing}
+const sheetPath = (d) => OUT + d.file.split("/").map(encodeURIComponent).join("/");
+function drawingsFrom(o) {                          // from viewer.json: the toolbar's Drawings and its count
+  ({ list: sheets, refused: sheetsRefused } = PD.drawingList(o));
+  drawBtn.hidden = !sheets.length && !sheetsRefused.length;
+  drawBtn.querySelector(".lb").textContent = sheets.length ? `Drawings (${sheets.length})` : "Drawings";
+  drawBtn.setAttribute("aria-label", sheets.length ? `Drawings, ${sheets.length}` : "Drawings");
+  $("plates-sep").hidden = $("t-plates").hidden && drawBtn.hidden;
+  fitTools();
+}
+async function stampOf(d) {                         // when it was drawn, and a tag that changes when it is drawn again
+  try {
+    const r = await fetch(sheetPath(d), { method: "HEAD", cache: "no-store" });
+    if (!r.ok) return { missing: true };
+    const lm = r.headers.get("Last-Modified");
+    return { tag: r.headers.get("ETag") || lm || "", at: lm ? new Date(lm) : null };
+  } catch { return null; }                          // plynth is not running: change nothing
+}
+async function stampAll() {                         // every sheet's; true when one changed
+  let moved = false;
+  await Promise.all(sheets.map(async (d) => {
+    const s = await stampOf(d), was = sheetStamps.get(d.file);
+    if (s && (!was || was.tag !== s.tag || !was.missing !== !s.missing)) { sheetStamps.set(d.file, s); moved = true; }
+  }));
+  return moved;
+}
+const drawnAt = (t) => (!t || isNaN(t) ? "" : t.toDateString() === new Date().toDateString()
+  ? t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+function listDrawings() {
+  const body = drawPanel.querySelector(".list"), keep = body.scrollTop;
+  body.textContent = "";
+  for (const d of sheets) {
+    const s = sheetStamps.get(d.file), b = document.createElement("button"), pm = document.createElement("span"), pt = document.createElement("span");
+    const no = document.createElement("span"), nm = document.createElement("span"), w = document.createElement("span"), t = document.createElement("span");
+    b.type = "button"; b.dataset.file = d.file; b.setAttribute("aria-pressed", !!drawing && drawing.d.file === d.file);
+    pm.className = "pm"; pt.className = "pt"; no.className = "no"; no.textContent = d.number; nm.textContent = d.title;
+    w.className = "why"; w.textContent = d.file; t.textContent = s ? (s.missing ? "not drawn yet" : drawnAt(s.at)) : "";
+    pt.append(no, nm); pm.append(pt, w); b.append(pm, t);
+    b.disabled = !!(s && s.missing);
+    b.title = s && s.missing ? `${d.file} is not in the folder yet: the build has not drawn it`
+      : `Open ${d.title} over the model, to zoom and pan` + (s && s.at ? `. Drawn ${s.at.toLocaleString("en-GB")}` : "");
+    b.onclick = () => openSheet(d);
+    body.append(b);
+  }
+  if (!sheets.length) { const p = document.createElement("p"); p.textContent = "No drawing that viewer.json lists can be shown."; body.append(p); }
+  for (const why of sheetsRefused) { const p = document.createElement("p"); p.textContent = "Left out: " + why; body.append(p); }
+  $("d-foot").textContent = "Drawn by the build and listed in viewer.json. Each shows again as soon as the build redraws it";
+  body.scrollTop = keep;
+}
+async function showDrawings(on) {
+  drawBtn.setAttribute("aria-pressed", on); drawPanel.hidden = !on;
+  if (!on) return;
+  listDrawings();
+  if (await stampAll()) listDrawings();
+}
+drawBtn.onclick = () => { closePops(); showDrawings(drawPanel.hidden); };
+
+// the sheet open: its size on the screen is set as width and height, not scaled, so an SVG is drawn afresh at each zoom
+// and its numbers stay sharp. 100% is the sheet's own size: an SVG's width and height, a picture's pixels
+function sheetRoom() {                               // the window under the bar, less a margin
+  const top = $("sh-bar").getBoundingClientRect().bottom + 12;
+  return { x: 24, y: top, w: Math.max(80, innerWidth - 48), h: Math.max(80, innerHeight - top - 24) };
+}
+const zMin = () => drawing.fitZ / 2, zMax = () => Math.max(8, drawing.fitZ * 4);
+function placeSheet() {
+  const img = $("sh-img"), k = drawing;
+  img.style.width = k.w * k.z + "px"; img.style.height = k.h * k.z + "px";
+  img.style.transform = `translate(${k.x}px, ${k.y}px)`;
+  $("sh-zoom").textContent = Math.round(k.z * 100) + "%";
+  $("sh-out").disabled = k.z <= zMin() * 1.0001; $("sh-in").disabled = k.z >= zMax() * 0.9999;
+}
+function fitSheet() {
+  const r = sheetRoom(), k = drawing;
+  if (!k.w) return;
+  k.fitZ = Math.min(r.w / k.w, r.h / k.h); k.z = k.fitZ; k.fitted = true;
+  k.x = r.x + (r.w - k.w * k.z) / 2; k.y = r.y + (r.h - k.h * k.z) / 2;
+  placeSheet();
+}
+function zoomSheet(f, px = innerWidth / 2, py = innerHeight / 2) {      // by f, about a point on the screen
+  const k = drawing;
+  if (!k || !k.w) return;
+  const z = Math.min(zMax(), Math.max(zMin(), k.z * f));
+  k.x = px - ((px - k.x) * z) / k.z; k.y = py - ((py - k.y) * z) / k.z; k.z = z; k.fitted = false;
+  placeSheet();
+}
+function panSheet(dx, dy) { if (drawing && drawing.w) { drawing.x += dx; drawing.y += dy; drawing.fitted = false; placeSheet(); } }
+// the file into the view, as a new picture swapped in once it has loaded, so a redrawn sheet never blinks. Fitted the
+// first time; after that kept where it was, unless the sheet changed size. keep is a view to start at: {z, x, y}
+function loadSheet(keep = null) {
+  const k = drawing, img = new Image(), msg = $("sh-msg");
+  img.id = "sh-img"; img.alt = k.d.title; img.draggable = false;
+  img.onload = () => {
+    if (drawing !== k) return;                         // closed, or another opened, meanwhile
+    const w = img.naturalWidth || 1600, h = img.naturalHeight || 1000, same = w === k.w && h === k.h;
+    $("sh-img").replaceWith(img); k.w = w; k.h = h; msg.hidden = true;
+    if (keep) { const r = sheetRoom(); k.fitZ = Math.min(r.w / w, r.h / h); Object.assign(k, { z: keep.z, x: keep.x, y: keep.y, fitted: false }); placeSheet(); }
+    else if (same && !k.fitted) placeSheet(); else fitSheet();
+  };
+  img.onerror = () => {
+    if (drawing !== k) return;
+    msg.textContent = `${k.d.file} could not be read: is it drawn yet?`; msg.hidden = false;
+  };
+  img.src = sheetPath(k.d) + "?" + encodeURIComponent(k.tag || Date.now());
+}
+function sheetTitle() {                              // its title, or with more than one sheet a menu of them
+  const t = $("sh-title");
+  t.textContent = "";
+  if (sheets.length < 2) { t.textContent = drawing.d.title; return; }
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", "Drawing");
+  for (const d of sheets) sel.add(new Option(`${d.number}  ${d.title}`, d.file, false, d === drawing.d));
+  sel.onchange = () => { const d = sheets.find((x) => x.file === sel.value); if (d) openSheet(d); };
+  t.append(sel);
+}
+const UNDER = ["hud", "side", "cubewrap"];           // what the sheet covers, out of reach of Tab while it is open
+async function openSheet(d, keep = null) {
+  closePops();
+  const s = await stampOf(d);
+  if (s) sheetStamps.set(d.file, s);
+  const from = drawing ? drawing.from : document.activeElement && document.activeElement.closest("#drawPanel") ? "row" : "button";
+  drawing = { d, tag: s && s.tag, w: 0, h: 0, z: 1, x: 0, y: 0, fitZ: 1, fitted: true, from };
+  sheetTitle(); $("sh-said").textContent = ""; $("sh-zoom").textContent = ""; $("sh-msg").hidden = true;
+  $("sh-img").removeAttribute("src"); $("sh-img").removeAttribute("style");
+  if (sheetEl.hidden) { sheetEl.hidden = false; markOpen(sheetEl); for (const id of UNDER) $(id).inert = true; sheetEl.focus(); }
+  if (s && s.missing) { $("sh-msg").textContent = `${d.file} is not in the folder yet: the build has not drawn it`; $("sh-msg").hidden = false; }
+  else loadSheet(keep);
+  listDrawings();
+}
+function closeSheet() {
+  if (!drawing) return;
+  const { d, from } = drawing;
+  drawing = null; sheetEl.hidden = true;
+  for (const id of UNDER) $(id).inert = false;
+  listDrawings();
+  const row = from === "row" && !drawPanel.hidden && [...drawPanel.querySelectorAll(".list > button")].find((b) => b.dataset.file === d.file);
+  (row || drawBtn).focus();                          // back where it was opened from
+}
+// scroll zooms at the cursor, any drag pans, a double click zooms in; keys: + and -, 0 or F fits, the arrows pan
+sheetEl.addEventListener("wheel", (e) => {
+  if (!drawing || e.target.closest("#sh-bar")) return;
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  zoomSheet(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);   // a pinch comes as a wheel with ctrl
+}, { passive: false });
+let sheetDrag = null;
+sheetEl.addEventListener("pointerdown", (e) => {
+  if (!drawing || e.target.closest("#sh-bar")) return;
+  e.preventDefault(); sheetEl.focus();
+  sheetDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  sheetEl.setPointerCapture(e.pointerId); sheetEl.classList.add("drag");
+});
+sheetEl.addEventListener("pointermove", (e) => {
+  if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  panSheet(e.clientX - sheetDrag.x, e.clientY - sheetDrag.y); sheetDrag.x = e.clientX; sheetDrag.y = e.clientY;
+});
+const sheetDragEnd = (e) => { if (sheetDrag && e.pointerId === sheetDrag.id) { sheetDrag = null; sheetEl.classList.remove("drag"); } };
+sheetEl.addEventListener("pointerup", sheetDragEnd);
+sheetEl.addEventListener("pointercancel", sheetDragEnd);
+sheetEl.addEventListener("dblclick", (e) => { if (drawing && !e.target.closest("#sh-bar")) zoomSheet(2, e.clientX, e.clientY); });
+sheetEl.addEventListener("contextmenu", (e) => { if (!e.target.closest("#sh-bar")) e.preventDefault(); });   // a right-drag pans too
+$("sh-in").onclick = () => zoomSheet(1.25);
+$("sh-out").onclick = () => zoomSheet(0.8);
+$("sh-fit").onclick = fitSheet;
+// before the model's keys: while a sheet is open they are the sheet's, and the model's own (H, O, E, C, undo) do nothing
+addEventListener("keydown", (e) => {
+  if (!drawing) return;
+  const k = e.key, step = 0.1 * Math.min(innerWidth, innerHeight);
+  if (k === "Escape") closeSheet();
+  else if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  else if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === "z") { /* the model's undo: not while a drawing is open */ }
+  else if (e.metaKey || e.ctrlKey || e.altKey) return;
+  else if (k === "+" || k === "=") zoomSheet(1.25);
+  else if (k === "-" || k === "_") zoomSheet(0.8);
+  else if (k === "0" || k === "f") fitSheet();
+  else if (k === "ArrowLeft" || k === "ArrowRight") panSheet(k === "ArrowLeft" ? step : -step, 0);
+  else if (k === "ArrowUp" || k === "ArrowDown") panSheet(0, k === "ArrowUp" ? step : -step);
+  else if (!["h", "o", "e", "c"].includes(k)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+addEventListener("resize", () => {
+  if (!drawing || !drawing.w) return;
+  if (drawing.fitted) fitSheet(); else { const r = sheetRoom(); drawing.fitZ = Math.min(r.w / drawing.w, r.h / drawing.h); placeSheet(); }
+});
+// watched while the panel or the sheet is open: the list's dates, and the sheet open, drawn again where it was
+setInterval(async () => {
+  if (!drawing && drawPanel.hidden) return;
+  if (!drawPanel.hidden && (await stampAll())) listDrawings();
+  const k = drawing;
+  if (!k) return;
+  const s = drawPanel.hidden ? await stampOf(k.d) : sheetStamps.get(k.d.file);
+  if (drawing !== k || !s || s.missing || s.tag === k.tag) return;
+  sheetStamps.set(k.d.file, s);
+  k.tag = s.tag; loadSheet();
+  $("sh-said").textContent = `Redrawn ${drawnAt(s.at || new Date())}`;
+}, 2500);
+// plynth shot --drawing NAME: one of the sheets on the stage, fitted to the picture, on its paper with the panels'
+// shadow, as Drawings opens it but without the bar. The model is not loaded: a sheet is a file of its own
+async function shotDrawing() {
+  applyOptions(await fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+  const d = PD.findDrawing(sheets, Q.get("drawing"));
+  if (!d) return shotStatus(sheets.length ? `no drawing called "${Q.get("drawing")}"; the drawings are: ${PD.drawingNames(sheets)}`
+    : "viewer.json lists no drawings" + (sheetsRefused.length ? ": " + sheetsRefused.join("; ") : ""));
+  const img = new Image();
+  img.src = sheetPath(d) + "?" + Date.now();
+  try { await img.decode(); } catch { return shotStatus(`${d.file} could not be read: is it drawn yet?`); }
+  const sz = /^(\d+)x(\d+)$/.exec(Q.get("size") || "") || [0, 1600, 1000], W = +sz[1], H = +sz[2];
+  const w = img.naturalWidth || W, h = img.naturalHeight || H, z = Math.min((W - 48) / w, (H - 48) / h);
+  const x = Math.round((W - w * z) / 2), y = Math.round((H - h * z) / 2), c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = W; c.height = H;
+  g.fillStyle = css("--stage"); g.fillRect(0, 0, W, H);
+  const sh = /^(\S+)\s+(\S+)\s+(\S+)\s+(.+)$/.exec(css("--shadow"));      // the panels' shadow: x, y, blur and colour
+  if (sh) Object.assign(g, { shadowOffsetX: parseFloat(sh[1]), shadowOffsetY: parseFloat(sh[2]), shadowBlur: parseFloat(sh[3]), shadowColor: sh[4] });
+  g.fillStyle = css("--paper"); g.fillRect(x, y, w * z, h * z);
+  Object.assign(g, { shadowOffsetX: 0, shadowOffsetY: 0, shadowBlur: 0 });
+  g.drawImage(img, x, y, w * z, h * z);
+  c.toBlob((b) => send("shot.png", b), "image/png");
+}
+
 // ---------- overflow: a scrolling body fades at the edge where there is more, as it scrolls, grows or is resized ----------
 function cue(el) {
   el.classList.toggle("more-up", el.scrollTop > 1);
@@ -3439,6 +3717,8 @@ const CLOSE = new Map([
   [plateCard, () => (partOn ? pickPart(null) : showPlate(null))],   // the part, then back to the assembly; the list stays
   [setPanel, () => showSettings(false)],
   [filPanel, () => showFilaments(false)],
+  [drawPanel, () => showDrawings(false)],
+  [sheetEl, closeSheet],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
   [helpPop, () => showHelp(false)],
@@ -3461,6 +3741,14 @@ function placeDock() {
   const free = innerWidth - 24 - 2 * $("colL").offsetWidth - 24;
   hud.classList.toggle("wide", free >= $("tools").scrollWidth);
 }
+// the toolbar's labels go when the tools do not all fit across the window with them: with Plates and Drawings as well,
+// that is a wider window than without
+function fitTools() {
+  const t = $("tools");
+  t.classList.remove("compact");
+  t.classList.toggle("compact", t.scrollWidth > innerWidth - 24);
+}
+addEventListener("resize", fitTools);
 const dockWatch = new ResizeObserver(placeDock);
 for (const id of ["hud", "colL", "tools"]) dockWatch.observe($(id));   // the window, the column width and the toolbar decide it, nothing else
 
@@ -3520,6 +3808,7 @@ function tickGlow(now) {                         // full for two seconds, then f
 
 // ---------- loop ----------
 renderer.setAnimationLoop((now) => {
+  if (drawing) return;                              // a drawing covers the view
   if (anim) anim(now);
   if (ex.anim) ex.anim(now);
   if (play) tickPlay(now);

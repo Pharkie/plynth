@@ -1,8 +1,8 @@
 # The command line
 
 `plynth` serves the page, and its other commands let your agent check its own
-work: draw the model to a picture, list the parts that overlap, and read the
-print plates and open one in your slicer. `plynth --help` lists them all.
+work: draw the model to a picture, list the parts that overlap, read the
+print plates and open one in your slicer, and list the drawing sheets. `plynth --help` lists them all.
 
 ## Running it
 
@@ -41,6 +41,7 @@ npx plynth shot ./out --hide box_lid --style xray
 npx plynth shot ./out --spread 2 --levels 2
 npx plynth shot ./out --motion Lid --at 50%
 npx plynth shot ./out --plate Panel
+npx plynth shot ./out --drawing 1
 ```
 
 `--view` is iso, front, back, left, right, top or underside. `--explode`
@@ -55,8 +56,10 @@ groups, and `--show` brings back ones viewer.json hides. `--style` is
 shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
 `--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
 Play's motions, by its label, at a moment in ms, in seconds or as a share
-of it. `--plate` draws one of the print plates on its bed. The picture fits
-whatever shows.
+of it. `--plate` draws one of the print plates on its bed. `--drawing` draws one
+of the build's drawing sheets, by its number, title or file, fitted to
+`--size` on its own; make the picture larger to read small numbers, such as
+`--drawing 1 --size 4000x2800`. The picture fits whatever shows.
 
 The agent cannot watch the parts move, so `--frames` lays the moments out
 for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
@@ -121,3 +124,18 @@ The settings it changes are `plynth.json`'s, in
 ## plynth filaments
 
 Lists and edits the filament library: see [Filament library](filaments.md).
+
+## plynth drawings
+
+The agent sees the drawing sheets as the Drawings panel lists them: each
+one's number, title and file, when the build drew it, and its path, so it
+can open the file itself or draw it with `plynth shot --drawing`:
+
+```sh
+npx plynth drawings ./out            # --json for a script
+npx plynth shot ./out --drawing 1 --size 3200x2200
+```
+
+A sheet viewer.json lists that is not drawn yet says so, and one it cannot
+show, such as a file outside the folder, is listed as left out, with why.
+viewer.json's `drawings` is in [File formats](file-formats.md#viewerjson).

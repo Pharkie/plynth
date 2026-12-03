@@ -172,6 +172,8 @@ To show the agent a place on the model, click it, press C and paste.
   with its time, filament and settings.
 - [**Filament library**](docs/filaments.md): the reels you own, and whether
   each plate's filament is in stock.
+- [**Drawings**](docs/features.md#drawings): the sheets your build draws, such
+  as a part's dimensioned views, to zoom into and read.
 - [**Versions**](docs/features.md#versions): several folders at once, with a
   menu to switch.
 - [**Pictures**](docs/features.md#pictures): save the view as a PNG, or have
@@ -192,7 +194,7 @@ To show the agent a place on the model, click it, press C and paste.
 - [Filament library](docs/filaments.md): the file of reels you own,
   `plynth filaments`, and how a plate's filament is matched to a reel.
 - [The command line](docs/command-line.md): serving the page, and
-  `plynth shot`, `clashes`, `plates`, `open` and `settings`.
+  `plynth shot`, `clashes`, `plates`, `open`, `settings` and `drawings`.
 - [How Plynth compares](docs/comparison.md): CAD apps such as Fusion,
   SolidWorks and SolidCraft, and the viewers made for code CAD.
 - [Working on Plynth](docs/development.md): running it from a clone, the

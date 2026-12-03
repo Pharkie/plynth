@@ -46,6 +46,7 @@ Every key is optional.
 | `prints` | none | The print files, for the Plates panel: see below |
 | `plates` | none | The plates the project chooses, by name: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
+| `drawings` | none | The drawing sheets your build writes, for the Drawings panel: see below |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`.
@@ -106,6 +107,25 @@ Each plate says why it is a plate of its own, as `why_separate` in
 test, or no room. Where its parts would have fitted on a plate above it,
 `fits_on` names that plate, and the list shows the reason under the plate's
 name.
+
+`drawings` lists the drawing sheets your build writes, such as a part's
+views with its dimensions, for the Drawings panel:
+
+```json
+"drawings": [
+  {"file": "drawing_tab5.svg", "title": "M5Stack Tab5"},
+  {"file": "sheets/lid.png"}
+]
+```
+
+`file` is an SVG, PNG or JPEG in the same folder, or in a folder inside it.
+`title` is its name in the panel, if not its file name tidied up ("Lid").
+The sheets are numbered in the order listed, and `plynth drawings` and
+`plynth shot --drawing` use the same numbers. An SVG needs its own width and
+height, as build123d's `ExportSVG` writes them in millimetres: 100% in the
+panel is that size. Plynth watches each sheet's file while the panel or the
+sheet is open, so a build that only redraws a sheet need not touch
+viewer.json; the new sheet shows where the person had zoomed to.
 
 A plate in `plates` adds what the whole plate shares:
 
