@@ -5,7 +5,7 @@
 //
 // The model: a post that stands still, an arm that turns about the origin, a second post the same arm would hit
 // but that clash_ok allows, a third that the arm already overlaps where it stands, and a slider that slides into
-// a wall. It fails, naming the check, when:
+// a wall, and a part that slides clear and stays there. It fails, naming the check, when:
 //   1. the arm does not meet the post, or meets it before the angle where the two first touch, or more than a step
 //      and a half (1.5 degrees) after it, worked out here by plain geometry;
 //   2. the pair clash_ok allows is not listed as expected, or is counted to check;
@@ -76,7 +76,7 @@ function model(dir, { sweep = 70 } = {}) {
     motions: [
       { label: "Arm", nodes: ["arm"], joints: [{ turn: [0, 0, 1], at: [0, 0, 0] }], frames: [[0, 0], [800, sweep], [1600, 0], [2400, -sweep], [3200, 0]] },
       { label: "Slider", nodes: ["slider"], joints: [{ slide: [0, -1, 0] }], frames: [[0, 0], [500, 6], [1000, 0]] },
-      { label: "Clear", nodes: ["clear"], joints: [{ slide: [0, 0, 1] }], frames: [[0, 0], [500, 6], [1000, 0]] },
+      { label: "Clear", nodes: ["clear"], joints: [{ slide: [0, 0, 1] }], frames: [[0, 0], [500, 6]] },
     ],
   }));
 }
