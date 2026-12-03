@@ -231,7 +231,8 @@ input[type="number"] { font-family: var(--mono); }
 #jointbar select { max-width: 200px; }
 #j-joints { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
 #j-joints input { width: 140px; }
-#j-joints .v { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 58px; text-align: right; }
+#j-joints .v { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 7ch; text-align: right; }   /* -180.0° */
+#j-joints .v.mm { min-width: 8ch; }                                                                     /* -12.25 mm */
 #j-said { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 #j-said.warn { color: var(--warn); }
 #j-said svg.i { width: 15px; height: 15px; flex: none; }
@@ -2124,7 +2125,7 @@ function showJoint(i) {                        // the motion's joints, a slider 
     inp.min = lo; inp.max = hi; inp.step = j.slide ? 0.05 : 0.5; inp.value = pose.vals[i][k]; inp.disabled = hi <= lo;
     inp.title = hi <= lo ? "No range to move in: give the joint min and max in viewer.json"
       : `${valText(j, lo)} to ${valText(j, hi)}, ` + (L ? "its limits in viewer.json" : "as far as Play takes it: viewer.json gives it no limits");
-    v.className = "v"; v.id = "j-v" + k; v.textContent = valText(j, pose.vals[i][k]);
+    v.className = j.slide ? "v mm" : "v"; v.id = "j-v" + k; v.textContent = valText(j, pose.vals[i][k]);
     inp.oninput = () => setJoint(i, k, +inp.value);
     inp.onchange = poseSettled;
     g.append(lb, inp, v); jJoints.append(g);
@@ -2285,9 +2286,9 @@ function dragPose(e) {
   if (d.mode === "line") { setRay(e); v = d.v0 + lineParam(d.a, d.p, ray.ray) - d.t0; }
   else if (d.mode === "plane") {
     setRay(e);
-    const den = ray.ray.direction.dot(d.A);
-    if (Math.abs(den) > 1e-6) {
-      const q = ray.ray.origin.clone().addScaledVector(ray.ray.direction, d.p.clone().sub(ray.ray.origin).dot(d.A) / den).sub(d.Cp);
+    const den = ray.ray.direction.dot(d.A), t = Math.abs(den) > 1e-6 ? d.p.clone().sub(ray.ray.origin).dot(d.A) / den : -1;
+    if (t > 0) {                               // past the plane's horizon the ray meets it behind the camera: hold still
+      const q = ray.ray.origin.clone().addScaledVector(ray.ray.direction, t).sub(d.Cp);
       const ang = THREE.MathUtils.radToDeg(Math.atan2(d.A.dot(d.r0.clone().cross(q)), d.r0.dot(q)));
       let step = ang - d.last; step -= 360 * Math.round(step / 360); d.total += step; d.last = ang;   // unwrapped, so it can turn past half a turn
     }
