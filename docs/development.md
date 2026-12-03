@@ -23,22 +23,27 @@ Before a release, run the checks:
 
 ```sh
 node scripts/check-design.mjs
+node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
 node scripts/check-syntax.mjs
 ```
 
 The first fails on a colour that is not one of the page's tokens, text under
-11 px, and a panel with no way to close it. The second checks the plates:
+11 px, and a panel with no way to close it. `check-plates` checks the plates:
 nothing overlapping or off the bed, a test alone, one filament a plate
 unless a part needs more, a plate's 3MF carrying each part's own settings,
-and, where Bambu Studio is installed, Bambu Studio reading them. The third
-checks the filament library on a made-up one: importing orders once each,
+and, where Bambu Studio is installed, Bambu Studio reading them.
+`check-filaments` checks the filament library on a made-up one: importing orders once each,
 edits that never overwrite someone else's, and stock that is never a
 guess.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
+
+`check-drawings` checks the sheets viewer.json may list and how they are
+numbered, `plynth drawings`, and, where a browser is installed, that
+`plynth shot --drawing` draws the sheet itself.
 
 ## Updating three.js
 
