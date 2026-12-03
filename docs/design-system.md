@@ -193,10 +193,10 @@ list stays short.
 | Kind | Looks | Where |
 |---|---|---|
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go when the tools do not all fit across the window with them, and always below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; a picked part's motions in its details; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar; the motion bar's pause or play (an icon alone) |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library and Help, under the view cube |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library, Part details and Help, under the view cube. One that shows a panel is a switch, pressed while the panel shows |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
 | List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
@@ -267,17 +267,48 @@ nothing that stays open overlaps anything else that stays open:
   bar, the motion bar, the section bar, then the toolbar.
 
 **The motion bar** is Play's, as the explode bar is Explode's. Play opens
-it, and so does dragging a part a joint moves; Play stays pressed while it
-is open, and Play again, its × or Esc puts every part back and closes it.
-It reads left to right as the person works: "Motion" and a menu of the
-motions; a slider for each of that motion's joints, its name before it and
-its value after it in `--mono` and `--muted`, the slider running between
-the joint's limits; then what the pose clashes with, in `--warn` with the
-warning triangle, or "No clash" in `--muted`. While Play runs, the menu
-follows the motion running and its sliders move with it; touching one
-stops Play. Play's own controls, a pause and a scrubber when it has them,
-go in this bar after the menu, so choosing a motion to play and posing it
-by hand stay one place.
+it, and so do dragging a part a joint moves and a motion's button in a
+picked part's details; Play stays pressed while it is open, and Play again,
+its × or Esc puts every part back and closes it. It reads left to right as
+the person works: "Motion" and a menu of the motions, then the run button,
+pause while Play runs and play when it does not; a slider for each of that
+motion's joints, its name before it and its value after it in `--mono` and
+`--muted`, the slider running between the joint's limits; then what the
+pose clashes with, in `--warn` with the warning triangle, or "No clash" in
+`--muted`. While Play runs, the menu follows the motion running and its
+sliders move with it. Play's own controls go in this bar after the menu, so
+choosing a motion to play and posing it by hand stay one place; a scrubber
+would go beside the run button.
+
+**Which stops keep the pose.** Pause, and touching a slider, the menu or a
+moving part while Play runs, stop the run where it is: every part stays
+where Play had it and the sliders are live there, so the hand carries on
+from what the eye saw. The run button then plays on from that moment, until
+anything is moved by hand; after that, or once a run has ended, it plays
+from the start. A run that reaches its end puts every part back, since
+every motion ends where the build puts it, and so do Play in the toolbar,
+the bar's × and Esc, which close the bar.
+
+**A moving part says so.** With the bar open, clicking a part a motion moves
+picks it and shows that motion in the menu, stopped. Over a part a drag
+would pose, the pointer is a grab hand (closed while dragging) and the
+hover tag has a second line in `--muted`, from the kinds of the motion's
+joints: "Drag to turn", "Drag to slide", or "Drag to turn or slide". Neither
+shows where a drag would not pose: in Measure, choosing a Face, Isolate
+waiting for its pick, Plates or Explode, or on the section's arrow. A picked
+part's details end with a small button for each motion that moves it, named
+as the menu names it, with a turn's arrow or a slide's; it opens the bar on
+that motion, stopped.
+
+**The part details** (the readout, while Measure is off) are the one panel
+whose × means "not this kind of panel": it hides the details for every pick,
+not only this one, until Part details under the view cube shows them again.
+A pick then only picks: the row lights in the Browser and the part in the
+model. The choice is remembered in the browser as the Browser's fold is. Esc
+still lets go of the pick, and leaves the details on. With them off, a
+moving part's motion is still in reach without them: by dragging the part,
+from the motion bar's menu, and by the hover tag, which says so. Measure's
+readout is Measure's own and shows whichever way this is set.
 
 **A drawing** picked in Drawings is the one thing that covers the window,
 the model and every panel, until it is closed: a sheet is read on its own,
@@ -323,7 +354,7 @@ Every panel is planned for too much content, from a short window (1280 x
   A section's own total is in its header, which scrolls with it.
 
 - **Every panel has a ×** at its top right, and Esc closes the one opened
-  last. The Browser is always there, so it has a **fold** instead, at its top
+  last. The part details' × keeps them closed for later picks too, above. The Browser is always there, so it has a **fold** instead, at its top
   left, which shrinks it to its title for a narrow pane, and stays folded
   through reloads. The toolbar and the rebuild note have no ×, and say why in
   `data-no-close`: the toolbar is always there, and the note closes itself
@@ -361,10 +392,15 @@ One icon per meaning, and one meaning per icon:
 | Cog | Project settings: the printer and its bed |
 | A spool: a reel side on, with its strand run off along the bottom | The filament library |
 | A magnifier with + or − | Zoom in or out, on an open drawing's bar |
+| i in a circle | Part details: the picked part's size, surface area and volume |
+| An arrow curving round | A motion that turns, on its button in a part's details |
+| A line with an arrowhead at each end | A motion that slides, on its button in a part's details |
+| Two upright bars | Pause, on the motion bar |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
 Plates, and Drawings' sheet with a dimension line and a title block) each
-mean their tool and appear nowhere else. The printer is boxed so
+mean their tool and appear nowhere else, but for Play's triangle on the
+motion bar's run button, which is Play's own control. The printer is boxed so
 it reads apart from Plates' bare nozzle. Never draw a slicer's or a printer
 maker's logo: those are their trademarks, and Plynth names the app in words.
 

@@ -2,7 +2,7 @@
 // folder, a headless browser opens it, and the DevTools protocol clicks, presses keys, reads the page and takes
 // pictures. Every error, warning and uncaught exception the page logs is kept in log, for a check to read.
 //
-//     import { open } from "./drive-page.mjs";
+//     import { open, box, glb } from "./drive-page.mjs";
 //     const p = await open(folder);
 //     await p.ev(`__t.pick("Pod")`); await p.shot("pod.png"); p.stop();
 //
@@ -16,6 +16,45 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// ---------- a made-up model to drive: boxes in the model's Z-up mm, written Y-up and in metres, as glTF has them ----------
+// each face its own primitive with its normal, as a build's GLB has them, so a click in the model picks a face
+const FACES = [[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]],
+  [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
+  [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [-1, 0, 0]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1], [1, 0, 0]]];   // corners counter-clockwise from outside, then the normal
+export const box = (x, y, z) => FACES.map((f) => ({ pts: f.slice(0, 4).map(([i, j, k]) => [x[i], y[j], z[k]]), n: f[4] }));
+const yUp = ([x, y, z], s = 1) => [x * s, z * s, -y * s];
+export function glb(parts) {                    // [{name, box}] to a GLB
+  let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [];
+  const add = (arr, Type, target) => {
+    const b = Buffer.from(new Type(arr).buffer);
+    views.push({ buffer: 0, byteOffset: bin.length, byteLength: b.length, target }); bin = Buffer.concat([bin, b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
+    return views.length - 1;
+  };
+  parts.forEach((p) => {
+    const prims = p.box.map((f) => {
+      const pos = f.pts.flatMap((q) => yUp(q, 1 / 1000)), nor = [0, 1, 2, 3].flatMap(() => yUp(f.n));
+      const axis = (k) => pos.filter((_, i) => i % 3 === k);
+      accs.push({ bufferView: add(pos, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3", min: [0, 1, 2].map((k) => Math.min(...axis(k))), max: [0, 1, 2].map((k) => Math.max(...axis(k))) });
+      accs.push({ bufferView: add(nor, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3" });
+      accs.push({ bufferView: add([0, 1, 2, 0, 2, 3], Uint16Array, 34963), componentType: 5123, count: 6, type: "SCALAR" });
+      return { attributes: { POSITION: accs.length - 3, NORMAL: accs.length - 2 }, indices: accs.length - 1, material: 0 };
+    });
+    meshes.push({ primitives: prims }); nodes.push({ name: p.name, mesh: meshes.length - 1 });
+  });
+  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: "model", children: nodes.map((_, i) => i) }], meshes,
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.7, 1] } }], accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
+  const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, c)]);
+  const J = pad(json, 0x20), B = pad(bin, 0), h = Buffer.alloc(12), c = Buffer.alloc(8);
+  h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + J.length + 8 + B.length, 8);
+  const hj = Buffer.alloc(8); hj.writeUInt32LE(J.length, 0); hj.writeUInt32LE(0x4e4f534a, 4);
+  c.writeUInt32LE(B.length, 0); c.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([h, hj, J, c, B]);
+}
+export function stl(faces) {                    // a box as an ASCII STL, in mm
+  const tri = (f, a, b, c) => ` facet normal ${f.n.join(" ")}\n  outer loop\n` + [a, b, c].map((i) => `   vertex ${f.pts[i].join(" ")}\n`).join("") + "  endloop\n endfacet\n";
+  return "solid box\n" + faces.map((f) => tri(f, 0, 1, 2) + tri(f, 0, 2, 3)).join("") + "endsolid box\n";
+}
 
 function findBrowser() {
   if (process.env.PLYNTH_BROWSER) return fs.existsSync(process.env.PLYNTH_BROWSER) ? process.env.PLYNTH_BROWSER : null;
@@ -60,6 +99,9 @@ const HELPERS = `window.__t = {
   unfold(name) { const c = __t.row(name).querySelector("button.car"); if (c && c.getAttribute("aria-expanded") !== "true") c.click(); },
   canvasMiddle() { const r = document.querySelector("canvas").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; },
   tag: () => { const t = document.getElementById("tag"); return t.hidden ? "" : t.textContent; },
+  tagName: () => { const t = document.getElementById("tag"); return t.hidden ? "" : t.firstChild?.textContent || ""; },   // the part's name
+  tagHint: () => { const t = document.getElementById("tag"); return t.hidden ? "" : t.querySelector(".hint")?.textContent || ""; },   // and under it
+  cursor: () => document.querySelector("canvas").style.cursor,
 };`;
 // serve dir with plynth and open it in a headless browser, size [w, h] in CSS pixels, query on the address
 export async function open(dir, { size = [1400, 900], query = "" } = {}) {
@@ -99,7 +141,7 @@ export async function open(dir, { size = [1400, 900], query = "" } = {}) {
     await load();
     const mouse = (type, x, y, buttons = 0) => c.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !buttons ? "none" : "left", buttons, clickCount: 1 });
     return {
-      ev, log, stop, load, send: c.send,
+      ev, log, stop, load, send: c.send, mouse,
       async clickAt(x, y) { await mouse("mouseMoved", x, y); await mouse("mousePressed", x, y, 1); await mouse("mouseReleased", x, y); },
       async drag(from, to, steps = 12) {      // press at from, move to to in steps, let go
         await mouse("mouseMoved", ...from); await mouse("mousePressed", ...from, 1);
@@ -107,14 +149,15 @@ export async function open(dir, { size = [1400, 900], query = "" } = {}) {
         await mouse("mouseReleased", ...to);
       },
       hover: (x, y) => mouse("mouseMoved", x, y),
-      // the first point, on a grid over the view, where the hover tag reads text: the part there, found as a person would
-      async find(text, { step = 24 } = {}) {
-        const [w, h] = await ev(`[innerWidth, innerHeight]`);
+      // the first point, on a grid over the view, where the hover tag names the part, found as a person would find it;
+      // with all, every such point
+      async find(name, { step = 24, all = false } = {}) {
+        const [w, h] = await ev(`[innerWidth, innerHeight]`), got = [];
         for (let y = step; y < h - step; y += step) for (let x = step; x < w - step; x += step) {
           await mouse("mouseMoved", x, y);
-          if ((await ev("__t.tag()")) === text) return [x, y];
+          if ((await ev("__t.tagName()")) === name) { if (!all) return [x, y]; got.push([x, y]); }
         }
-        return null;
+        return all ? got : null;
       },
       key: async (key, code, vk) => { await c.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk }); await c.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk }); },
       shot: async (file) => fs.writeFileSync(file, Buffer.from((await c.send("Page.captureScreenshot", { format: "png" })).data, "base64")),

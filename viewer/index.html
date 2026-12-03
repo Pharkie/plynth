@@ -349,6 +349,7 @@ input[type="number"] { font-family: var(--mono); }
 #readout dt { font-family: var(--font); color: var(--muted); }
 #readout dd { margin: 0; text-align: right; color: var(--measure); font-weight: 600; }
 #r-copy { margin: 8px 6px 0; }
+#r-moves { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 6px 0; font-family: var(--font); }
 /* the plate card: the plate showing, or the part picked on it, with its time, filament and settings, and the next
    step, at the foot of the right column. It takes the height it needs and Help, above it, gives way; in a column too
    short for both, its facts scroll and its title and button stay */
@@ -406,10 +407,11 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 #sh-said { color: var(--changed); }
 #sh-said:empty { display: none; }
 #sh-zoom { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 42px; text-align: center; }
-#sh-bar button.ic { padding: 0; width: var(--hit); justify-content: center; }
+button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 #units { position: fixed; right: 14px; bottom: 18px; font: var(--fs-s) var(--font); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
   transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
+#tag .hint { display: block; color: var(--muted); }
 /* plynth shot: the model and the view cube, nothing else */
 .shot #hud, .shot #side, .shot #home, .shot #units, .shot #tag { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
@@ -439,6 +441,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
   <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="b-set" class="panel" type="button" aria-label="Project settings" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button id="b-fil" class="panel" type="button" aria-label="Filament library" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg></button>
+  <button id="b-info" class="panel" type="button" aria-label="Part details" title="Hide the picked part's details" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg></button>
   <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
 </div>
 
@@ -482,7 +485,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
-    <dt>Drag a moving part</dt><dd>move it on its joint, within its limits</dd>
+    <dt>Drag a moving part</dt><dd>move it on its joint, within its limits; pointing at it says how</dd>
     <dt>A drawing</dt><dd>scroll zooms, drag pans, 0 fits</dd>
     <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
@@ -490,6 +493,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </section>
 <section id="readout" class="panel" aria-live="polite" hidden>
   <div class="ph"><div class="h" id="rhint">Pick a face, an edge or a vertex</div><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="scroll"><dl id="rlist"></dl></div>
+  <div id="r-moves" hidden></div>
   <button id="r-copy" class="sm" type="button" title="Copy where this is, to paste into the agent's prompt (C)" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copy reference</button>
 </section>
 <section id="setPanel" class="panel" aria-label="Project settings" hidden>
@@ -516,7 +520,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 </div>
 <div id="jointbar" class="panel" hidden>
   <div class="body">
-  <span class="grp"><label for="j-pick">Motion</label><select id="j-pick"></select></span>
+  <span class="grp"><label for="j-pick">Motion</label><select id="j-pick"></select><button id="j-run" class="sm ic" type="button" aria-label="Pause" title="Pause: the parts stay where they are, to move by hand"><svg class="i" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></span>
   <span id="j-joints"></span>
   <span id="j-said" role="status"></span>
   </div>
@@ -1245,6 +1249,10 @@ function pick(rec, at = null) {
   if (picked) { highlight(picked, true); for (let r = picked.parent; r; r = r.parent) expanded.add(r.name); markOpen(readout); }
   if (isolated && picked) isolate(picked);
   else if (isoArmed && picked) startIsolate();              // Isolate was pressed first: this pick is the part
+  if (picked && !jbar.hidden) {                             // the motion bar open: a moving part's pick shows its motion
+    const at = motionAt(picked);
+    if (at && at.i !== pose.shown) { if (play) pausePlay(); showJoint(at.i); }
+  }
   renderTree();
   const el = $("picked-row"); if (el) el.scrollIntoView({ block: "nearest" });
   showProps();
@@ -1291,8 +1299,9 @@ function partProps(rec) {
 }
 function showProps() {
   if (measuring()) return;
-  readout.hidden = !picked;
-  if (!picked) return;
+  readout.hidden = !picked || !details;
+  readout.querySelector("button.x").title = "Hide the part details for every pick, until the details button under the view cube shows them";
+  if (readout.hidden) return;
   const p = partProps(picked); rlist.textContent = "";
   rhint.textContent = label(picked) + (p.bodies > 1 ? " · " + p.bodies + " parts" : ""); rhint.classList.add("part");
   addRow("Size x / y / z", `${p.size.x.toFixed(2)} / ${p.size.y.toFixed(2)} / ${p.size.z.toFixed(2)}`);
@@ -1300,6 +1309,7 @@ function showProps() {
   addRow("Volume", p.vol == null ? "not a closed solid" : num(p.vol) + " mm³");
   if (spot) { const s = spotText(spot); addRow("Picked", s.what); addRow(s.at.startsWith("centred") ? "Centre" : "At", s.at.replace(/^(centred )?at /, "")); }
   copyBtn.hidden = false;
+  showMoves();
 }
 
 // ---------- copy a reference: where a pick is, as one line to paste into the agent's prompt ----------
@@ -1687,6 +1697,25 @@ offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (
 // ---------- measure: pick faces and edges, as Fusion and supergeometry do ----------
 // glTF keeps one primitive per CAD face, so a mesh here IS a face; edges are rebuilt from where faces end
 const mBtn = $("t-measure"), readout = $("readout"), rhint = $("rhint"), rlist = $("rlist");
+// the picked part's details: its ×, or the details button under the view cube, turns them off for every pick, until the
+// button turns them on again; remembered on this computer, for every model, as the Browser's fold is. Off, a pick still
+// picks, and a moving part is still reached by dragging it, the motion bar's menu and the hint over it. Measure's readout
+// is Measure's own, and shows whatever this says
+const infoBtn = $("b-info");
+let details = true;
+try { details = localStorage.getItem("plynth-details") !== "off"; } catch {}
+function infoShows() {
+  infoBtn.setAttribute("aria-pressed", details);
+  infoBtn.title = details ? "Hide the picked part's details" : "Show the picked part's details: its size, surface area and volume";
+}
+function showDetails(on) {
+  details = on; infoShows();
+  try { localStorage.setItem("plynth-details", on ? "" : "off"); } catch {}
+  if (measuring()) return;
+  showProps(); if (on && picked) markOpen(readout);
+}
+infoBtn.onclick = () => showDetails(!details);
+infoShows();
 const mGroup = new THREE.Group(), selGroup = new THREE.Group(); scene.add(mGroup, selGroup);
 const HOV = mark("--accent-mark"), SEL = mark("--measure-mark");    // what a click would take; what it took
 let msel = [], mhov = null;
@@ -1694,6 +1723,7 @@ const measuring = () => mBtn.getAttribute("aria-pressed") === "true";
 const mm = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2) + " mm";
 function measureOn(on) {
   mBtn.setAttribute("aria-pressed", on); readout.hidden = !on; msel = []; setHover(null); drawSel(); report();
+  if (on) { readout.querySelector("button.x").title = "Close (Esc)"; movesEl.hidden = true; }
   if (on) markOpen(readout);
   spotGroup.visible = !on;
   cv.style.cursor = on ? "crosshair" : "";
@@ -2077,10 +2107,14 @@ cv.addEventListener("pointermove", (e) => {
     if (p) { tag.textContent = p.label; Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
     return;
   }
-  const h = hitAt(e), rec = h && h.object.userData.rec;
+  const h = hitAt(e), rec = h && h.object.userData.rec, at = !onGiz && rec && canPose() && motionAt(rec);
   tag.hidden = !rec;
-  if (rec) { tag.textContent = recPath(rec); Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
-  cv.style.cursor = onGiz || (rec && canPose() && motionAt(rec)) ? "grab" : "";   // a part a joint moves can be dragged
+  if (rec) {
+    tag.textContent = recPath(rec);
+    if (at) { const d = document.createElement("span"); d.className = "hint"; d.textContent = dragWords(motion[at.i]); tag.append(d); }   // "Drag to turn"
+    Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" });
+  }
+  cv.style.cursor = onGiz || at ? "grab" : "";   // a part a joint moves can be dragged
 });
 cv.addEventListener("pointercancel", () => { if (pose.drag) endPoseDrag(); pose.cand = null; });
 cv.addEventListener("pointerup", (e) => {
@@ -2100,8 +2134,9 @@ cv.addEventListener("pointerleave", () => { tag.hidden = true; faceHov.clear(); 
 // [ms, a value per joint]. The motion bar poses them by hand, a slider per joint, as far as its limits (viewer.json's min
 // and max) or, with none, as far as Play takes it; dragging a part a joint moves does the same. Every pose is worked out
 // from the parts as the build puts them (rest), so a motion on a part that another motion moves goes along with it
-const playBtn = $("t-play"), jbar = $("jointbar"), jPick = $("j-pick"), jJoints = $("j-joints"), jSaid = $("j-said");
-let play = null, rest = [], playTitle = playBtn.title;
+const playBtn = $("t-play"), jbar = $("jointbar"), jPick = $("j-pick"), jJoints = $("j-joints"), jSaid = $("j-said"), runBtn = $("j-run");
+// play: the run under way; paused: a run the bar's pause stopped, to go on from while the pose is still the one it left
+let play = null, paused = null, rest = [], playTitle = playBtn.title;
 // vals: each motion's joint values, as posed by hand; shown: the motion in the bar; S: the clash check's bodies, read at
 // rest; touched: the motions moved since S was read; the live check's hits and the materials it tints
 const pose = { vals: [], shown: 0, S: null, touched: new Set(), hits: [], mats: new Set(), busy: false, again: false, cand: null, drag: null };
@@ -2166,8 +2201,23 @@ function showBar(on) {
   if (!on) return;
   jPick.textContent = "";
   motion.forEach((m, i) => jPick.add(new Option(m.label || `Motion ${i + 1}`, String(i))));
-  showJoint(pose.shown);
+  showJoint(pose.shown); runShows();
 }
+// the bar's run button, after the menu: pause while Play runs; play when it does not, on from where the pause left the
+// parts, or from the start once they have been moved by hand or the run has ended
+const PAUSE_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>', PLAY_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>';
+const canResume = () => !!paused && paused.sig === JSON.stringify(pose.vals);
+function runShows() {
+  runBtn.innerHTML = play ? PAUSE_SVG : PLAY_SVG; runBtn.setAttribute("aria-label", play ? "Pause" : "Play");
+  runBtn.title = play ? "Pause: the parts stay where they are, to move by hand" : canResume() ? "Play on from here" : "Play the motions from the start";
+  runBtn.disabled = !play && !motion.some(framesOf);
+}
+runBtn.onclick = () => {
+  if (play) { pausePlay(); return; }
+  if (canResume()) { resumePlay(); return; }
+  if (measuring()) measureOn(false);
+  startPlay();
+};
 function showJoint(i) {                        // the motion's joints, a slider each
   pose.shown = i; jPick.value = String(i); jJoints.textContent = "";
   const m = motion[i];
@@ -2189,38 +2239,57 @@ function setSliders(i, vals) {                 // the bar's sliders, when they s
   if (i !== pose.shown || jbar.hidden) return;
   vals.forEach((x, k) => { const inp = $("j-" + k), v = $("j-v" + k); if (inp) inp.value = x; if (v) v.textContent = valText(motion[i].joints[k], x); });
 }
-function setJoint(i, k, v) {                   // one joint by hand, kept within its range
-  if (play) stopPlay();
+function setJoint(i, k, v) {                   // one joint by hand, kept within its range, from wherever Play had it
+  if (play) pausePlay();
   const [lo, hi] = rangeOf(motion[i], k);
   pose.vals[i][k] = Math.min(hi, Math.max(lo, v)); pose.touched.add(i);
   applyPose(); setSliders(i, pose.vals[i]);
   if (sec.on) applySection();
-  poseCheck();
+  poseCheck(); runShows();
 }
-jPick.onchange = () => { if (play) stopPlay(); showJoint(+jPick.value); };
+jPick.onchange = () => { if (play) pausePlay(); showJoint(+jPick.value); };
 function poseSettled() {                       // the parts have stopped: forget measure's cached places, as explode does
   edgeCache.clear(); for (const s of solids) s.userData.face = null;
   if (spot) { spot = null; drawSpot(); showProps(); }
   if (rendering) fitShadow();
 }
 function closePose() {                         // every part back where the build puts it, and the bar closed
-  play = null; pose.cand = pose.drag = null;
+  play = paused = null; pose.cand = pose.drag = null;
   const was = posed();
   pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); pose.S = null;
   restAll(); model.updateMatrixWorld(true); poseTint([]);
   showBar(false);
   if (was) { poseSettled(); if (sec.on) applySection(); }
 }
+// Which stops keep the pose: the run reaching its end puts the parts back, as every motion's frames end where the build
+// puts them; so do Play in the toolbar, the bar's × and Esc, which close the bar. The bar's pause, and touching a slider,
+// the menu or a moving part while Play runs, stop the run where it is: each motion keeps the pose Play gave it, the
+// sliders live there, so the hand carries on from what it saw rather than from the parts jumping back
 function stopPlay() {                          // the run ends: the parts go back, and the bar stays
   if (!play) return;
-  play = null; restAll(); model.updateMatrixWorld(true);
-  setSliders(pose.shown, pose.vals[pose.shown]);
+  play = paused = null; restAll(); model.updateMatrixWorld(true);
+  setSliders(pose.shown, pose.vals[pose.shown]); runShows();
+}
+function pausePlay() {                         // the run stops where it is, and the pose is the hand's to change
+  if (!play) return;
+  const t = performance.now() - play.start;
+  pose.vals = motion.map((m) => m.joints.map(() => 0));
+  for (const m of play.list) if (t >= m.t0) pose.vals[m.i] = motionValues(m, Math.min(m.dur, t - m.t0));
+  paused = { list: play.list, total: play.total, t, sig: JSON.stringify(pose.vals) };
+  play = null; pose.S = null;                  // the clash check reads the bodies at rest again, then as posed
+  applyPose(); setSliders(pose.shown, pose.vals[pose.shown]); poseSettled(); runShows();
+  if (sec.on) applySection();
+  poseCheck();
+}
+function resumePlay() {                        // on from the moment the pause took, the pose untouched since
+  play = { list: paused.list, total: paused.total, start: performance.now() - paused.t }; paused = null;
+  pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); poseTint([]); runShows();
 }
 function startPlay() {
-  pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); poseTint([]); restAll();
+  pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); pose.S = null; poseTint([]); restAll();
   const list = motion.map((m, i) => ({ ...restOf(i), dur: framesOf(m) ? framesOf(m).at(-1)[0] : 0 })).filter((m) => m.objs.length && framesOf(m));
   let t = 0; for (const m of list) { m.t0 = t; t += m.dur + 250; }
-  play = { list, start: performance.now(), total: t };
+  play = { list, start: performance.now(), total: t }; paused = null;
   showBar(true);
 }
 playBtn.onclick = () => {
@@ -2284,7 +2353,9 @@ function poseSaid() {                          // in the bar: what the pose clas
 // A slide follows the pointer along its line, from where it was grabbed; a turn follows the pointer round its axis, in the
 // plane through the grabbed point, or, with that plane edge on to the view, along the way the point moves on the screen.
 // In a motion of two joints, the one whose movement on the screen is nearest the drag's first few pixels takes the drag
-const canPose = () => rest.length && !plating && !ex.cur && !ex.anim && !measuring() && !facePicking;
+// a drag poses only where nothing else is waiting for the click: not in Measure, Face, an Isolate waiting for its pick,
+// a plate or an explode. The hover hint asks the same, so it shows exactly where a drag would pose
+const canPose = () => rest.length && !plating && !ex.cur && !ex.anim && !measuring() && !facePicking && !isoArmed;
 function motionAt(rec) {                       // the motion that moves rec, the one nearest it in the tree: {i, it}
   for (let x = rec; x; x = x.parent) for (let i = motion.length - 1; i >= 0; i--) {
     const it = (rest[i] || []).find((o) => o.o === x.obj);
@@ -2292,13 +2363,47 @@ function motionAt(rec) {                       // the motion that moves rec, the
   }
   return null;
 }
+// the words under a moving part's name as the pointer passes over it, from its joints' kinds: "Drag to turn"
+function dragWords(m) {
+  const kinds = [...new Set(m.joints.filter((_, k) => { const [lo, hi] = rangeOf(m, k); return hi > lo; }).map((j) => (j.slide ? "slide" : "turn")))];
+  return "Drag to " + kinds.join(" or ");
+}
+function motionsOf(rec) {                      // every motion that moves rec, itself or a group it is in, as far as a hand can
+  const moves = (i) => (rest[i] || []).some((it) => { for (let x = rec; x; x = x.parent) if (it.o === x.obj) return true; return false; });
+  return motion.flatMap((m, i) => (moves(i) && m.joints.some((_, k) => { const [lo, hi] = rangeOf(m, k); return hi > lo; }) ? [i] : []));
+}
+// the picked part's motions, a button each in its details, named as the motion bar's menu names them: each opens the bar
+// on that motion, stopped, for the hand. A turn's arrow goes round, a slide's both ways along its line
+const TURN_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v3.6h-3.6"/></svg>';
+const SLIDE_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>';
+const movesEl = $("r-moves");
+function showMoves() {
+  movesEl.textContent = "";
+  const list = picked && !plating ? motionsOf(picked) : [];
+  movesEl.hidden = !list.length;
+  for (const i of list) {
+    const m = motion[i], name = m.label || `Motion ${i + 1}`, b = document.createElement("button");
+    const first = m.joints.find((_, k) => { const [lo, hi] = rangeOf(m, k); return hi > lo; });
+    b.type = "button"; b.className = "sm"; b.innerHTML = first.slide ? SLIDE_SVG : TURN_SVG; b.append(name);
+    b.title = `Move it by hand: the motion bar on ${name}, stopped`;
+    b.onclick = () => poseMotion(i);
+    movesEl.append(b);
+  }
+}
+function poseMotion(i) {                       // the motion bar on motion i, stopped, ready for a drag or a slider
+  if (measuring()) measureOn(false);
+  disarm();
+  const go = () => { if (play) pausePlay(); if (jbar.hidden) showBar(true); showJoint(i); };
+  if (ex.on || ex.cur) { setExplode(false, true, go); push(); return; }   // the motions are for the assembled model
+  go();
+}
 function screenOf(p) {                         // a world point on the canvas, in px
   const r = cv.getBoundingClientRect(), q = p.clone().project(cam);
   return new THREE.Vector2(((q.x + 1) / 2) * r.width, ((1 - q.y) / 2) * r.height);
 }
 function startPoseDrag(e) {
   const c = pose.cand; pose.cand = null;
-  if (play) stopPlay();
+  if (play) pausePlay();
   if (jbar.hidden) showBar(true);
   if (pose.shown !== c.i) showJoint(c.i);
   const m = restOf(c.i), vals = pose.vals[c.i], mv = new THREE.Vector2(e.clientX - c.x, e.clientY - c.y), p0 = screenOf(c.p);
@@ -4075,8 +4180,8 @@ for (const el of document.querySelectorAll(".scroll")) {
 // ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
 // a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts
 const CLOSE = new Map([
-  [readout, (esc) => {                          // the pick, or Measure: Esc first lets go of what is measured
-    if (!measuring()) { if (picked) pick(picked); return; }
+  [readout, (esc) => {                          // the pick: × turns its details off, Esc lets go of it; Measure: Esc first lets go of what is measured
+    if (!measuring()) { if (!esc) showDetails(false); else if (picked) pick(picked); return; }
     if (esc && msel.length) { msel = []; setHover(null); drawSel(); report(); } else measureOn(false);
   }],
   [clashPanel, () => showClashes(false)],

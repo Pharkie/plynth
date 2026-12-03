@@ -36,12 +36,16 @@ and in Plates the plate card sits at the bottom right; the section and
 explode bars sit above the toolbar. Panels that share a side share its height, each scrolling
 inside itself. Every panel has a × to close it, and Esc closes the one opened
 last. The Browser folds to its title, and the Display menu opens over the
-panels and closes when you click anywhere else.
+panels and closes when you click anywhere else. The picked part's details are
+the one panel whose × keeps it closed: picks after it only pick, until the
+Part details button (i) under the view cube shows them again, and your
+browser remembers which you chose, as it remembers the Browser's fold.
 
 ### Browser tree
 
 The assembly as you nested it, an eye on every row, and Isolate. Click a part
-or its row to pick it and see its size, surface area and volume. Isolate shows
+or its row to pick it and see its size, surface area and volume, and a button
+for each motion that moves it. Isolate shows
 the picked part alone; pressed with nothing picked, it waits for you to pick
 one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
 the next press starts afresh.
@@ -138,14 +142,22 @@ Key, fill, ambient and colour temperature, remembered by your browser.
 Play runs the motions in `viewer.json` in turn: parts slide and turn, eased
 between keyframes. It opens the motion bar above the toolbar, which shows the
 motion running with a slider for each of its joints, moving as it plays.
+Pause, beside the motion's menu, stops the run where it is and leaves the
+parts there with the sliders live, and play goes on from that moment, or from
+the start once you have moved something. Touching a slider, the menu or a
+moving part while it plays pauses it the same way.
 
 Move a slider, or drag a part a joint moves, and the part goes where you put
-it, within the joint's limits; with none, as far as Play takes it. A part you
-can drag shows a hand under the pointer, and a click still picks it. Parts that
-clash in the pose are tinted amber as they move, by the same check as Clashes,
-and the bar names them. Pick another motion in the bar and the first keeps its
-pose, so a lid can stay open while you turn the knob beside it. A rebuild keeps
-the pose, and Play, the × or Esc puts every part back. Limits come from
+it, within the joint's limits; with none, as far as Play takes it. Point at a
+part you can drag and the pointer becomes a hand and its name says "Drag to
+turn" or "Drag to slide"; a click still picks it. A picked part's details have
+a button for each motion that moves it, which opens the bar on that motion,
+stopped, and with the bar open, clicking a moving part shows its motion. Parts
+that clash in the pose are tinted amber as they move, by the same check as
+Clashes, and the bar names them. Pick another motion in the bar and the first
+keeps its pose, so a lid can stay open while you turn the knob beside it. A
+rebuild keeps the pose; a run that reaches its end, Play, the × or Esc puts
+every part back. Limits come from
 viewer.json: see [File formats](file-formats.md#viewerjson). The agent poses
 joints with [`plynth shot --pose`](command-line.md#plynth-shot) and lists what
 clashes in a pose with `plynth clashes --pose`.
