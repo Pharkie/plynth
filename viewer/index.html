@@ -1375,12 +1375,17 @@ function isolate(rec) {
   }
   changed();
 }
+// Isolate ending, however it ends (its button, an eye in the tree, a clash pair let go, undo), lets go of the pick
+// too, as Section turned off stops picking a face: so the next press waits for a new pick rather than isolating the
+// last one again. Only a part picked while Isolate is off is isolated at once
 function endIsolate() {
   if (!isolated) return;
-  isolated = null; isoBtn.setAttribute("aria-pressed", "false");
+  isolated = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false");
+  if (picked) pick(picked);
   if (preIso) setOff(preIso); preIso = null; changed();
   if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
+function disarm() { if (!isoArmed) return; isoArmed = false; if (!isolated) isoBtn.setAttribute("aria-pressed", "false"); }   // stop waiting for a pick
 // either order: pick a part then press Isolate, or press Isolate then pick a part (in the model or the tree)
 function startIsolate() {
   isoArmed = false;
@@ -1389,7 +1394,7 @@ function startIsolate() {
 }
 isoBtn.onclick = () => {
   if (isolated) { endIsolate(); push(); return; }
-  if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); return; }   // pressed again: never mind
+  if (isoArmed) { disarm(); return; }                       // pressed again: never mind
   if (picked) { startIsolate(); return; }
   isoArmed = true; isoBtn.setAttribute("aria-pressed", "true"); flash("Now pick the part to isolate");
 };
@@ -2636,7 +2641,8 @@ function push() {
   bU.disabled = hist.length < 2; bR.disabled = !fut.length;
 }
 function applyState(s) {
-  isolated = null; preIso = null; isoBtn.setAttribute("aria-pressed", "false"); clash.iso = -1; markClash();
+  if (isolated && picked) pick(picked);                 // undo ends Isolate: its pick goes with it, as endIsolate's does
+  isolated = null; preIso = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); clash.iso = -1; markClash();
   setOff(s.off); Object.assign(sec, s.sec);
   const want = s.ex || 0, wantL = s.exl || 0;
   if (want) { ex.k = want; showK(); }
@@ -2652,8 +2658,8 @@ let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
-  if (e.key === "Escape") {                   // picking a face: stop; else close the panel opened last
-    if (!dispPop.hidden) closePops(); else if (facePicking) facePick(false); else closeLast();   // a popover first
+  if (e.key === "Escape") {                   // picking a face, or a part to isolate: stop; else close the panel opened last
+    if (!dispPop.hidden) closePops(); else if (facePicking) facePick(false); else if (isoArmed) disarm(); else closeLast();   // a popover first
     return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -3080,6 +3086,7 @@ function isolatePair(i) {
   if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
   const c = clash.pairs[i], keep = new Set();
   for (const r of [c.a, c.b]) for (let x = r; x; x = x.parent) keep.add(x);
+  isoArmed = false;                            // the pair is what is isolated now, not a pick still to come
   if (!isolated) preIso = [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name);
   for (const r of nodes.values()) r.obj.visible = keep.has(r);
   isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
@@ -3292,7 +3299,7 @@ async function showPlate(pl, { frame = true } = {}) {
     if (measuring()) measureOn(false); if (picked) pick(picked); if (sec.on) { sec.on = false; applySection(); }
     if (ex.on || ex.cur) setExplode(false, false); closePose(); if (!clashPanel.hidden) showClashes(false);
     $("changes").hidden = true;
-    if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); }   // no pick to wait for on a plate
+    disarm();                                  // no pick to wait for on a plate
   }
   const back = plating && !pl;
   plating = pl; partOn = null; model.visible = !pl; showCard();

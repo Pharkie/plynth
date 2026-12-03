@@ -41,7 +41,10 @@ panels and closes when you click anywhere else.
 ### Browser tree
 
 The assembly as you nested it, an eye on every row, and Isolate. Click a part
-or its row to pick it and see its size, surface area and volume.
+or its row to pick it and see its size, surface area and volume. Isolate shows
+the picked part alone; pressed with nothing picked, it waits for you to pick
+one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
+the next press starts afresh.
 
 ### Section
 
