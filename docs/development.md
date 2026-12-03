@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the five checks:
+Before a release, run the six checks:
 
 ```sh
 node scripts/check-design.mjs
