@@ -875,7 +875,12 @@ async function shotReady() {
   }
   if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
     await (Q.has("motions") ? runMotionClashes() : runClashes());
-    send("clashes.json", JSON.stringify(clashReport()));
+    const rep = clashReport();
+    if (rep.motions) {                                 // and the parts are where they were: the standing check again finds what it did before
+      const sig = (l) => JSON.stringify(l.map((c) => [c.a.name, c.b.name, Math.round(c.depth * 100)]));
+      rep.motions.parts_back = sig(await findClashes()) === sig(clash.pairs);
+    }
+    send("clashes.json", JSON.stringify(rep));
     return;
   }
   const sz = /^(\d+)x(\d+)$/.exec(Q.get("size") || "");

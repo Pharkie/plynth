@@ -12,7 +12,7 @@
 //   3. a pair that overlaps where the model stands is listed as a motion contact (it belongs to the standing list);
 //   4. a part that moves clear of everything is reported, or the slider's contact does not give a distance in mm;
 //   5. the same motions, with the arm turning only as far as 20 degrees, still report the post;
-//   6. the check leaves the parts moved: the standing list afterwards differs from the one before.
+//   6. the check leaves the parts moved: the standing check, run again in the same page after the motions, differs.
 // Plain Node, no dependencies, and Chrome, Chromium, Edge or Brave on the machine.
 import fs from "node:fs";
 import os from "node:os";
@@ -24,13 +24,13 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
 
-// ---------- the model, as a GLB: boxes in the model's Z-up mm, written Y-up as glTF has them ----------
+// ---------- the model, as a GLB: boxes in the model's Z-up mm, written Y-up and in metres, as glTF has them ----------
 const box = ([x0, x1], [y0, y1], [z0, z1]) => {
   const v = [];
   for (let i = 0; i < 8; i++) v.push([i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]);
   const f = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
   const idx = f.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
-  return { pos: v.flatMap(([x, y, z]) => [x, z, -y]), idx };
+  return { pos: v.flatMap(([x, y, z]) => [x / 1000, z / 1000, -y / 1000]), idx };
 };
 function glb(parts) {                           // [{name, box}] to a GLB
   let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [], mats = [];
@@ -122,8 +122,7 @@ try {
   const slide = find("slider", "wall", "Slider") || find("wall", "slider", "Slider");
   check(!!slide && /mm$/.test(slide.at), "4: the slider's contact is missing, or has no distance in mm");
   check(!(mo ? mo.contacts : []).some((c) => c.motion === "Clear" || [c.a, c.b].includes("far")), "4: a part that moves clear of everything is reported");
-  const after = run(tmp);
-  check(JSON.stringify(after.pairs) === JSON.stringify(standing.pairs), "6: the standing list differs after the motions were stepped");
+  check(mo && mo.parts_back === true, "6: the standing check, run again after the motions were stepped, does not find what it did before: the parts were left moved");
   // 5: the arm turning only 20 degrees never reaches the post
   const short = path.join(tmp, "short"); model(short, { sweep: 20 });
   const rs = run(short, "--motions");
