@@ -121,10 +121,10 @@ You need Node 18 or later and a browser.
 npx plynth
 ```
 
-Run it in your project's folder. It shows the model there, or in `./out`,
-on http://localhost:8740 and opens the page, or, when an agent runs it,
-prints the address for the agent's browser pane. For a model somewhere else,
-name its folder: `npx plynth path/to/out`. The folder holds an
+Run it in your project's folder. It finds the model there or in `./out`,
+serves the page on http://localhost:8740 and opens it; when an agent runs
+it, it prints the address for the agent's browser pane instead. For a model
+somewhere else, name its folder: `npx plynth path/to/out`. The folder holds an
 `assembly.glb`, the model, and optionally a `viewer.json` for names,
 finishes and motions. Both files are described in
 [File formats](docs/file-formats.md).

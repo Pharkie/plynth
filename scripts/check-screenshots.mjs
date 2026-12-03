@@ -85,9 +85,10 @@ for (const m of list) {
   const made = git("log", "-1", "--format=%H", "--", m.file);
   if (!made) continue;
   const since = git("rev-list", `${made}..HEAD`, "--", ...m.stale_after).split("\n").filter(Boolean);
-  if (since.length) warns.push(`${m.file}: ${m.stale_after.join(", ")} changed in ${since.length} commit${since.length > 1 ? "s" : ""} since it was made, `
+  const what = `${m.stale_after.slice(0, -1).join(", ")}${m.stale_after.length > 1 ? " or " : ""}${m.stale_after.at(-1)}`;
+  if (since.length) warns.push(`${m.file}: ${what} changed in ${since.length} commit${since.length > 1 ? "s" : ""} since it was made, `
     + `the last "${git("log", "-1", "--format=%s", since[0])}"`);
-  else if (dirty(m.stale_after)) warns.push(`${m.file}: ${m.stale_after.join(", ")} changed and not yet committed`);
+  else if (dirty(m.stale_after)) warns.push(`${m.file}: ${what} changed, not yet committed`);
 }
 
 if (warns.length) console.log(`check-screenshots: may be out of date; make them again with ${"`"}node scripts/docs-shots.mjs${"`"} and look:\n  ${warns.join("\n  ")}`);
