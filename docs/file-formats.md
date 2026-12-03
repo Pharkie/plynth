@@ -47,9 +47,11 @@ Every key is optional.
 | `plates` | none | The plates the project chooses, by name: see below |
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 | `drawings` | none | The drawing sheets your build writes, for the Drawings panel: see below |
+| `images` | none | Pictures on parts, such as a dial's scale or a label: see below |
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
-`clear`, `fabric`, `wood` and `foam`.
+`clear`, `fabric`, `wood` and `foam`. A `clear` part is 45% opaque, or less
+where its own colour's alpha is lower.
 
 A motion moves some parts together through joints and keyframes:
 
@@ -193,3 +195,31 @@ window, for the settings and for each plate's time and filament, and keeps
 each answer until the plate changes. It writes each plate's 3MF into
 `plates/` beside the model, as a Bambu Studio project with those settings
 in it.
+
+`images` puts a picture on a part, such as the printed scale on a meter's
+dial:
+
+```json
+"images": [
+  {"part": "meter_dial", "file": "dial.png", "at": [-89, -14.7, 14.8],
+   "normal": [0, 0.643, 0.766], "up": [0, -0.766, 0.643], "size": [29.9, 29.9], "glow": 0.35}
+]
+```
+
+`file` is a PNG or JPEG in the same folder, or in a folder inside it. The
+picture lies on a plane in the model's frame, as the motions' points do:
+`at` is its middle, `normal` the way its face looks, `up` the way its top
+points, and `size` its width and height in mm. Plynth projects it along the
+normal onto every face of the part that looks the same way, within 60
+degrees, so a side face keeps the part's own colour. The picture becomes the
+part's own, so it stays on the part when it is exploded, played, posed or
+dragged. Where the picture is transparent, and beyond its edges, the part's
+own colour shows. `part` is a part's name in `assembly.glb`, or a group's, for
+every part in it that has no picture of its own. `glow`, from 0 to 1, lights
+the picture by itself, as a backlit dial is; without it the picture is lit
+like the rest of the model. `up` need not be exactly square to `normal`.
+
+Your build knows where each part is, so it is the one to state the plane:
+work out the face's middle and its two directions in the part's own frame,
+then put them through the same moves that place the part. `plynth shot`
+says which pictures it could not put on, and why.

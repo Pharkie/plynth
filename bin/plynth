@@ -87,6 +87,8 @@ shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
 
     --view iso|front|back|left|right|top|underside   (default iso)
+    --view X,Y,Z             a direction towards the camera, as the page's own axes
+                             have it (0,-1,0 is front), to look square at a tilted face
     --out FILE.png           (default plynth-VIEW.png, or plynth-section.png, here)
     --size WIDTHxHEIGHT      (default 1600x1000)
     --isolate NAME           only that part or group, by its name or label
@@ -551,7 +553,8 @@ async function shot(args) {
     else return false;
     return true;
   });
-  if (o.view !== null && !VIEWS.includes(o.view)) fail(`shot: --view is one of ${VIEWS.join(", ")}`);
+  if (o.view !== null && !VIEWS.includes(o.view) && !/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(o.view))
+    fail(`shot: --view is one of ${VIEWS.join(", ")}, or a direction X,Y,Z towards the camera`);
   if (o.section !== null && !/^[xyz]=-?\d+(\.\d+)?$/i.test(o.section) && !/^face:./i.test(o.section))
     fail("shot: --section is x=, y= or z= and a number of mm, such as z=2, or face:NAME");
   const m = /^(\d+)x(\d+)$/.exec(o.size);
@@ -605,13 +608,16 @@ async function shot(args) {
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
   const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
   let got = 0;
+  const notes = [];                                    // what the page could not do, such as a picture it could not put on
   try { fs.unlinkSync(out); } catch {}
   const r = await drive({ folder, query: q, size: `${m[1]}x${m[2]}`, timeout: film ? 600000 : 120000, onPost: (url, body) => {
+    if (url === "/shot-note") { notes.push(body.toString()); return null; }
     const f = /^\/frame\/(\d{4})\.png$/.exec(url);
     if (f && frames) { fs.writeFileSync(path.join(frames, f[1] + ".png"), body); got++; return null; }
     if (url === "/shot.png") { fs.writeFileSync(out, body); return { ok: true }; }
     return null;
   } });
+  for (const n of notes) console.error(`shot: viewer.json ${n}`);
   if (r.error) { if (frames) fs.rmSync(frames, { recursive: true, force: true }); fail(`shot: ${r.error}`); }
   console.log(out);
   if (!film) process.exit(0);

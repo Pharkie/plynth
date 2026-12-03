@@ -617,6 +617,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import * as PL from "./plates.mjs";
 import * as PD from "./drawings.mjs";
+import * as IM from "./images.mjs";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -654,6 +655,7 @@ function applyOptions(o) {
   drawingsFrom(opts);                                                       // Drawings (2), and the sheets to list
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
+  IMAGES = IM.imageList(opts);                                             // the pictures on parts
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
 }
 // the colours with a meaning come from the page's tokens, in docs/design-system.md; the axes are X red, Y green, Z blue
@@ -716,7 +718,8 @@ const edgeMat = new THREE.LineBasicMaterial({ color: 0x101215, transparent: true
 const hiddenMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.22, depthTest: false, clippingPlanes: clips });
 
 // ---------- materials: each body gets a finish from its name ----------
-// viewer.json's "finishes": [pattern, kind] pairs, the first match wins; no match is plastic
+// viewer.json's "finishes": [pattern, kind] pairs, the first match wins; no match is plastic. A clear part is 45% opaque,
+// or less where its own colour's alpha is lower
 let FINISH = [];
 function finish(name, src) {
   let kind = (FINISH.find(([re]) => re.test(name)) || [, "plastic"])[1];
@@ -728,7 +731,7 @@ function finish(name, src) {
     gold: () => new THREE.MeshStandardMaterial({ ...p, metalness: 1, roughness: 0.3 }),
     pcb: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
     acrylic: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
-    clear: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.45, depthWrite: false }),
+    clear: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.08, clearcoat: 1, transparent: true, opacity: src.transparent ? Math.min(src.opacity, 0.45) : 0.45, depthWrite: false }),
     fabric: () => new THREE.MeshPhysicalMaterial({ ...p, map: TEX.fabric(), bumpMap: TEX.fabric(), bumpScale: 1.5, roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xdedbd2) }),
     wood: () => new THREE.MeshPhysicalMaterial({ ...p, color: 0xffffff, map: TEX.wood(), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
     foam: () => new THREE.MeshStandardMaterial({ ...p, roughness: 1 }),
@@ -789,6 +792,44 @@ function boxUV(mesh, tu, tv) {
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
 
+// ---------- pictures on parts: viewer.json's "images", projected onto a part's faces as UVs (images.mjs) ----------
+let IMAGES = { list: [], refused: [] };
+const imageTex = new Map();
+async function loadImages() {                    // each picture's texture, before the parts get their materials; what went wrong
+  const loader = new THREE.TextureLoader(), notes = IMAGES.refused.map((r) => `images: ${r}`);
+  for (const file of new Set(IMAGES.list.map((im) => im.file))) {
+    try {
+      const t = await loader.loadAsync(OUT + file.split(/[\\/]/).map(encodeURIComponent).join("/") + "?" + Date.now());
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      imageTex.set(file, t);
+    } catch { notes.push(`images: ${file} could not be loaded from the model's folder`); }
+  }
+  return notes;
+}
+function dressImage(m, tex, glow) {              // a part's material, made to draw its picture
+  const g = { value: glow };
+  m.map = tex;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.plynthGlow = g;
+    sh.vertexShader = sh.vertexShader.replace(IM.VERTEX[0], IM.VERTEX[1]).replace(IM.VERTEX[2], IM.VERTEX[3]);
+    sh.fragmentShader = sh.fragmentShader.replace(IM.FRAGMENT[0], IM.FRAGMENT[1]).replace(IM.FRAGMENT[2], IM.FRAGMENT[3]);
+  };
+  m.customProgramCacheKey = () => "plynth-image";
+  m.userData.image = true;
+}
+function projectImage(mesh, im) {                // the picture onto one mesh's own UVs, from where the build puts it
+  const g = mesh.geometry, M = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld);
+  const nm = new THREE.Matrix3().getNormalMatrix(M), v = new THREE.Vector3(), P = g.attributes.position, N = g.attributes.normal;
+  const pos = new Float32Array(P.count * 3), nor = N ? new Float32Array(P.count * 3) : null;
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pos, 3 * i);
+    if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, 3 * i);
+  }
+  const { uv, on } = IM.project(im, pos, nor, g.index ? g.index.array : null);
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("plynthImage", new THREE.BufferAttribute(on, 1));
+}
+
 // section caps: per mesh, back faces count up and front faces count down in the stencil; the hatched plane fills what is left
 // The clip is tested at the middle of each pixel, and with antialiasing a pixel on a triangle's edge can have its middle
 // past the triangle, and past the plane: a face ending at the plane then counted in a dotted line, which drew a dotted
@@ -822,8 +863,9 @@ if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotS
 else ready.then(() => Promise.all([
   new GLTFLoader().loadAsync(OUT + "assembly.glb?" + Date.now()),
   fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-])).then(([g, mo]) => {
+])).then(async ([g, mo]) => {
   applyOptions(mo);
+  const notes = await loadImages();
   const root = g.scene;
   root.rotation.x = Math.PI / 2;              // glTF is Y-up; the model is Z-up
   root.scale.setScalar(1000);                 // metres to millimetres
@@ -847,11 +889,14 @@ else ready.then(() => Promise.all([
   for (const rec of nodes.values()) {
     if (rec.kids.length) continue;            // a body: give its meshes one finished material
     let m = null;
+    const names = []; for (let r = rec; r; r = r.parent) names.push(r.name);
+    const im = IM.imageFor(IMAGES.list, names), tex = im && imageTex.get(im.file);   // its picture, or its group's
     const own = []; rec.obj.traverse((o) => { if (o.isMesh) own.push(o); });   // collect first: helpers are added below
     own.forEach((o) => {
-      m = m || finish(rec.name, o.material);
+      if (!m) { m = finish(rec.name, o.material); if (tex) dressImage(m, tex, im.glow); }
       o.material = m; o.castShadow = o.receiveShadow = true; o.userData.rec = rec;
-      if (m.userData.kind === "wood") boxUV(o, 420, 105); else if (m.userData.kind === "fabric") boxUV(o, 5, 5);
+      if (tex) projectImage(o, im);
+      else if (m.userData.kind === "wood") boxUV(o, 420, 105); else if (m.userData.kind === "fabric") boxUV(o, 5, 5);
       solids.push(o);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), edgeMat);
       e.raycast = () => {}; o.add(e); o.userData.edge = e;
@@ -862,6 +907,9 @@ else ready.then(() => Promise.all([
     });
     rec.color = m ? (m.userData.kind === "wood" ? "#d6a56e" : "#" + m.color.getHexString()) : null;
   }
+  for (const im of IMAGES.list) if (!nodes.has(im.part)) notes.push(`images: no part called "${im.part}" for ${im.file}`);
+  for (const n of notes) console.warn("viewer.json " + n);
+  if (SHOT) await Promise.all(notes.map((n) => send("shot-note", n)));   // plynth shot prints them
   bounds = new THREE.Box3().setFromObject(model);
   motion = (mo.motions || []).filter((m) => m && Array.isArray(m.joints)); floorZ = mo.floor_z ?? null;
   readRest();

@@ -119,6 +119,13 @@ Soft shadows and finished materials, which you assign by part name: metal,
 gold, glass, acrylic, clear plastic, circuit board, wood grain, woven fabric
 and foam.
 
+### Pictures on parts
+
+A picture your build draws, such as a meter's dial or a label, laid on a
+part's face as if projected, and lit by itself if you like, as a backlit dial
+is. It stays on the part however the part moves. viewer.json says which
+part, and where: see [File formats](file-formats.md#viewerjson).
+
 ### Lights
 
 Key, fill, ambient and colour temperature, remembered by your browser.
