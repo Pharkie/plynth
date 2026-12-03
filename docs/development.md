@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the seven checks:
+Before a release, run the eight checks:
 
 ```sh
 node scripts/check-design.mjs
@@ -28,6 +28,7 @@ node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
 node scripts/check-motions.mjs
 node scripts/check-joints.mjs
+node scripts/check-images.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -50,6 +51,15 @@ limits and no further, each contact within a step of plain geometry and
 named by its joint, that `plynth clashes` lists the limits, and that `--pose`
 poses a joint, clashes where it should and refuses a value past a limit, in
 `clashes` and in `shot`. It needs a browser too.
+The images check refuses pictures with no plane or from outside the folder,
+works out where a point lands on a picture and which faces take it, then
+draws a made-up plaque with a picture of three colours and a clear quarter,
+and checks from the Front that each colour is where the picture puts it (never
+mirrored or upside down), that the part's colour shows through the clear
+quarter, that a side face takes none of it, that the picture rises with the
+plaque when posed and stays on it exploded, that glow brightens it, and that
+`plynth shot` names each picture it could not put on. It needs a browser for
+the last part.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
