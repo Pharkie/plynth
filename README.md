@@ -19,7 +19,7 @@ right: you talk to your agent, and Plynth shows what it builds, beside the
 conversation, live. In the film below (75 seconds, sound on), the agent is
 Claude in its desktop app.
 
-VIDEO_URL_HERE
+https://github.com/user-attachments/assets/66cf5271-d4f0-4f8a-a360-3139e0fbac13
 
 I stopped modelling parts by hand in CAD. An AI coding agent now models them
 for me as code in [build123d](https://github.com/gumyr/build123d), from my
