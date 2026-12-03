@@ -149,9 +149,11 @@ moving part while it plays pauses it the same way.
 
 Move a slider, or drag a part a joint moves, and the part goes where you put
 it, within the joint's limits; with none, as far as Play takes it. Point at a
-part you can drag and the pointer becomes a hand and its name says "Drag to
-turn" or "Drag to slide"; a click still picks it. A picked part's details have
-a button for each motion that moves it, which opens the bar on that motion,
+part you can drag and the pointer becomes a hand, and under its name the
+joints' labels say what a drag does: "Drag to turn or press" on a dial you
+can also press. A joint without a one-word label says "Drag to turn" or "Drag
+to slide". A click still picks it. A picked part's details have a button for
+each motion that moves it, which opens the bar on that motion,
 stopped, and with the bar open, clicking a moving part shows its motion. Parts
 that clash in the pose are tinted amber as they move, by the same check as
 Clashes, and the bar names them. Pick another motion in the bar and the first

@@ -2363,10 +2363,12 @@ function motionAt(rec) {                       // the motion that moves rec, the
   }
   return null;
 }
-// the words under a moving part's name as the pointer passes over it, from its joints' kinds: "Drag to turn"
+// the words under a moving part's name as the pointer passes over it, a word for each joint that can move: its label,
+// lower-cased, when that is one word of two letters or more ("Press"), else its kind; each word once. "Drag to turn or press"
 function dragWords(m) {
-  const kinds = [...new Set(m.joints.filter((_, k) => { const [lo, hi] = rangeOf(m, k); return hi > lo; }).map((j) => (j.slide ? "slide" : "turn")))];
-  return "Drag to " + kinds.join(" or ");
+  const word = (j) => { const l = String(j.label || "").trim(); return /^\p{L}{2,}$/u.test(l) ? l.toLowerCase() : j.slide ? "slide" : "turn"; };
+  const words = [...new Set(m.joints.filter((_, k) => { const [lo, hi] = rangeOf(m, k); return hi > lo; }).map(word))];
+  return "Drag to " + (words.length > 1 ? words.slice(0, -1).join(", ") + " or " + words.at(-1) : words[0]);
 }
 function motionsOf(rec) {                      // every motion that moves rec, itself or a group it is in, as far as a hand can
   const moves = (i) => (rest[i] || []).some((it) => { for (let x = rec; x; x = x.parent) if (it.o === x.obj) return true; return false; });

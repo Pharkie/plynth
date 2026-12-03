@@ -291,14 +291,22 @@ the bar's × and Esc, which close the bar.
 
 **A moving part says so.** With the bar open, clicking a part a motion moves
 picks it and shows that motion in the menu, stopped. Over a part a drag
-would pose, the pointer is a grab hand (closed while dragging) and the
-hover tag has a second line in `--muted`, from the kinds of the motion's
-joints: "Drag to turn", "Drag to slide", or "Drag to turn or slide". Neither
-shows where a drag would not pose: in Measure, choosing a Face, Isolate
-waiting for its pick, Plates or Explode, or on the section's arrow. A picked
-part's details end with a small button for each motion that moves it, named
-as the menu names it, with a turn's arrow or a slide's; it opens the bar on
-that motion, stopped.
+would pose, the pointer is a grab hand (closed while dragging) and the hover
+tag has a second line in `--muted` saying what a drag does, a word for each
+of the motion's joints that can move. The word is the joint's label,
+lower-cased, when the label is one word of two letters or more: a dial whose
+joints are labelled Turn and Press reads "Drag to turn or press". A joint
+with no label, or whose label is more than one word, has a digit or is a
+single letter ("Left hinge", "Slide 2", "X"), gives its kind instead, since
+such a label names the joint and would not read after "Drag to": "Drag to
+turn", "Drag to slide", or "Drag to turn or slide". Each word comes once,
+and three read "Drag to pan, tilt or press". A one-word noun such as "Lid"
+still comes through as "Drag to lid", so a model labels a joint with what a
+hand does to it. Neither the hand nor the line shows where a drag would not
+pose: in Measure, choosing a Face, Isolate waiting for its pick, Plates or
+Explode, or on the section's arrow. A picked part's details end with a small
+button for each motion that moves it, named as the menu names it, with a
+turn's arrow or a slide's; it opens the bar on that motion, stopped.
 
 **The part details** (the readout, while Measure is off) are the one panel
 whose × means "not this kind of panel": it hides the details for every pick,
