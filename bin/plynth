@@ -12,6 +12,7 @@ const PAGE = path.join(path.dirname(fs.realpathSync(__filename)), "..", "viewer"
 const CMD = path.basename(process.argv[1] || "plynth");
 const HELP = `Serve the viewer page and one or more model folders on localhost, and open it.
 
+    ${CMD}                            # this folder, or ./out: the first with an assembly.glb
     ${CMD} FOLDER [FOLDER ...]
     ${CMD} V1=out V3=out/v3           # name each folder for the page's switch
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
@@ -25,9 +26,10 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
     ${CMD} drawings FOLDER [--json]   # the build's drawing sheets, as the Drawings panel lists them
 
-Each folder holds an assembly.glb and, optionally, a viewer.json. The page
-shows the first folder; with more than one, it has a menu to switch between
-them. PORT sets the port (default 8740). If a viewer on that port already
+Each folder holds an assembly.glb and, optionally, a viewer.json. With no
+folder, plynth serves this one if it holds an assembly.glb, else ./out. The
+page shows the first folder; with more than one, it has a menu to switch
+between them. PORT sets the port (default 8740). If a viewer on that port already
 serves the first folder, the page is opened there and nothing else starts.
 
 Run by an AI agent, plynth opens no browser window: the page is meant to be
@@ -163,6 +165,13 @@ function foldersFrom(args) {
     out.push({ name, path: p });
   }
   return out;
+}
+
+// plynth with no folder, as npx serve serves the folder it is run in: this folder if the model is here, else ./out,
+// where the README has a build write it; with neither, one line saying what it looked for and how to name another
+function defaultFolder() {
+  for (const d of [".", "out"]) if (fs.existsSync(path.join(d, "assembly.glb"))) return d;
+  fail(`no assembly.glb here or in ./out to show. Name the folder your build writes it to: ${CMD} FOLDER (${CMD} --help lists more)`);
 }
 
 function openBrowser(url) {
@@ -883,8 +892,8 @@ function main() {
   const told = () => agent && console.log(`${CMD}: run by an agent (${agent}=${process.env[agent]}), so no browser window: open the page in the agent's own browser pane, or pass --open`);
   args = args.filter((a) => a !== "--no-open" && a !== "--open");
   const slicer = slicerFlag(args);
-  if (!args.length || args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(args.length ? 0 : 2); }
-  const folders = foldersFrom(args);
+  if (args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(0); }
+  const folders = foldersFrom(args.length ? args : [defaultFolder()]);
   const port = parseInt(process.env.PORT || "8740", 10);
   const url = (name) => `http://localhost:${port}/?f=${encodeURIComponent(name)}`;
   const server = makeServer(folders, null, { slicer });

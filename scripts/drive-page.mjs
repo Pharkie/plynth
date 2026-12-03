@@ -103,8 +103,9 @@ const HELPERS = `window.__t = {
   tagHint: () => { const t = document.getElementById("tag"); return t.hidden ? "" : t.querySelector(".hint")?.textContent || ""; },   // and under it
   cursor: () => document.querySelector("canvas").style.cursor,
 };`;
-// serve dir with plynth and open it in a headless browser, size [w, h] in CSS pixels, query on the address
-export async function open(dir, { size = [1400, 900], query = "" } = {}) {
+// serve dir with plynth and open it in a headless browser, size [w, h] in CSS pixels, query on the address; scale is
+// the pixel density (2 draws a Retina page) and theme "light" or "dark" the system's, as the page reads it
+export async function open(dir, { size = [1400, 900], query = "", scale = 1, theme = null } = {}) {
   const browser = findBrowser();
   if (!browser) throw new Error("no Chrome, Chromium, Edge or Brave: set PLYNTH_BROWSER to one");
   if (typeof WebSocket === "undefined") throw new Error("this Node has no WebSocket: use Node 22 or later");
@@ -128,6 +129,8 @@ export async function open(dir, { size = [1400, 900], query = "" } = {}) {
       if (d.method === "Log.entryAdded" && ["error", "warning"].includes(d.params.entry.level)) log.push(`${d.params.entry.level}: ${d.params.entry.text} ${d.params.entry.url || ""}`.trim());
     });
     await c.send("Runtime.enable"); await c.send("Log.enable"); await c.send("Page.enable");
+    if (scale !== 1) await c.send("Emulation.setDeviceMetricsOverride", { width: size[0], height: size[1], deviceScaleFactor: scale, mobile: false });
+    if (theme) await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
     const ev = async (expression) => {
       const r = await c.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
       if (r.exceptionDetails) throw new Error(`in the page: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);

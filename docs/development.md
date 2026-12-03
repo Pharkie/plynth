@@ -19,9 +19,10 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the ten checks:
+Before a release, run the twelve checks:
 
 ```sh
+node scripts/check-cli.mjs
 node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
@@ -31,11 +32,15 @@ node scripts/check-joints.mjs
 node scripts/check-images.mjs
 node scripts/check-isolate.mjs
 node scripts/check-motion-bar.mjs
+node scripts/check-screenshots.mjs
 node scripts/check-syntax.mjs
 ```
 
-The first fails on a colour that is not one of the page's tokens, text under
-11 px, and a panel with no way to close it. `check-plates` checks the plates:
+`check-cli` runs `plynth` with no folder, where there is a model, where only
+`./out` has one, and where neither has, and checks which folder it serves and
+that with nothing to show it stops with one line saying so. `check-design`
+fails on a colour that is not one of the page's tokens, text under 11 px, and
+a panel with no way to close it. `check-plates` checks the plates:
 nothing overlapping or off the bed, a test alone, one filament a plate
 unless a part needs more, a plate's 3MF carrying each part's own settings,
 and, where Bambu Studio is installed, Bambu Studio reading them.
@@ -83,6 +88,8 @@ through a reload, until Part details shows them again. Given a folder,
 `node scripts/check-motion-bar.mjs out/mb`, it keeps the model and a picture
 of each step there to look at, as the isolate check does. It needs a
 browser, and Node 22.
+`check-screenshots` checks the list of the docs' pictures, and warns about
+the ones that may be out of date: see [Releasing](#releasing).
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
@@ -90,6 +97,33 @@ load the page in a browser and read its console.
 `check-drawings` checks the sheets viewer.json may list and how they are
 numbered, `plynth drawings`, and, where a browser is installed, that
 `plynth shot --drawing` draws the sheet itself.
+
+## Releasing
+
+1. Run the checks above, then load the page in a browser and read its
+   console.
+2. Make the docs' pictures again, and look at each one:
+
+   ```sh
+   node scripts/docs-shots.mjs
+   ```
+
+   It draws each screenshot from its model in a headless browser and lists
+   what it made. Open every one and check it shows what
+   [screenshots.json](screenshots.json) says it must, then commit them. The
+   README's main picture is drawn on the sofa console's model; on a machine
+   without it, the script says so and leaves that picture as it is.
+3. Put the release on GitHub. Publish to npm only at a major release.
+
+[screenshots.json](screenshots.json) lists every picture the README and the
+docs show: the file, the docs that show it, what it must show, how it is
+made, and the files whose change makes it stale. A picture added to a doc
+goes in the list, with a recipe in `scripts/docs-shots.mjs` or the command
+that makes it. `check-screenshots` fails when a doc shows a picture the list
+does not have, or the list has one no doc shows. It warns when a picture's
+stale files, the page's code for a screenshot, have changed in a commit since
+the picture's own last commit: the cheapest honest sign that it may show a
+page that has moved on.
 
 ## Updating three.js
 

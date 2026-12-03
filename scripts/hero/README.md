@@ -10,7 +10,9 @@ scripts/hero/make.sh
 ```
 
 Run it after any change to how the page looks, and commit the new
-`docs/claude-sidebar.jpg`.
+`docs/claude-sidebar.jpg`. `node scripts/docs-shots.mjs` runs it too, with the
+docs' other screenshots, before each release: see Releasing in
+`docs/development.md`.
 
 It needs `uv`, Node and Chrome (or Chromium, Edge or Brave), and the sofa
 console's model in `~/dev/sofa-panel-tab5/enclosure/out`; give another folder

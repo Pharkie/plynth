@@ -16,9 +16,10 @@
 Plynth is a free, open-source viewer for 3D models built from parameters and
 code by AI agents: simple, quick and flexible. Chat on the left, model on the
 right: you talk to your agent, and Plynth shows what it builds, beside the
-conversation, live. Below, the agent is Claude in its desktop app.
+conversation, live. In the film below (75 seconds, sound on), the agent is
+Claude in its desktop app.
 
-![An AI agent's chat on the left, Plynth on the right: here Claude, in the Claude desktop app](docs/claude-sidebar.jpg)
+https://github.com/user-attachments/assets/66cf5271-d4f0-4f8a-a360-3139e0fbac13
 
 I stopped modelling parts by hand in CAD. An AI coding agent now models them
 for me as code in [build123d](https://github.com/gumyr/build123d), from my
@@ -46,7 +47,7 @@ Claude to run `npx plynth ./out` and open http://localhost:8740 in its browser
 pane. Any other agent works the same way: run `npx plynth ./out` and keep the
 page open beside its chat, in any browser.
 
-![The example model in Plynth](docs/screenshot.jpg)
+![An AI agent's chat on the left, Plynth on the right: here Claude, in the Claude desktop app](docs/claude-sidebar.jpg)
 
 ## AI-native and code-native
 
@@ -117,13 +118,15 @@ Where Plynth fits:
 You need Node 18 or later and a browser.
 
 ```sh
-npx plynth ./out
+npx plynth
 ```
 
-That serves the page on http://localhost:8740 and opens it, or, when an
-agent runs it, prints the address for the agent's browser pane. `./out` is any
-folder holding an `assembly.glb`, the model, and optionally a `viewer.json`
-for names, finishes and motions. Both files are described in
+Run it in your project's folder. It finds the model there or in `./out`,
+serves the page on http://localhost:8740 and opens it; when an agent runs
+it, it prints the address for the agent's browser pane instead. For a model
+somewhere else, name its folder: `npx plynth path/to/out`. The folder holds an
+`assembly.glb`, the model, and optionally a `viewer.json` for names,
+finishes and motions. Both files are described in
 [File formats](docs/file-formats.md).
 
 ### With an AI agent
