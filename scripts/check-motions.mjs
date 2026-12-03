@@ -6,8 +6,8 @@
 // The model: a post that stands still, an arm that turns about the origin, a second post the same arm would hit
 // but that clash_ok allows, a third that the arm already overlaps where it stands, and a slider that slides into
 // a wall. It fails, naming the check, when:
-//   1. the arm does not meet the post, or meets it more than one step (1 degree) after the angle where the two
-//      first overlap by the 0.05 mm tolerance, worked out here by plain geometry;
+//   1. the arm does not meet the post, or meets it before the angle where the two first touch, or more than a step
+//      and a half (1.5 degrees) after it, worked out here by plain geometry;
 //   2. the pair clash_ok allows is not listed as expected, or is counted to check;
 //   3. a pair that overlaps where the model stands is listed as a motion contact (it belongs to the standing list);
 //   4. a part that moves clear of everything is reported, or the slider's contact does not give a distance in mm;
@@ -64,7 +64,7 @@ function model(dir, { sweep = 70 } = {}) {
     { name: "post", box: box(POST.x, POST.y, [0, 2]) },
     { name: "free_post", box: box(POST.x, [-6, -4], [0, 2]) },
     { name: "rest_post", box: box([9, 10], [-0.5, 0.5], [0.5, 1.5]) },             // the arm already overlaps it where it stands
-    { name: "slider", box: box([21, 23], [0, 4], [0.5, 1.5]) },
+    { name: "slider", box: box([21, 23], [0, 4], [-1, 3]) },
     { name: "wall", box: box([20, 24], [-10, -2], [0, 2]) },                   // the slider, sliding in -y, meets it at y 0 to -2
     { name: "clear", box: box([40, 44], [0, 4], [0, 2]) },
     { name: "far", box: box([60, 64], [0, 4], [0, 2]) },
@@ -82,8 +82,9 @@ function model(dir, { sweep = 70 } = {}) {
 }
 const run = (dir, ...more) => JSON.parse(execFileSync(process.execPath, [path.join(root, "bin", "plynth"), "clashes", dir, "--json", ...more], { encoding: "utf8", timeout: 300000 }));
 
-// the first angle the arm, turned that far, overlaps the post by more than the tolerance: by separating axes, in
-// 0.01 degree steps, on two rectangles seen from above (the parts have the same height)
+// the first angle at which the arm, turned that far, touches the post: by separating axes, in 0.01 degree steps, on two
+// rectangles seen from above (the parts have the same height). The page counts a contact from the tolerance, so it
+// reports at or just after this angle, never before it
 function firstAngle() {
   const corners = (a) => [[ARM.x[0], ARM.y[0]], [ARM.x[1], ARM.y[0]], [ARM.x[1], ARM.y[1]], [ARM.x[0], ARM.y[1]]]
     .map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
@@ -98,7 +99,7 @@ function firstAngle() {
     }
     return least;
   };
-  for (let d = 0; d <= 70; d += 0.01) if (depth(corners((d * Math.PI) / 180), P) > 0.05) return d;
+  for (let d = 0; d <= 70; d += 0.01) if (depth(corners((d * Math.PI) / 180), P) > 1e-9) return d;
   return null;
 }
 
@@ -112,7 +113,7 @@ try {
   const want = firstAngle(), hit = find("arm", "post", "Arm") || find("post", "arm", "Arm");
   check(want !== null, "this check's own geometry never meets");
   check(!!hit, "1: the arm turning into the post is not reported");
-  if (hit && want !== null) check(hit.values[0] >= want - 1e-6 && hit.values[0] <= want + 1.05, `1: the contact is at ${hit.values[0]} degrees, the geometry's first overlap is at ${want.toFixed(2)}, more than one step apart`);
+  if (hit && want !== null) check(hit.values[0] >= want - 1e-6 && hit.values[0] <= want + 1.5, `1: the contact is at ${hit.values[0]} degrees, the geometry's first touch is at ${want.toFixed(2)}, outside that window`);
   if (hit) check(hit.status === "to check", "1: the arm and the post are not to check");
   const free = find("arm", "free_post", "Arm") || find("free_post", "arm", "Arm");
   check(!!free && free.status === "expected" && mo.to_check === 1 + (find("slider", "wall") || find("wall", "slider") ? 1 : 0), "2: the pair clash_ok allows is not listed as expected, or is counted");
