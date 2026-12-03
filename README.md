@@ -16,9 +16,10 @@
 Plynth is a free, open-source viewer for 3D models built from parameters and
 code by AI agents: simple, quick and flexible. Chat on the left, model on the
 right: you talk to your agent, and Plynth shows what it builds, beside the
-conversation, live. Below, the agent is Claude in its desktop app.
+conversation, live. In the film below (75 seconds, sound on), the agent is
+Claude in its desktop app.
 
-![An AI agent's chat on the left, Plynth on the right: here Claude, in the Claude desktop app](docs/claude-sidebar.jpg)
+VIDEO_URL_HERE
 
 I stopped modelling parts by hand in CAD. An AI coding agent now models them
 for me as code in [build123d](https://github.com/gumyr/build123d), from my
@@ -46,7 +47,7 @@ Claude to run `npx plynth ./out` and open http://localhost:8740 in its browser
 pane. Any other agent works the same way: run `npx plynth ./out` and keep the
 page open beside its chat, in any browser.
 
-![The example model in Plynth](docs/screenshot.jpg)
+![An AI agent's chat on the left, Plynth on the right: here Claude, in the Claude desktop app](docs/claude-sidebar.jpg)
 
 ## AI-native and code-native
 
