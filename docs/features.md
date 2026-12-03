@@ -30,10 +30,10 @@ you switch.
 ### Panels
 
 Panels keep clear of each other, even in a narrow pane beside the chat. The
-Browser, or Plates, sits top left with Clashes under it; help, the project
-settings and the picked part's readout sit under the view cube, and in Plates
-the plate card sits at the bottom right; the section and explode bars sit
-above the toolbar. Panels that share a side share its height, each scrolling
+Browser, or Plates, sits top left with Clashes and Drawings under it; help,
+the project settings and the picked part's readout sit under the view cube,
+and in Plates the plate card sits at the bottom right; the section and
+explode bars sit above the toolbar. Panels that share a side share its height, each scrolling
 inside itself. Every panel has a × to close it, and Esc closes the one opened
 last. The Browser folds to its title, and the Display menu opens over the
 panels and closes when you click anywhere else.
@@ -134,6 +134,19 @@ by the view cube opens it beside the plates, and each plate's card says
 whether its filament is in stock. [Filament library](filaments.md) has the
 file and the command.
 
+### Drawings
+
+The drawing sheets your build writes, such as a part's views with its
+dimensions, so a misread measurement shows before it goes into the model.
+Drawings on the toolbar lists them; pick one and it opens over the whole
+window, so its numbers have room. Scroll zooms at the cursor, a drag pans, a
+double click zooms in, and 0 or Fit fits it again. When the build draws the
+sheet again, the new one shows where you had zoomed to, and the bar says when
+it was redrawn. Esc goes back to the model as you left it. viewer.json lists
+the sheets: see [File formats](file-formats.md#viewerjson). The agent lists
+them with [`plynth drawings`](command-line.md#plynth-drawings) and draws one
+with `plynth shot --drawing`.
+
 ### Versions
 
 Serve several folders at once and switch between them from a menu.
@@ -169,8 +182,8 @@ Light and dark themes follow your system, or pick one in Display.
 - An editor. It never changes your model. The only files it writes are its
   own: the project settings in `plynth.json`, each plate's 3MF in a
   `plates` folder beside the model, and your filament library.
-- A file importer. It reads the glTF your build writes, and the STLs of the
-  print files it lists, not STEP or 3MF.
+- A file importer. It reads the glTF your build writes, the STLs of the
+  print files it lists and the drawing sheets, not STEP or 3MF.
 - A slicer. It lays out the plates and asks Bambu Studio how long they take;
   the slicing is Bambu Studio's.
 - Exact on curves. It measures the mesh exactly, so a curved face is as

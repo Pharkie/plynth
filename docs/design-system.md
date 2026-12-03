@@ -27,7 +27,8 @@ new hue and a line in these tables.
 | `--line` | `#cdd3da` | `#3b424b` | Borders and dividers |
 | `--fg` | `#1c2127` | `#e8ebef` | Text |
 | `--muted` | `#5b6571` | `#a3acb6` | Titles, labels, hints, hidden parts' names |
-| `--shadow` | one value | | The shadow under a panel |
+| `--shadow` | one value | | The shadow under a panel, and under an open drawing |
+| `--paper` | `#ffffff` | `#ffffff` | Behind an open drawing, as paper is, so a sheet drawn without a ground of its own reads as drawn |
 | `--wire`, `--grid`, `--grid-2` | | | Wireframe and hidden edges, the ground grid |
 
 ### Meanings, as ink on the panels
@@ -41,7 +42,7 @@ These change with the theme, so that text in them passes WCAG AA on a panel.
 | `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon; a plate's Check lines on the plate card |
 | `--warn-bg`, `--warn-line` | `#fff3e0`, `#f0b46b` | `#3a2c17`, `#8a5a1c` | | The clash line's fill and border |
 | `--measure` | `#b93a09` | `#ff9a5c` | A measured number | The readout's values, a clash's depth |
-| `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild |
+| `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild; "Redrawn" on an open drawing's bar |
 | `--go` | `#1a7f37` | `#3fb950` | The next step: open in your slicer | The fill of Open in slicer on the plate card, and nothing else |
 | `--on-go` | `#ffffff` | `#0b1220` | | Text and icon on the go green |
 
@@ -167,9 +168,9 @@ Every panel follows these, and the check by looking reads for them:
   sits pinned at the panel's foot over a `--line` rule, in `--muted` at
   11 px: the printer, bed and filament slots in Plates, the settings file
   in Project settings.
-- **A count on the toolbar** goes in the button's label, "Plates (4)", so
-  the number is there before the panel is opened. It counts plates, not
-  print tests.
+- **A count on the toolbar** goes in the button's label, "Plates (4)" or
+  "Drawings (2)", so the number is there before the panel is opened. Plates
+  counts plates, not print tests.
 
 ## Spacing and corners
 
@@ -191,8 +192,8 @@ list stays short.
 
 | Kind | Looks | Where |
 |---|---|---|
-| Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go below 560 px | The toolbar |
-| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again |
+| Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go when the tools do not all fit across the window with them, and always below 560 px | The toolbar |
+| Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
 | Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library and Help, under the view cube |
@@ -227,8 +228,9 @@ plate above it: "Own plate: blue PETG", or "Own plate for its filament"
 where the name already says which. Its parts, when it is open, are
 indented under the name. The printer is at the foot.
 
-**The toolbar holds at most seven tools, and Plates** when the build lists
-print files. A new tool goes in the Display menu, or replaces one.
+**The toolbar holds at most seven tools, and Plates and Drawings** when
+the build lists print files or drawing sheets, after one separator. A new
+tool goes in the Display menu, or replaces one.
 
 States, the same on every kind:
 
@@ -247,7 +249,8 @@ The model fills the window. Panels float over it in three places, and
 nothing that stays open overlaps anything else that stays open:
 
 - **The left column:** the Browser, or Plates in its place, then Clashes,
-  then Filaments, the filament library. A reel picked in Filaments opens
+  then Filaments, the filament library, then Drawings, the build's drawing
+  sheets. A reel picked in Filaments opens
   its details under its row, as a plate's parts open under it, rather than
   taking a place of its own: the library is a list that is edited, and
   the plate card keeps the foot of the right column.
@@ -262,6 +265,18 @@ nothing that stays open overlaps anything else that stays open:
   list, look at it in the middle, open it at the bottom right.
 - **The bottom stack:** the note after a rebuild, the clash line, the explode
   bar, the section bar, then the toolbar.
+
+**A drawing** picked in Drawings is the one thing that covers the window,
+the model and every panel, until it is closed: a sheet is read on its own,
+and its numbers need the room. It lies on the stage on `--paper` with the
+panels' shadow, and its bar is a panel at the top left, 12 px in: its title
+(a menu of the sheets when there are several), "Redrawn 10:42" in
+`--changed` once the build redraws it, Zoom out, the zoom in `--mono` and
+`--muted` (100% is the sheet's own size), Zoom in, Fit and the ×. It opens
+fitted below the bar with 24 px to spare. Scroll zooms at the cursor, any
+drag pans, a double click zooms in; +, -, 0 or F, and the arrows do the same
+from the keys, and the model's own keys do nothing meanwhile. Esc or the ×
+goes back to the model and the panels as they were.
 
 Both columns are one width, `--colw`, whatever is open in them, so opening a
 panel never moves another. The columns end above the bottom stack, or run
@@ -332,9 +347,11 @@ One icon per meaning, and one meaning per icon:
 | A printer: a box with a nozzle over a print on its bed | Open the plate in your slicer |
 | Cog | Project settings: the printer and its bed |
 | A spool: a reel side on, with its strand run off along the bottom | The filament library |
+| A magnifier with + or − | Zoom in or out, on an open drawing's bar |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
-Plates) each mean their tool and appear nowhere else. The printer is boxed so
+Plates, and Drawings' sheet with a dimension line and a title block) each
+mean their tool and appear nowhere else. The printer is boxed so
 it reads apart from Plates' bare nozzle. Never draw a slicer's or a printer
 maker's logo: those are their trademarks, and Plynth names the app in words.
 
@@ -366,7 +383,9 @@ maker's logo: those are their trademarks, and Plynth names the app in words.
 ## Focus and contrast
 
 - Every button, input and menu can be reached with Tab and shows a 2 px
-  `--accent` ring, 2 px outside it. Two things answer only to a pointer: the
+  `--accent` ring, 2 px outside it. While a drawing is open, what it covers
+  is inert, so Tab moves only through its bar, and closing it puts the focus
+  back on the row or button that opened it. Two things answer only to a pointer: the
   view cube, whose Home has a button and the H key, and the rebuild note,
   which Esc closes. Inside the Browser, a list and the
   Display menu, the ring sits inside the button, where scrolling cannot clip
@@ -406,7 +425,8 @@ takes a colour literal that cannot be a token, with the reason.
 
 The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
 480 px wide, in light and dark, with the Browser, Clashes, Help, the readout
-and both bars open, then again with the Display menu open, then in Plates
+and both bars open, then again with the Display menu open, then with
+Drawings open and a sheet open over it, fitted and zoomed in, then in Plates
 with a plate showing, a part picked on it and the project settings open,
 with Help open and without a slicer server behind the page, and read every
 one. Then at 1280 x 700 with Help and the settings open together, and with

@@ -25,6 +25,7 @@ Before a release, run the checks:
 node scripts/check-design.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
+node scripts/check-drawings.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -35,7 +36,9 @@ unless a part needs more, a plate's 3MF carrying each part's own settings,
 and, where Bambu Studio is installed, Bambu Studio reading them. The third
 checks the filament library on a made-up one: importing orders once each,
 edits that never overwrite someone else's, and stock that is never a
-guess.
+guess. The fourth checks the drawings: the sheets viewer.json may list and
+how they are numbered, `plynth drawings`, and, where a browser is
+installed, that `plynth shot --drawing` draws the sheet itself.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.
