@@ -18,7 +18,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} --open FOLDER              # open the browser even when an agent runs plynth
     ${CMD} --slicer APP FOLDER        # the app Plates' Open button opens files in
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
-    ${CMD} clashes FOLDER [--json] [--motions]   # list the parts that overlap, and where the motions make more
+    ${CMD} clashes FOLDER [--json] [--motions] [--pose M=V]   # list the parts that overlap, and where the motions make more
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
     ${CMD} settings FOLDER [KEY=VALUE ...]   # the project's settings: printer, bed and so on
     ${CMD} open FOLDER PLATE          # open a plate (by name or number) in the slicer
@@ -99,6 +99,11 @@ writes a PNG, so an agent can look at what it built:
     --levels N|all           how many tree levels open up, as --explode=N
     --motion NAME --at T     a moment in one of Play's motions, by its label: T in
                              ms (500), seconds (0.5s) or as a share of it (50%)
+    --pose MOTION=V          joints set by hand, as the motion bar sets them: V in mm
+                             or degrees, from where the build puts the part, one value
+                             for each of the motion's joints in turn ("Knob=-90,-0.5"),
+                             or MOTION:JOINT=V for one; a joint with limits stays within
+                             them. Repeat it for several motions
     --frames N               N moments of --explode, or of --motion NAME, in a grid
                              in one PNG, each named by its time (2 to 36)
     --mp4                    with --frames, a film of it as well, beside the PNG, at
@@ -118,13 +123,19 @@ clashes lists the parts whose solids overlap, as the page's Clashes panel
 does and with its own check, each pair to check or expected, how deep and
 where, in the model's mm:
 
-    ${CMD} clashes FOLDER [--json] [--motions] [--hide NAME,...] [--show NAME,...] [--isolate NAME]
+    ${CMD} clashes FOLDER [--json] [--motions] [--pose M=V] [--hide NAME,...] [--show NAME,...] [--isolate NAME]
 
 --motions then steps each motion in viewer.json, a degree of a turn or a
 quarter of a millimetre of a slide at a time, runs the same check at every
 step, and lists the first contact of each pair that does not overlap where
 the model stands, with the motion's value then: "Lid × Hinge in Lid at -72°".
-clash_ok applies as it does to the standing list.
+Then it sweeps each joint that has limits (min and max in viewer.json) from
+0 to each of them, the motion's other joints at 0, and lists what that finds
+as well: "Lid × Hinge in Lid, Turn at -90°". It lists those joints and their
+limits. clash_ok applies as it does to the standing list.
+
+--pose lists the clashes with joints set by hand, as shot's --pose sets them,
+instead of where the build puts the parts.
 
 shot and clashes use the browser PLYNTH_BROWSER names, if it is somewhere
 unusual.`;
@@ -519,7 +530,7 @@ const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" 
 
 async function shot(args) {
   const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
-    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null };
+    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [] };
   const folder = readArgs(args, "shot", o, (k, v, val) => {
     if (k === "--view") o.view = val();
     else if (k === "--out") o.out = val();
@@ -536,6 +547,7 @@ async function shot(args) {
     else if (k === "--mp4") o.mp4 = true;
     else if (k === "--plate") o.plate = val();
     else if (k === "--drawing") o.drawing = val();
+    else if (k === "--pose") o.pose.push(val());
     else return false;
     return true;
   });
@@ -562,11 +574,15 @@ async function shot(args) {
   if (o.mp4 && !hasFfmpeg()) fail("shot: --mp4 needs ffmpeg on the PATH, and there is none; leave --mp4 out for the picture alone");
   if (o.plate !== null && (exploding || o.motion !== null || o.section !== null || o.isolate))
     fail("shot: a plate is drawn on its own bed, so --plate does not go with --explode, --motion, --section or --isolate");
+  for (const p of o.pose) if (!/^[^=]+=.+$/.test(p)) fail(`shot: --pose is MOTION=VALUE, such as "Lid=-40", not "${p}"`);
+  if (o.pose.length && (exploding || o.motion !== null || o.frames !== null || o.plate !== null))
+    fail("shot: --pose sets joints by hand on the assembled model, so it does not go with --explode, --motion, --frames or --plate");
   if (o.drawing !== null && (exploding || o.motion !== null || o.section !== null || o.isolate || o.plate !== null || o.view !== null
-    || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length))
+    || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length || o.pose.length))
     fail("shot: a drawing is a sheet of its own, so --drawing takes only --size and --out");
   const name = o.drawing !== null ? `drawing-${slug(o.drawing)}` : o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
-    : o.motion !== null ? `motion-${slug(o.motion)}` : o.plate !== null ? `plate-${slug(o.plate)}` : o.view || (o.section !== null ? "section" : "iso");
+    : o.motion !== null ? `motion-${slug(o.motion)}` : o.plate !== null ? `plate-${slug(o.plate)}` : o.pose.length ? `pose-${slug(o.pose[0].split(/[:=]/)[0])}`
+    : o.view || (o.section !== null ? "section" : "iso");
   const out = path.resolve(o.out || `plynth-${name}.png`), film = o.mp4 ? out.replace(/\.png$/i, "") + ".mp4" : null;
 
   const q = { shot: "", size: `${m[1]}x${m[2]}` };
@@ -585,6 +601,7 @@ async function shot(args) {
   if (film) q.mp4 = "";
   if (o.plate !== null) q.plate = o.plate;
   if (o.drawing !== null) q.drawing = o.drawing;
+  if (o.pose.length) q.pose = o.pose.join(";");
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
   const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
   let got = 0;
@@ -613,14 +630,18 @@ async function shot(args) {
 
 // ---------- plynth clashes: the Clashes panel's list, from the page's own check, run headless ----------
 async function clashes(args) {
-  const o = { folder: null, hide: [], show: [], isolate: null, json: false, motions: false };
-  const folder = readArgs(args, "clashes", o, (k) => {
+  const o = { folder: null, hide: [], show: [], isolate: null, json: false, motions: false, pose: [] };
+  const folder = readArgs(args, "clashes", o, (k, v, val) => {
     if (k === "--json") { o.json = true; return true; }
     if (k === "--motions") { o.motions = true; return true; }
+    if (k === "--pose") { o.pose.push(val()); return true; }
     return false;
   });
+  for (const p of o.pose) if (!/^[^=]+=.+$/.test(p)) fail(`clashes: --pose is MOTION=VALUE, such as "Lid=-40", not "${p}"`);
+  if (o.pose.length && o.motions) fail("clashes: --motions steps each motion from where the build puts the parts, so it does not go with --pose");
   const q = { clashes: "" };
   if (o.motions) q.motions = "";
+  if (o.pose.length) q.pose = o.pose.join(";");
   if (o.isolate) q.isolate = o.isolate;
   if (o.hide.length) q.hide = o.hide.join(",");
   if (o.show.length) q.show = o.show.join(",");
@@ -632,6 +653,8 @@ async function clashes(args) {
   if (r.error) fail(`clashes: ${r.error}`);
   if (o.json) { console.log(JSON.stringify(list, null, 1)); process.exit(0); }
   const tol = `${list.tolerance_mm} mm`, check = list.pairs.filter((p) => p.status === "to check"), ok = list.pairs.filter((p) => p.status !== "to check");
+  const val = (j, v) => (j.kind === "slide" ? `${+v.toFixed(2)} mm` : `${+v.toFixed(1)}°`);
+  if (list.posed) console.log(`Posed by hand: ${list.posed.map((j) => `${j.motion}, ${j.joint} at ${val(j, j.value)}`).join("; ")}`);
   const line = (p) => `  ${p.names}: ${p.status === "expected" ? `expected (${p.why || "marked"}), ` : ""}${p.depth}`
     + (p.deepest_at ? `, deepest at x ${p.deepest_at[0].toFixed(2)}, y ${p.deepest_at[1].toFixed(2)}, z ${p.deepest_at[2].toFixed(2)}` : "");
   if (!list.pairs.length) console.log(`No parts showing overlap by more than ${tol}.`);
@@ -644,7 +667,8 @@ async function clashes(args) {
   const mo = list.motions;
   if (mo) {
     const mcheck = mo.contacts.filter((c) => c.status === "to check"), mok = mo.contacts.filter((c) => c.status !== "to check");
-    const mline = (c) => `  ${c.names} in ${c.motion} at ${c.at}: ${c.status === "expected" ? `expected (${c.why || "marked"}), ` : ""}${c.depth}`;
+    const mline = (c) => `  ${c.names} in ${c.motion}${c.joint ? `, ${c.joint}` : ""} at ${c.at}${c.joint ? ", through its limits" : ""}: `
+      + `${c.status === "expected" ? `expected (${c.why || "marked"}), ` : ""}${c.depth}`;
     if (!mo.contacts.length) console.log(`Through the motions: no pair meets that did not already overlap (steps of ${mo.step_deg}° and ${mo.step_mm} mm).`);
     else {
       console.log(`Through the motions: ${mcheck.length ? `${mcheck.length} contact${mcheck.length > 1 ? "s" : ""} to check` : "nothing to check"}`
@@ -652,6 +676,11 @@ async function clashes(args) {
       mcheck.forEach((c) => console.log(mline(c)));
       mok.forEach((c) => console.log(mline(c)));
     }
+    const lim = (list.joints || []).filter((j) => j.limits);
+    if (lim.length) {
+      console.log("Joints swept through their limits (min to max in viewer.json):");
+      lim.forEach((j) => console.log(`  ${j.motion}, ${j.joint}: ${val(j, j.limits[0])} to ${val(j, j.limits[1])}`));
+    } else console.log("No joint has limits in viewer.json, so none was swept beyond its motion.");
   } else if (o.motions) console.log("Through the motions: the model is not assembled, or Play is running, so the motions were not stepped.");
   process.exit(0);
 }

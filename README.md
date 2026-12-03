@@ -166,8 +166,9 @@ To show the agent a place on the model, click it, press C and paste.
   X-ray or wireframe.
 - [**Render**](docs/features.md#render): soft shadows and finished materials
   such as metal, glass and wood, under lights you set.
-- [**Play**](docs/features.md#play): the moving parts slide and turn, as
-  `viewer.json` sets them.
+- [**Play and pose**](docs/features.md#play-and-pose): the moving parts slide
+  and turn as `viewer.json` sets them, or you move each joint by hand, within
+  its limits, and see what it hits.
 - [**Plates**](docs/printing.md): the fewest plates for your printer, each
   with its time, filament and settings.
 - [**Filament library**](docs/filaments.md): the reels you own, and whether

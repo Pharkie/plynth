@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the six checks:
+Before a release, run the seven checks:
 
 ```sh
 node scripts/check-design.mjs
@@ -27,6 +27,7 @@ node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
 node scripts/check-motions.mjs
+node scripts/check-joints.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -43,6 +44,12 @@ slider that slides into a wall, and a pair that clash_ok allows, and checks
 that clashes through a motion finds each contact within a step of where plain
 geometry puts it, leaves the allowed and the already-overlapping pairs to
 their own lists, and leaves the parts where they were. It needs a browser.
+The joints check builds a door, keys, a knob and a flap whose limits go
+further than Play takes them, and checks that each joint is swept to both
+limits and no further, each contact within a step of plain geometry and
+named by its joint, that `plynth clashes` lists the limits, and that `--pose`
+poses a joint, clashes where it should and refuses a value past a limit, in
+`clashes` and in `shot`. It needs a browser too.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.

@@ -39,7 +39,7 @@ These change with the theme, so that text in them passes WCAG AA on a panel.
 |---|---|---|---|---|
 | `--accent` | `#2f6fe0` | `#4f8ff7` | What you act on | Pressed buttons, the focus ring, slider fills, the picked part's row |
 | `--on-accent` | `#ffffff` | `#0b1220` | | Text on the accent |
-| `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon; a plate's Check lines on the plate card |
+| `--warn` | `#a14a00` | `#ffb547` | Needs checking | The clash line and its icon; a plate's Check lines on the plate card; what a pose clashes with, in the motion bar |
 | `--warn-bg`, `--warn-line` | `#fff3e0`, `#f0b46b` | `#3a2c17`, `#8a5a1c` | | The clash line's fill and border |
 | `--measure` | `#b93a09` | `#ff9a5c` | A measured number | The readout's values, a clash's depth |
 | `--changed` | `#0c7a90` | `#4ccce6` | Changed by the last build | "Changed" and "New" in the note after a rebuild; "Redrawn" on an open drawing's bar |
@@ -264,7 +264,20 @@ nothing that stays open overlaps anything else that stays open:
   the card back. The page reads left to right and down: pick a plate in the
   list, look at it in the middle, open it at the bottom right.
 - **The bottom stack:** the note after a rebuild, the clash line, the explode
-  bar, the section bar, then the toolbar.
+  bar, the motion bar, the section bar, then the toolbar.
+
+**The motion bar** is Play's, as the explode bar is Explode's. Play opens
+it, and so does dragging a part a joint moves; Play stays pressed while it
+is open, and Play again, its × or Esc puts every part back and closes it.
+It reads left to right as the person works: "Motion" and a menu of the
+motions; a slider for each of that motion's joints, its name before it and
+its value after it in `--mono` and `--muted`, the slider running between
+the joint's limits; then what the pose clashes with, in `--warn` with the
+warning triangle, or "No clash" in `--muted`. While Play runs, the menu
+follows the motion running and its sliders move with it; touching one
+stops Play. Play's own controls, a pause and a scrubber when it has them,
+go in this bar after the menu, so choosing a motion to play and posing it
+by hand stay one place.
 
 **A drawing** picked in Drawings is the one thing that covers the window,
 the model and every panel, until it is closed: a sheet is read on its own,
@@ -374,7 +387,10 @@ maker's logo: those are their trademarks, and Plynth names the app in words.
   theirs and the explode leaves it alone until the parts are together again.
   A rebuild's reload keeps it the explode's.
 - Changed parts glow at full strength for two seconds, then fade over three.
-- Play runs the motions in `viewer.json` at their own timing.
+- Play runs the motions in `viewer.json` at their own timing, and the motion
+  bar's sliders move with it.
+- A part posed by hand, by a slider or a drag, follows the pointer at once,
+  with no easing: the hand is the animation.
 - **With reduced motion** set in the system, the camera and explode jump
   straight to where they are going, and no CSS transition runs. Play still
   plays, since the person pressed it, and the changed glow still fades,
@@ -425,7 +441,8 @@ takes a colour literal that cannot be a token, with the reason.
 
 The rest is checked by looking. Screenshot the page at 1600, 900, 600 and
 480 px wide, in light and dark, with the Browser, Clashes, Help, the readout
-and both bars open, then again with the Display menu open, then with
+and the bars open (the explode or motion bar, and the section bar), then with
+a part posed into a clash in the motion bar, then again with the Display menu open, then with
 Drawings open and a sheet open over it, fitted and zoomed in, then in Plates
 with a plate showing, a part picked on it and the project settings open,
 with Help open and without a slicer server behind the page, and read every

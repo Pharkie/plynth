@@ -224,6 +224,17 @@ input[type="number"] { font-family: var(--mono); }
 #s-where b { font-weight: 600; }
 #s-curved, #s-hint { color: var(--muted); }
 #secbar input { width: 78px; }
+/* the motion bar: which motion, a slider per joint with its value, and what the moved parts clash with */
+#jointbar { display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 14px; }
+#jointbar > .body { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+#jointbar .grp { display: flex; align-items: center; gap: 6px; }
+#jointbar select { max-width: 200px; }
+#j-joints { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+#j-joints input { width: 140px; }
+#j-joints .v { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 58px; text-align: right; }
+#j-said { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+#j-said.warn { color: var(--warn); }
+#j-said svg.i { width: 15px; height: 15px; flex: none; }
 
 /* a panel's summary: pinned under its title on a band of --panel-2, edge to edge, a rule under it, so it reads as the
    panel's total and never as a row of its list; and its foot: what the list is for (the printer), pinned, muted, over a
@@ -470,6 +481,7 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
+    <dt>Drag a moving part</dt><dd>move it on its joint, within its limits</dd>
     <dt>A drawing</dt><dd>scroll zooms, drag pans, 0 fits</dd>
     <dt>Esc</dt><dd>close the panel opened last</dd>
     <dt>Section</dt><dd>drag the arrow; Face, then click a face</dd>
@@ -498,6 +510,14 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
   <div class="body">
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
   <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="2" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">All</span></span>
+  </div>
+  <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+<div id="jointbar" class="panel" hidden>
+  <div class="body">
+  <span class="grp"><label for="j-pick">Motion</label><select id="j-pick"></select></span>
+  <span id="j-joints"></span>
+  <span id="j-said" role="status"></span>
   </div>
   <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
@@ -627,7 +647,7 @@ async function chooseFolder() {
 function applyOptions(o) {
   opts = o || {};
   document.title = opts.title ? `${NAME} · ${opts.title}` : NAME;   // "Plynth · Sofa console"
-  if (opts.play_hint) $("t-play").title = opts.play_hint;
+  if (opts.play_hint) playBtn.title = playTitle = opts.play_hint;
   $("t-plates").hidden = $("plates-sep").hidden = $("b-set").hidden = !(opts.prints || []).length;
   if ((opts.prints || []).length && !SHOT) setTimeout(countPlates, 0);    // Plates (4) on the toolbar, before it is opened
   drawingsFrom(opts);                                                       // Drawings (2), and the sheets to list
@@ -842,7 +862,8 @@ else ready.then(() => Promise.all([
     rec.color = m ? (m.userData.kind === "wood" ? "#d6a56e" : "#" + m.color.getHexString()) : null;
   }
   bounds = new THREE.Box3().setFromObject(model);
-  motion = mo.motions || []; floorZ = mo.floor_z ?? null;
+  motion = (mo.motions || []).filter((m) => m && Array.isArray(m.joints)); floorZ = mo.floor_z ?? null;
+  readRest();
   $("t-play").disabled = !motion.length;
   for (const r of roots) expanded.add(r.name);
   levelChoices();
@@ -900,8 +921,40 @@ function viewDir(v) {
 const STYLES = { shaded: "shaded", edges: "edges", hidden: "hidden", xray: "xray", wireframe: "wire" };
 // a motion in viewer.json by its label, either case, ready to pose: Play's own objects and timing
 function motionNamed(n) {
-  const m = motion.find((x) => String(x.label || "").toLowerCase() === n.toLowerCase());
-  return m && { ...m, objs: motionObjs(m), dur: m.frames[m.frames.length - 1][0] };
+  const i = motion.findIndex((x) => String(x.label || "").toLowerCase() === n.toLowerCase());
+  return i >= 0 && { ...restOf(i), dur: framesOf(motion[i]) ? framesOf(motion[i]).at(-1)[0] : 0 };
+}
+// --pose: joints set by hand, as the motion bar sets them: "Lid=-40", "Knob=-90,-0.5" (a value for each joint in turn) or
+// "Knob:Press=-0.5" (one joint by its name), several split by ";". Each stays within its slider's range, as on the screen
+function readPoses(spec) {                           // null when posed, else what is wrong
+  for (const one of spec.split(";").map((x) => x.trim()).filter(Boolean)) {
+    const eq = one.lastIndexOf("=");
+    if (eq < 1) return `--pose is MOTION=VALUE, such as "Lid=-40", not "${one}"`;
+    const name = one.slice(0, eq).trim(), vs = one.slice(eq + 1).split(",").map((x) => x.trim()), find = (n) => motion.findIndex((m) => String(m.label || "").toLowerCase() === n.toLowerCase());
+    let i = find(name), ks = null;
+    if (i < 0 && name.includes(":")) {
+      const c = name.lastIndexOf(":"); i = find(name.slice(0, c).trim());
+      if (i >= 0) {
+        const m = motion[i], jn = name.slice(c + 1).trim(), k = m.joints.findIndex((_, n) => jointName(m, n).toLowerCase() === jn.toLowerCase());
+        if (k < 0) return `${m.label} has no joint called "${jn}"; its joints are: ${m.joints.map((_, n) => jointName(m, n)).join(", ")}`;
+        ks = [k];
+      }
+    }
+    if (i < 0) return motion.length ? `no motion called "${name}"; the motions are: ${motion.map((m) => m.label).join(", ")}` : "viewer.json has no motions";
+    const m = motion[i]; ks = ks || m.joints.map((_, k) => k);
+    if (vs.length > ks.length) return `${m.label} has ${ks.length === 1 ? "one joint" : ks.length + " joints"} (${ks.map((k) => jointName(m, k)).join(", ")}): give a value for each, in turn`;
+    for (let n = 0; n < vs.length; n++) {
+      // as far as the motion bar's slider goes: the joint's limits, or as far as Play takes it where it has none
+      const k = ks[n], j = m.joints[k], x = /^(-?\d+(?:\.\d+)?)\s*(mm|°|deg)?$/i.exec(vs[n]), [lo, hi] = rangeOf(m, k);
+      if (!x) return `--pose: "${vs[n]}" is not a number of ${j.slide ? "mm" : "degrees"}`;
+      if (x[2] && /mm/i.test(x[2]) !== !!j.slide) return `--pose: ${m.label}'s ${jointName(m, k)} is ${j.slide ? "a slide, in mm" : "a turn, in degrees"}, not "${vs[n]}"`;
+      if (+x[1] < lo - 1e-9 || +x[1] > hi + 1e-9) return `${m.label}'s ${jointName(m, k)} goes from ${valText(j, lo)} to ${valText(j, hi)}, `
+        + (limitsOf(j) ? "its limits in viewer.json" : "as far as Play takes it, since viewer.json gives it no limits") + `: ${valText(j, +x[1])} is outside them`;
+      pose.vals[i][k] = +x[1];
+    }
+  }
+  applyPose();
+  return null;
 }
 const smooth = (k) => k * k * (3 - 2 * k);           // the ease Play and explode move with
 async function shotReady() {
@@ -915,6 +968,7 @@ async function shotReady() {
     isolated = r; isolate(r);
   }
   changed();
+  if (Q.has("pose")) { const e = readPoses(Q.get("pose")); if (e) return shotStatus(e); changed(); }
   if (Q.has("plate")) {                                // --plate NAME: one of the print plates, on its bed
     rep = await fetchPlates(false);
     const pl = PL.findPlate(rep.plates, Q.get("plate"));
@@ -924,7 +978,7 @@ async function shotReady() {
   if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
     const where = () => { const S = clashSet(); return JSON.stringify(S.bodies.map((r) => [r.name, ...S.box.get(r).min.toArray(), ...S.box.get(r).max.toArray()].map((v) => (typeof v === "number" ? Math.round(v * 1000) : v)))); };
     const before = where();
-    await (Q.has("motions") ? runMotionClashes() : runClashes());
+    await (Q.has("motions") ? runMotionClashes() : runClashes(Q.has("pose")));   // with --pose, the parts as posed
     const rep = clashReport();
     if (rep.motions) rep.motions.parts_back = where() === before;     // and every part is where it was
     send("clashes.json", JSON.stringify(rep));
@@ -1122,7 +1176,10 @@ function foldBrowser(on) {
 foldBtn.onclick = () => foldBrowser(!itemsEl.classList.contains("folded"));
 try { if (localStorage.getItem("plynth-browser-folded") === "1") foldBrowser(true); } catch {}
 function setOff(list) { for (const r of nodes.values()) r.obj.visible = !list.includes(r.name); }
-function changed() { renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow(); }
+function changed() {
+  renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow();
+  pose.S = null; if (posed()) poseCheck();          // what shows may have changed: the pose's clashes, from what shows now
+}
 
 // ---------- picking, isolate ----------
 let picked = null, isolated = null, preIso = null, isoArmed = false;   // armed: Isolate pressed, waiting for a pick
@@ -1945,12 +2002,20 @@ cv.addEventListener("pointerdown", (e) => {
       cv.setPointerCapture(e.pointerId); down = null;
     }
   }
+  pose.cand = null;                            // a part a joint moves: a drag poses it, a click still picks it
+  if (e.button === 0 && !drag && canPose()) {
+    const h = hitAt(e), at = h && motionAt(h.object.userData.rec);
+    if (at) pose.cand = { ...at, x: e.clientX, y: e.clientY, p: h.point.clone(), ray: ray.ray.clone() };
+  }
 });
 cv.addEventListener("pointermove", (e) => {
   if (drag) { setRay(e); sec.off = +(drag.off0 + axisParam(drag.p0) - drag.t0).toFixed(1); applySection(); return; }
+  if (pose.drag) { dragPose(e); return; }
+  if (pose.cand && e.buttons & 1 && Math.hypot(e.clientX - pose.cand.x, e.clientY - pose.cand.y) > 4) { startPoseDrag(e); return; }
   if (e.buttons) { tag.hidden = true; return; }
   if (facePicking) { faceHover(e); return; }
-  if (sec.on) { setRay(e); cv.style.cursor = ray.intersectObject(giz, true).length ? "grab" : ""; }
+  let onGiz = false;
+  if (sec.on) { setRay(e); onGiz = ray.intersectObject(giz, true).length > 0; cv.style.cursor = onGiz ? "grab" : ""; }
   if (measuring()) { tag.hidden = true; measureHover(e); return; }
   if (plating) {                               // on a plate: the part under the cursor, by name
     const x = partAt(e), p = x && plating.parts.find((q) => q.name === x);
@@ -1961,8 +2026,12 @@ cv.addEventListener("pointermove", (e) => {
   const h = hitAt(e), rec = h && h.object.userData.rec;
   tag.hidden = !rec;
   if (rec) { tag.textContent = recPath(rec); Object.assign(tag.style, TAG_AT, { left: e.clientX + "px", top: e.clientY + "px" }); }
+  cv.style.cursor = onGiz || (rec && canPose() && motionAt(rec)) ? "grab" : "";   // a part a joint moves can be dragged
 });
+cv.addEventListener("pointercancel", () => { if (pose.drag) endPoseDrag(); pose.cand = null; });
 cv.addEventListener("pointerup", (e) => {
+  if (pose.drag) { endPoseDrag(); down = null; return; }
+  pose.cand = null;
   if (drag) { drag = null; push(); return; }
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
   if (facePicking) { faceClick(e); return; }
@@ -1971,52 +2040,137 @@ cv.addEventListener("pointerup", (e) => {
 });
 cv.addEventListener("pointerleave", () => { tag.hidden = true; faceHov.clear(); });
 
-// ---------- play: viewer.json's motions, one after another ----------
-// each has joints (a slide along a direction, or a turn about an axis through a point) and frames [ms, a value per joint]
-const playBtn = $("t-play");
-let play = null;
+// ---------- play and pose: viewer.json's motions, played one after another, or posed by hand ----------
+// Each motion moves some parts through joints: a slide along a direction, or a turn about an axis through a point, in the
+// model's frame, each at a value in mm or degrees that is 0 where the build puts the parts. Play runs each motion's frames,
+// [ms, a value per joint]. The motion bar poses them by hand, a slider per joint, as far as its limits (viewer.json's min
+// and max) or, with none, as far as Play takes it; dragging a part a joint moves does the same. Every pose is worked out
+// from the parts as the build puts them (rest), so a motion on a part that another motion moves goes along with it
+const playBtn = $("t-play"), jbar = $("jointbar"), jPick = $("j-pick"), jJoints = $("j-joints"), jSaid = $("j-said");
+let play = null, rest = [], playTitle = playBtn.title;
+// vals: each motion's joint values, as posed by hand; shown: the motion in the bar; S: the clash check's bodies, read at
+// rest; touched: the motions moved since S was read; the live check's hits and the materials it tints
+const pose = { vals: [], shown: 0, S: null, touched: new Set(), hits: [], mats: new Set(), busy: false, again: false, cand: null, drag: null };
 function motionObjs(m) {
-  return m.nodes.map((n) => nodes.get(n)).filter(Boolean).map((r) => {
+  return (m.nodes || []).map((n) => nodes.get(n)).filter(Boolean).map((r) => {
     const o = r.obj; o.updateMatrixWorld(true);
     return { o, w0: o.matrixWorld.clone(), pinv: o.parent.matrixWorld.clone().invert(), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() };
   });
 }
+function readRest() {                          // once the model is loaded, before anything has moved it
+  rest = motion.map(motionObjs); pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.shown = 0;
+}
+const restOf = (i) => ({ ...motion[i], i, objs: rest[i] || [] });
+const framesOf = (m) => (Array.isArray(m.frames) && m.frames.length ? m.frames : null);
+const limitsOf = (j) => (Number.isFinite(j.min) && Number.isFinite(j.max) && j.min <= j.max ? [j.min, j.max] : null);
+function rangeOf(m, k) {                       // [lo, hi]: the joint's limits, or as far as Play takes it, and 0
+  const L = limitsOf(m.joints[k]); if (L) return L;
+  const v = (framesOf(m) || []).map((f) => +f[k + 1] || 0);
+  return [Math.min(0, ...v), Math.max(0, ...v)];
+}
+function jointName(m, k) {                     // its label in viewer.json, or Slide or Turn, numbered when a motion has two
+  const j = m.joints[k], same = (x) => !!x.slide === !!j.slide;
+  if (j.label) return String(j.label);
+  const kind = j.slide ? "Slide" : "Turn";
+  return m.joints.filter(same).length > 1 ? `${kind} ${m.joints.slice(0, k + 1).filter(same).length}` : kind;
+}
+const valText = (j, v) => (j.slide ? `${+v.toFixed(2)} mm` : `${+v.toFixed(1)}°`);
 function motionValues(m, t) {                  // each joint's value, a distance in mm or an angle in degrees, t ms into the motion
-  const F = m.frames; let i = 0;
+  const F = framesOf(m); if (!F) return m.joints.map(() => 0);
+  let i = 0;
   while (i < F.length - 2 && t > F[i + 1][0]) i++;
   const f0 = F[i], f1 = F[Math.min(i + 1, F.length - 1)];
   const k = f1[0] > f0[0] ? Math.min(1, Math.max(0, (t - f0[0]) / (f1[0] - f0[0]))) : 1, e = k * k * (3 - 2 * k);
   return m.joints.map((_, n) => f0[n + 1] + (f1[n + 1] - f0[n + 1]) * e);
 }
-function poseAt(m, t) {
-  const M = new THREE.Matrix4(), vals = motionValues(m, t);
-  m.joints.forEach((j, n) => {
-    const val = vals[n];
-    if (j.slide) {
-      const d = new THREE.Vector3(...j.slide).transformDirection(model.matrixWorld).multiplyScalar(val);
-      M.multiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z));
-    } else {
-      const ax = new THREE.Vector3(...j.turn).transformDirection(model.matrixWorld), at = model.localToWorld(new THREE.Vector3(...j.at));
-      M.multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z))
-        .multiply(new THREE.Matrix4().makeRotationAxis(ax, THREE.MathUtils.degToRad(val)))
-        .multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
-    }
-  });
+function jointMatrix(j, v) {                   // one joint at value v, in the world, as the model stands
+  if (j.slide) { const d = new THREE.Vector3(...j.slide).transformDirection(model.matrixWorld).multiplyScalar(v); return new THREE.Matrix4().makeTranslation(d.x, d.y, d.z); }
+  const ax = new THREE.Vector3(...j.turn).transformDirection(model.matrixWorld), at = model.localToWorld(new THREE.Vector3(...j.at));
+  return new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)
+    .multiply(new THREE.Matrix4().makeRotationAxis(ax, THREE.MathUtils.degToRad(v)))
+    .multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
+}
+function poseVals(m, vals) {                   // m's parts with its joints at these values; the first joint carries the rest, as a pan carries a tilt
+  const M = new THREE.Matrix4();
+  m.joints.forEach((j, n) => M.multiply(jointMatrix(j, vals[n] || 0)));
   for (const it of m.objs) { it.o.matrix.copy(it.pinv).multiply(M).multiply(it.w0); it.o.matrix.decompose(it.o.position, it.o.quaternion, it.o.scale); }
 }
+const poseAt = (m, t) => poseVals(m, motionValues(m, t));
 const unpose = (m) => { for (const it of m.objs) { it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); } };
-function stopPlay() {
+const restAll = () => motion.forEach((_, i) => unpose(restOf(i)));
+const posed = () => pose.vals.some((v) => v.some((x) => x));
+function applyPose() {                         // the parts as posed by hand, every other one where the build puts it
+  restAll();
+  motion.forEach((_, i) => { if (pose.vals[i].some((x) => x)) poseVals(restOf(i), pose.vals[i]); });
+  model.updateMatrixWorld(true);
+}
+// the motion bar: open while Play runs and while anything is posed. Play is pressed while it is open, and pressing it
+// again, Esc or the × puts the parts back and closes it
+function showBar(on) {
+  jbar.hidden = !on; playBtn.setAttribute("aria-pressed", on);
+  playBtn.title = on ? "Put the parts back and close the motion bar" : playTitle;
+  if (!on) return;
+  jPick.textContent = "";
+  motion.forEach((m, i) => jPick.add(new Option(m.label || `Motion ${i + 1}`, String(i))));
+  showJoint(pose.shown);
+}
+function showJoint(i) {                        // the motion's joints, a slider each
+  pose.shown = i; jPick.value = String(i); jJoints.textContent = "";
+  const m = motion[i];
+  m.joints.forEach((j, k) => {
+    const [lo, hi] = rangeOf(m, k), L = limitsOf(j), g = document.createElement("span"), lb = document.createElement("label");
+    const inp = document.createElement("input"), v = document.createElement("span");
+    g.className = "grp"; inp.type = "range"; inp.id = "j-" + k; lb.htmlFor = inp.id; lb.textContent = jointName(m, k);
+    inp.min = lo; inp.max = hi; inp.step = j.slide ? 0.05 : 0.5; inp.value = pose.vals[i][k]; inp.disabled = hi <= lo;
+    inp.title = hi <= lo ? "No range to move in: give the joint min and max in viewer.json"
+      : `${valText(j, lo)} to ${valText(j, hi)}, ` + (L ? "its limits in viewer.json" : "as far as Play takes it: viewer.json gives it no limits");
+    v.className = "v"; v.id = "j-v" + k; v.textContent = valText(j, pose.vals[i][k]);
+    inp.oninput = () => setJoint(i, k, +inp.value);
+    inp.onchange = poseSettled;
+    g.append(lb, inp, v); jJoints.append(g);
+  });
+  poseSaid();
+}
+function setSliders(i, vals) {                 // the bar's sliders, when they show that motion
+  if (i !== pose.shown || jbar.hidden) return;
+  vals.forEach((x, k) => { const inp = $("j-" + k), v = $("j-v" + k); if (inp) inp.value = x; if (v) v.textContent = valText(motion[i].joints[k], x); });
+}
+function setJoint(i, k, v) {                   // one joint by hand, kept within its range
+  if (play) stopPlay();
+  const [lo, hi] = rangeOf(motion[i], k);
+  pose.vals[i][k] = Math.min(hi, Math.max(lo, v)); pose.touched.add(i);
+  applyPose(); setSliders(i, pose.vals[i]);
+  if (sec.on) applySection();
+  poseCheck();
+}
+jPick.onchange = () => { if (play) stopPlay(); showJoint(+jPick.value); };
+function poseSettled() {                       // the parts have stopped: forget measure's cached places, as explode does
+  edgeCache.clear(); for (const s of solids) s.userData.face = null;
+  if (spot) { spot = null; drawSpot(); showProps(); }
+  if (rendering) fitShadow();
+}
+function closePose() {                         // every part back where the build puts it, and the bar closed
+  play = null; pose.cand = pose.drag = null;
+  const was = posed();
+  pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); pose.S = null;
+  restAll(); model.updateMatrixWorld(true); poseTint([]);
+  showBar(false);
+  if (was) { poseSettled(); if (sec.on) applySection(); }
+}
+function stopPlay() {                          // the run ends: the parts go back, and the bar stays
   if (!play) return;
-  for (const m of play.list) unpose(m);
-  play = null; playBtn.setAttribute("aria-pressed", "false");
+  play = null; restAll(); model.updateMatrixWorld(true);
+  setSliders(pose.shown, pose.vals[pose.shown]);
 }
 function startPlay() {
-  const list = motion.map((m) => ({ ...m, objs: motionObjs(m), dur: m.frames[m.frames.length - 1][0] })).filter((m) => m.objs.length);
+  pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); poseTint([]); restAll();
+  const list = motion.map((m, i) => ({ ...restOf(i), dur: framesOf(m) ? framesOf(m).at(-1)[0] : 0 })).filter((m) => m.objs.length && framesOf(m));
   let t = 0; for (const m of list) { m.t0 = t; t += m.dur + 250; }
-  play = { list, start: performance.now(), total: t }; playBtn.setAttribute("aria-pressed", "true");
+  play = { list, start: performance.now(), total: t };
+  showBar(true);
 }
 playBtn.onclick = () => {
-  if (play) { stopPlay(); return; }
+  if (!jbar.hidden) { closePose(); return; }
   if (measuring()) measureOn(false);
   if (ex.on || ex.cur) { setExplode(false, true, startPlay); push(); return; }   // the motions are for the assembled model
   startPlay();
@@ -2025,8 +2179,123 @@ function tickPlay(now) {
   const t = now - play.start;
   // a motion takes hold only once it starts, so a part in two motions is not held at rest by the later one
   for (const m of play.list) if (t >= m.t0) poseAt(m, Math.min(m.dur, t - m.t0));
+  const cur = play.list.findLast((m) => t >= m.t0);   // the bar shows the motion running, its sliders moving with it
+  if (cur) { if (cur.i !== pose.shown) showJoint(cur.i); setSliders(cur.i, motionValues(cur, Math.min(cur.dur, t - cur.t0))); }
   if (t > play.total) stopPlay();
 }
+// the live clash check while posed: each body the posed motions move against every body showing, by the Clashes panel's
+// own test, one check at a time; a change while one runs asks for another when it ends. Pairs clash_ok allows, and pairs
+// marked as expected, are left out, as the panel leaves them out of its count
+async function poseCheck() {
+  if (pose.busy) { pose.again = true; return; }
+  pose.busy = true;
+  try {
+    do {
+      pose.again = false;
+      if (jbar.hidden || play || !posed()) { poseTint([]); break; }
+      if (!pose.S) { restAll(); model.updateMatrixWorld(true); pose.S = clashSet(); applyPose(); pose.touched = new Set(pose.vals.flatMap((v, i) => (v.some((x) => x) ? [i] : []))); }
+      const S = pose.S, under = (i) => { const keep = new Set((motion[i].nodes || []).map((n) => nodes.get(n)).filter(Boolean));
+        return S.bodies.filter((r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; }); };
+      for (const i of pose.touched) for (const r of under(i)) S.set(r);   // as they stand now, or back at rest
+      const moving = [...new Set(pose.vals.flatMap((v, i) => (v.some((x) => x) ? under(i) : [])))], mv = new Set(moving), hits = [];
+      let t0 = performance.now();
+      for (const A of moving) for (const B of S.bodies) {
+        if (A === B || (mv.has(B) && S.bodies.indexOf(B) < S.bodies.indexOf(A)) || !S.box.has(A) || !S.box.has(B)) continue;
+        if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
+        const c = clashOf(S, A, B); if (c && !expected(c)) hits.push(c);
+      }
+      if (!pose.again) poseTint(jbar.hidden || play || !posed() ? [] : hits);
+    } while (pose.again);
+  } finally { pose.busy = false; }
+}
+function poseTint(hits) {                      // the parts of each pair that clashes in the pose, in the clash amber
+  pose.hits = hits;
+  const old = [...pose.mats]; pose.mats.clear();
+  for (const c of hits) for (const r of [c.a, c.b]) for (const m of solids) if (m.userData.rec === r) pose.mats.add(m.material);
+  for (const m of old) if (!pose.mats.has(m)) m.emissive.setHex(restTint(m));
+  for (const m of pose.mats) m.emissive.setHex(CLASH_TINT);
+  if (picked) highlight(picked, true);
+  poseSaid();
+}
+function poseSaid() {                          // in the bar: what the pose clashes with, or that it clashes with nothing
+  jSaid.textContent = ""; jSaid.className = ""; jSaid.title = "";
+  if (jbar.hidden || play || !posed()) return;
+  const h = pose.hits, t = document.createElement("span");
+  if (!h.length) { t.textContent = "No clash"; jSaid.title = `Nothing the moved parts reach overlaps by more than ${CLASH_TOL} mm`; jSaid.append(t); return; }
+  jSaid.className = "warn"; jSaid.innerHTML = WARN_ICON;
+  t.textContent = h.length === 1 ? `${label(h[0].a)} × ${label(h[0].b)}` : `${h.length} clashes`;
+  jSaid.append(t); jSaid.title = h.map((c) => `${pairName(c)}: ${clashDepth(c)}`).join("\n");
+}
+// ---------- drag a part a joint moves: the joint follows the pointer, within its range ----------
+// A slide follows the pointer along its line, from where it was grabbed; a turn follows the pointer round its axis, in the
+// plane through the grabbed point, or, with that plane edge on to the view, along the way the point moves on the screen.
+// In a motion of two joints, the one whose movement on the screen is nearest the drag's first few pixels takes the drag
+const canPose = () => rest.length && !plating && !ex.cur && !ex.anim && !measuring() && !facePicking;
+function motionAt(rec) {                       // the motion that moves rec, the one nearest it in the tree: {i, it}
+  for (let x = rec; x; x = x.parent) for (let i = motion.length - 1; i >= 0; i--) {
+    const it = (rest[i] || []).find((o) => o.o === x.obj);
+    if (it && motion[i].joints.some((_, k) => { const [lo, hi] = rangeOf(motion[i], k); return hi > lo; })) return { i, it };
+  }
+  return null;
+}
+function screenOf(p) {                         // a world point on the canvas, in px
+  const r = cv.getBoundingClientRect(), q = p.clone().project(cam);
+  return new THREE.Vector2(((q.x + 1) / 2) * r.width, ((1 - q.y) / 2) * r.height);
+}
+function startPoseDrag(e) {
+  const c = pose.cand; pose.cand = null;
+  if (play) stopPlay();
+  if (jbar.hidden) showBar(true);
+  if (pose.shown !== c.i) showJoint(c.i);
+  const m = restOf(c.i), vals = pose.vals[c.i], mv = new THREE.Vector2(e.clientX - c.x, e.clientY - c.y), p0 = screenOf(c.p);
+  let best = null;
+  m.joints.forEach((j, k) => {
+    const [lo, hi] = rangeOf(m, k); if (hi <= lo) return;
+    // the world as the joints before this one have it: the parent's own pose, then each joint before it
+    const pre = c.it.o.parent.matrixWorld.clone().multiply(c.it.pinv);
+    for (let n = 0; n < k; n++) pre.multiply(jointMatrix(m.joints[n], vals[n]));
+    const step = j.slide ? 0.1 : 0.5, move = pre.clone().multiply(jointMatrix(j, step)).multiply(pre.clone().invert());
+    const s = screenOf(c.p.clone().applyMatrix4(move)).sub(p0).divideScalar(step);   // px for each mm or degree
+    const score = s.length() > 1e-6 ? Math.abs(s.dot(mv)) / (s.length() * (mv.length() || 1)) : -1;
+    if (score >= 0 && (!best || score > best.score)) best = { k, j, s, pre, score };
+  });
+  if (!best) return;
+  const { k, j, s, pre } = best, d = { i: c.i, k, v0: vals[k], x: c.x, y: c.y, s, mode: "screen" };
+  const rot = new THREE.Matrix4().extractRotation(pre), d0 = c.ray.direction;
+  if (j.slide) {                               // along its line, as the section arrow is dragged
+    d.a = new THREE.Vector3(...j.slide).transformDirection(model.matrixWorld).applyMatrix4(rot).normalize(); d.p = c.p.clone();
+    const b = d.a.dot(d0);
+    if (1 - b * b > 0.02) { d.mode = "line"; d.t0 = lineParam(d.a, d.p, c.ray); }
+  } else {                                     // round its axis, in the plane through the grabbed point
+    const A = new THREE.Vector3(...j.turn).transformDirection(model.matrixWorld).applyMatrix4(rot).normalize();
+    const C = model.localToWorld(new THREE.Vector3(...j.at)).applyMatrix4(pre);
+    const Cp = C.clone().addScaledVector(A, c.p.clone().sub(C).dot(A)), r0 = c.p.clone().sub(Cp);
+    if (Math.abs(A.dot(d0)) > 0.2 && s.length() * 57.3 > 12) Object.assign(d, { mode: "plane", A, Cp, r0, p: c.p.clone(), last: 0, total: 0 });
+  }
+  pose.drag = d; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; tag.hidden = true;
+  dragPose(e);
+}
+function lineParam(a, p, r) {                  // how far along the line through p, direction a, the ray passes closest
+  const o = r.origin, d = r.direction, w0 = p.clone().sub(o), b = a.dot(d), den = 1 - b * b;
+  return den < 1e-6 ? 0 : (b * d.dot(w0) - a.dot(w0)) / den;
+}
+function dragPose(e) {
+  const d = pose.drag, j = motion[d.i].joints[d.k];
+  let v = d.v0;
+  if (d.mode === "line") { setRay(e); v = d.v0 + lineParam(d.a, d.p, ray.ray) - d.t0; }
+  else if (d.mode === "plane") {
+    setRay(e);
+    const den = ray.ray.direction.dot(d.A);
+    if (Math.abs(den) > 1e-6) {
+      const q = ray.ray.origin.clone().addScaledVector(ray.ray.direction, d.p.clone().sub(ray.ray.origin).dot(d.A) / den).sub(d.Cp);
+      const ang = THREE.MathUtils.radToDeg(Math.atan2(d.A.dot(d.r0.clone().cross(q)), d.r0.dot(q)));
+      let step = ang - d.last; step -= 360 * Math.round(step / 360); d.total += step; d.last = ang;   // unwrapped, so it can turn past half a turn
+    }
+    v = d.v0 + d.total;
+  } else v = d.v0 + (d.s.x * (e.clientX - d.x) + d.s.y * (e.clientY - d.y)) / d.s.lengthSq();
+  setJoint(d.i, d.k, v);
+}
+function endPoseDrag() { pose.drag = null; cv.style.cursor = "grab"; poseSettled(); }
 
 // ---------- explode, by tree level: each level spreads its children about their parent's centre ----------
 // a child at d from its parent's centre moves k·d, so a sub-assembly opens up inside its own exploded position;
@@ -2109,7 +2378,7 @@ function settled() {                  // the parts have stopped: refit the groun
 }
 const exTime = (animate) => (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 650 : 0);
 function setExplode(on, animate = true, done = null) {
-  if (play) stopPlay();
+  if (play || !jbar.hidden) closePose();
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }   // the picks would be left behind
   if (on && !ex.cur && !ex.glide) ex.base = explodeBase();
   ex.on = on; exBtn.setAttribute("aria-pressed", on); exbar.hidden = !on;
@@ -2141,7 +2410,7 @@ function glideTo(to, D, done = null, look = follow) {
     if (done) done();
     return;
   }
-  if (play) stopPlay();
+  if (play || !jbar.hidden) closePose();
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
   const t0 = performance.now();
   ex.glide = true;
@@ -2438,12 +2707,13 @@ async function builtStamp() {
 }
 if (!SHOT) ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
 setInterval(async () => {
-  if (builtAt === undefined || drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
+  if (builtAt === undefined || drag || pose.drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
   const t = await builtStamp();
   if (!t || t === builtAt) return;
   try {
     sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
       plates: !platePanel.hidden, expanded: [...expanded],
+      pose: !jbar.hidden && !play && { shown: motion[pose.shown] && motion[pose.shown].label, vals: motion.map((m, i) => [m.label, pose.vals[i]]) },
       drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
   } catch {}
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
@@ -2459,6 +2729,12 @@ function restoreAfterRebuild() {
   if (k.rendering) setRender(true);
   setOrtho(!!k.ortho);
   renderTree();
+  if (k.pose && !ex.on) {                       // the motion bar, and the pose: by each motion's label, within its range now
+    const by = new Map(k.pose.vals || []);
+    motion.forEach((m, i) => { const v = by.get(m.label); if (v) m.joints.forEach((_, n) => { const [lo, hi] = rangeOf(m, n); pose.vals[i][n] = Math.min(hi, Math.max(lo, +v[n] || 0)); }); });
+    pose.shown = Math.max(0, motion.findIndex((m) => m.label === k.pose.shown));
+    applyPose(); showBar(true); poseCheck();
+  }
   if (k.plates || k.plate) { reopen = { id: k.plate, part: k.part }; showPlates(true); }
   if (k.drawings) showDrawings(true);
   const d = k.sheet && sheets.find((x) => x.file === k.sheet.file);
@@ -2476,7 +2752,7 @@ const clashPanel = $("clashPanel"), clashNote = $("clashNote");
 const clash = { pairs: null, motions: null, mats: new Set(), iso: -1, running: null, mrunning: null };
 const CLASH_TINT = mark("--warn-mark", 0.4);       // clashing parts, in the warning amber
 const WARN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>';
-const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
+const restTint = (m) => (clash.mats.has(m) || pose.mats.has(m) ? CLASH_TINT : 0);
 function bodyTris(rec) {                       // 9 numbers a triangle, in world mm as assembled
   const ms = solids.filter((m) => m.userData.rec === rec), v = new THREE.Vector3();
   let n = 0; for (const m of ms) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
@@ -2637,9 +2913,13 @@ function clashOf(S, A, B) {                    // {a, b, depth, at, inside?, jso
   const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
   return d.d > CLASH_TOL ? { a: A, b: B, depth: d.d, at: d.p, inside: true, json } : null;
 }
-async function findClashes() {                 // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
+// The parts where the build puts them, whatever the motion bar has posed: the pose has its own check, in the bar. As posed
+// only for plynth clashes --pose
+async function findClashes(asPosed = false) {  // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
   await yieldNow();                            // let the page draw first
+  if (!asPosed) { restAll(); model.updateMatrixWorld(true); }
   const S = clashSet(), out = []; let t0 = performance.now();
+  if (!asPosed) applyPose();                   // read at rest, in this one task, so the pose is never drawn away
   for (let i = 0; i < S.bodies.length; i++) for (let j = i + 1; j < S.bodies.length; j++) {
     if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
     const c = clashOf(S, S.bodies[i], S.bodies[j]); if (c) out.push(c);
@@ -2668,9 +2948,9 @@ async function setMarked(c, on) {
   showClashes(true);
 }
 function setClashTint(on) {
-  for (const m of clash.mats) m.emissive.setHex(0);
-  clash.mats.clear();
+  const old = [...clash.mats]; clash.mats.clear();
   if (on) for (const c of toCheck()) for (const r of [c.a, c.b]) for (const m of solids) if (m.userData.rec === r) clash.mats.add(m.material);
+  for (const m of old) m.emissive.setHex(restTint(m));      // a part the motion bar's pose tints keeps its tint
   markClash();
   for (const m of clash.mats) m.emissive.setHex(CLASH_TINT);
   if (picked) highlight(picked, true);
@@ -2715,8 +2995,9 @@ function showClashes(on) {
   // overlapping where the model stands
   const mrow = (c) => {
     const r = document.createElement("div"), n = document.createElement("span"), d = document.createElement("span");
-    r.className = "crow mrow" + (expected(c) ? " ok" : ""); n.textContent = pairName(c); d.textContent = `${c.motion} at ${c.text}`;
-    r.title = `${c.a.name} meets ${c.b.name} in ${c.motion} at ${c.text}, ${clashDepth(c)}` + (c.json ? ". viewer.json's clash_ok allows it" : isMarked(c) ? ". Marked as expected in this browser" : "");
+    r.className = "crow mrow" + (expected(c) ? " ok" : ""); n.textContent = pairName(c); d.textContent = contactAt(c);
+    r.title = `${c.a.name} meets ${c.b.name} in ${contactAt(c)}` + (c.joint ? `, swept through its limits, ${c.lim}` : "")
+      + `, ${clashDepth(c)}` + (c.json ? ". viewer.json's clash_ok allows it" : isMarked(c) ? ". Marked as expected in this browser" : "");
     r.append(n, d); body.append(r);
   };
   if (mcheck.length && section(body, { key: "clash-motion", title: "In motion", count: mcheck.length, open: true, redo, tip: "Pairs that meet partway through a motion, each at the first step they do" })) mcheck.forEach(mrow);
@@ -2726,6 +3007,8 @@ function showClashes(on) {
 }
 // the list as plynth clashes gives an agent: each pair, how deep and where, in the model's mm, and whether it is to check
 // or expected; in a fresh headless browser nothing is marked, so expected is viewer.json's clash_ok
+// where a motion's contact is: "Lid at -72°", or for a joint swept through its limits "Knob, Press at -0.5 mm"
+const contactAt = (c) => (c.joint ? `${c.motion}, ${c.joint} at ${c.text}` : `${c.motion} at ${c.text}`);
 const clashDepth = (c) => (c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing");
 function clashReport() {
   const cent = (v) => Math.round(v * 100) / 100, check = toCheck(), ok = clash.pairs.filter(expected);
@@ -2734,8 +3017,13 @@ function clashReport() {
     depth: clashDepth(c), depth_mm: cent(c.depth), deepest_at: c.at ? model.worldToLocal(new THREE.Vector3(...c.at)).toArray().map(cent) : null });
   const mo = clash.motions, mone = (c) => ({ motion: c.motion, a: c.a.name, b: c.b.name, names: pairName(c), status: expected(c) ? "expected" : "to check",
     ...(c.json ? { why: "viewer.json clash_ok" } : isMarked(c) ? { why: "marked as expected in this browser" } : {}),
-    at: c.text, values: c.vals.map(cent), time_ms: Math.round(c.t), depth: clashDepth(c), depth_mm: cent(c.depth) });
-  return { tolerance_mm: CLASH_TOL, to_check: check.length, expected: ok.length, pairs: [...check, ...ok].map(one),
+    ...(c.joint ? { joint: c.joint, limits: c.limits } : {}),
+    at: c.text, values: c.vals.map(cent), time_ms: c.t === null ? null : Math.round(c.t), depth: clashDepth(c), depth_mm: cent(c.depth) });
+  // every joint, with its limits from viewer.json or null, and what the motion bar has posed by hand, if anything
+  const joints = motion.flatMap((m, i) => m.joints.map((j, k) => ({ motion: m.label || "Motion", joint: jointName(m, k), kind: j.slide ? "slide" : "turn",
+    unit: j.slide ? "mm" : "deg", limits: limitsOf(j), range: rangeOf(m, k), value: pose.vals[i][k] })));
+  return { tolerance_mm: CLASH_TOL, to_check: check.length, expected: ok.length, pairs: [...check, ...ok].map(one), joints,
+    ...(posed() ? { posed: joints.filter((j) => j.value) } : {}),
     ...(mo ? { motions: { step_deg: STEP_TURN, step_mm: STEP_SLIDE, to_check: motionCheck().length, expected: mo.filter(expected).length,
       contacts: [...mo.filter((c) => !expected(c)), ...mo.filter(expected)].map(mone) } } : {}) };
 }
@@ -2753,12 +3041,12 @@ function isolatePair(i) {
 // so only the rest are tested, and a pair that already clashes standing is left to the standing list. The first step at
 // which a pair clashes is reported with the joints' values then, so the contact is known to within one step. Each step
 // is one degree of a turn or a quarter of a millimetre of a slide, whichever joint travels furthest in it (the motion's
-// ease runs up to 1.5 times faster than its average, so steps are taken at that rate). A joint with limits, when viewer.json
-// has them, is one more sweep of the same kind: a list of steps, each a pose and the value to name it by
+// ease runs up to 1.5 times faster than its average, so steps are taken at that rate). Then each joint with limits is
+// swept on its own, the motion's other joints where the build puts them: from 0 to its max, then from 0 to its min, so a
+// contact Play never reaches, but a hand can, is found too. A pair already met in the motion is not reported again
 const STEP_TURN = 1, STEP_SLIDE = 0.25;       // degrees, mm
-const motionStep = { turn: STEP_TURN, slide: STEP_SLIDE };
 function motionSweep(m) {                      // {label, steps: [{t, vals}]}, in time order, held stretches left out
-  const F = m.frames, steps = [];
+  const F = framesOf(m) || [], steps = [];
   for (let i = 0; i + 1 < F.length; i++) {
     const f0 = F[i], f1 = F[i + 1];
     const n = Math.ceil(Math.max(0, ...m.joints.map((j, k) => (1.5 * Math.abs(f1[k + 1] - f0[k + 1])) / (j.slide ? STEP_SLIDE : STEP_TURN))));
@@ -2766,35 +3054,58 @@ function motionSweep(m) {                      // {label, steps: [{t, vals}]}, i
   }
   return { label: m.label || "Motion", steps };
 }
-const valueText = (m, vals) => vals.map((v, k) => (m.joints[k].slide ? `${+v.toFixed(2)} mm` : `${+v.toFixed(1)}°`)).join(" and ");
-async function findMotionClashes(standing) {   // [{motion, a, b, at, depth, vals, text, json}]: the first contact of each pair, in each motion
+function jointSweeps(m) {                      // [{label, joint, steps: [{vals}]}]: each joint with limits, through them
+  return m.joints.flatMap((j, k) => {
+    const L = limitsOf(j); if (!L) return [];
+    const step = j.slide ? STEP_SLIDE : STEP_TURN, from = Math.min(L[1], Math.max(L[0], 0)), steps = [];
+    const at = (v) => { const vals = m.joints.map(() => 0); vals[k] = v; return { vals }; };
+    if (from !== 0) steps.push(at(from));      // the build puts it outside its limits: from the nearer one
+    for (const end of [L[1], L[0]]) {
+      const n = Math.ceil(Math.abs(end - from) / step - 1e-9);
+      for (let s = 1; s <= n; s++) steps.push(at(from + ((end - from) * s) / n));
+    }
+    return [{ label: m.label || "Motion", joint: k, steps }];
+  });
+}
+const valueText = (m, vals) => vals.map((v, k) => valText(m.joints[k], v)).join(" and ");
+async function findMotionClashes(standing) {   // [{motion, a, b, at, depth, vals, text, json, joint?}]: the first contact of each pair, in each motion
   if (play || ex.cur) return null;             // the motions are for the assembled model, and nothing else is moving it
   await yieldNow();
-  const S = clashSet(), rest = new Set(standing.map((c) => [c.a.name, c.b.name].sort().join("\n"))), out = [];
-  let t0 = performance.now();
-  for (const mo of motion) {
-    const m = { ...mo, objs: motionObjs(mo) }; if (!m.objs.length) continue;
+  restAll(); model.updateMatrixWorld(true);
+  const S = clashSet(), rest0 = new Set(standing.map((c) => [c.a.name, c.b.name].sort().join("\n"))), out = [];
+  applyPose();                                 // read at rest; between steps the parts show as the person posed them
+  let t0 = performance.now(), atRest = false;
+  for (let i = 0; i < motion.length; i++) {
+    const m = restOf(i); if (!m.objs.length) continue;
     const keep = new Set(m.nodes.map((n) => nodes.get(n)).filter(Boolean));
     const moves = (r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; };
-    const mine = S.bodies.filter(moves), done = new Set(), sweep = motionSweep(m);
-    for (const st of sweep.steps) {
-      if (play || ex.cur) { unpose(m); return null; }
-      poseAt(m, st.t); model.updateMatrixWorld(true);
+    const mine = S.bodies.filter(moves), done = new Set();
+    for (const sweep of [motionSweep(m), ...jointSweeps(m)]) for (const st of sweep.steps) {
+      if (play || ex.cur) { applyPose(); return null; }
+      if (!atRest) { restAll(); atRest = true; }
+      poseVals(m, st.vals); model.updateMatrixWorld(true);
       for (const r of mine) S.set(r);
       for (const A of mine) for (const B of S.bodies) {
         if (A === B || (moves(B) && S.bodies.indexOf(B) < S.bodies.indexOf(A))) continue;
         const key = [A.name, B.name].sort().join("\n");
-        if (rest.has(key) || done.has(key) || !S.box.has(A) || !S.box.has(B)) continue;
+        if (rest0.has(key) || done.has(key) || !S.box.has(A) || !S.box.has(B)) continue;
         const c = clashOf(S, A, B);
-        if (c) { done.add(key); out.push({ ...c, motion: sweep.label, vals: st.vals, t: st.t, text: valueText(m, st.vals) }); }
+        if (c) {
+          done.add(key);
+          const k = sweep.joint;
+          out.push({ ...c, motion: sweep.label, vals: st.vals, t: st.t ?? null,
+            ...(k === undefined ? { text: valueText(m, st.vals) } : { joint: jointName(m, k), limits: limitsOf(m.joints[k]),
+              lim: limitsOf(m.joints[k]).map((v) => valText(m.joints[k], v)).join(" to "), text: valText(m.joints[k], st.vals[k]) }) });
+        }
       }
-      if (performance.now() - t0 > 30) {      // draw the parts where they stand, not where the step has put them
-        unpose(m); model.updateMatrixWorld(true); await yieldNow(); t0 = performance.now();
+      if (performance.now() - t0 > 30) {      // draw the parts as the person has them, not where the step has put them
+        applyPose(); atRest = false; await yieldNow(); t0 = performance.now();
       }
     }
-    unpose(m); model.updateMatrixWorld(true);
+    restAll(); atRest = true; model.updateMatrixWorld(true);
     for (const r of mine) S.set(r);
   }
+  applyPose();
   return out;
 }
 const clashMark = new THREE.Group(); scene.add(clashMark);
@@ -2803,8 +3114,8 @@ function markClash() {                         // a dot where the isolated pair 
   const c = clash.iso >= 0 && clash.pairs && clash.pairs[clash.iso];
   if (c && c.at && !ex.cur) clashMark.add(entityObj({ type: "vertex", p: new THREE.Vector3(...c.at) }, mark("--warn-mark")));
 }
-async function runClashes() {                  // one check at a time; later callers wait for the one running
-  if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
+async function runClashes(asPosed = false) {   // one check at a time; later callers wait for the one running
+  if (!clash.running) clash.running = findClashes(asPosed).then((p) => { clash.pairs = p; clash.running = null; return p; });
   return clash.running;
 }
 async function runMotionClashes() {            // the motions' contacts, after the standing check; null when something else is moving the parts
@@ -2821,7 +3132,7 @@ function clashPill() {
   const b = document.createElement("b");
   b.textContent = !list.length ? "No clashes to check" : list.length === 1 ? "1 clash to check" : `${list.length} clashes to check`;
   clashNote.innerHTML = list.length ? WARN_ICON : ""; clashNote.append(b);
-  clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b) + (c.motion ? ` (${c.motion} at ${c.text})` : "")).join(", ") : "");
+  clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b) + (c.motion ? ` (${contactAt(c)})` : "")).join(", ") : "");
 }
 async function toggleClashes() {
   if (!clashPanel.hidden) { showClashes(false); return; }
@@ -2930,7 +3241,7 @@ async function showPlate(pl, { frame = true } = {}) {
   if (pl && !plating) {                        // from the assembly: put its tools away and keep its view
     plateBack = { pos: camera.position.clone(), target: controls.target.clone() };
     if (measuring()) measureOn(false); if (picked) pick(picked); if (sec.on) { sec.on = false; applySection(); }
-    if (ex.on || ex.cur) setExplode(false, false); stopPlay(); if (!clashPanel.hidden) showClashes(false);
+    if (ex.on || ex.cur) setExplode(false, false); closePose(); if (!clashPanel.hidden) showClashes(false);
     $("changes").hidden = true;
     if (isoArmed) { isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); }   // no pick to wait for on a plate
   }
@@ -3721,6 +4032,7 @@ const CLOSE = new Map([
   [sheetEl, closeSheet],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
+  [jbar, closePose],
   [helpPop, () => showHelp(false)],
   [dispPop, closePops],
   [$("changes"), () => { $("changes").hidden = true; }],
