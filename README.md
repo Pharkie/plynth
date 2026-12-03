@@ -21,13 +21,12 @@ conversation, live. Below, the agent is Claude in its desktop app.
 ![An AI agent's chat on the left, Plynth on the right: here Claude, in the Claude desktop app](docs/claude-sidebar.jpg)
 
 I stopped modelling parts by hand in CAD. An AI coding agent now models them
-for me in [build123d](https://github.com/gumyr/build123d), from my caliper
-readings, measurements and photos, and that works well. What I needed next
-was a way to look at what it built: turn it over, hide parts, cut through it,
-measure it, watch the moving parts move, and see it change every time the
-agent rebuilds. Plynth is that viewer. It is built for working alongside an
-agent, and offered as an alternative to the viewers in
-[How Plynth compares](docs/comparison.md).
+for me as code in [build123d](https://github.com/gumyr/build123d), from my
+caliper readings, measurements and photos, and the model lives in git like
+the rest of my code. What I needed next was a way to look at what it built:
+turn it over, hide parts, cut through it, measure it, watch the moving parts
+move, and see it change every time the agent rebuilds. Plynth is that viewer,
+built for working alongside an agent.
 
 ## Talk it into shape
 
@@ -48,6 +47,39 @@ pane. Any other agent works the same way: run `npx plynth ./out` and keep the
 page open beside its chat, in any browser.
 
 ![The example model in Plynth](docs/screenshot.jpg)
+
+## AI-native and code-native
+
+In a CAD app such as Fusion, SolidWorks or SolidCraft, the design lives in the
+app's own file. Agents can work in some of them now: SolidCraft, an
+open-source CAD app, has an MCP server so an agent can model in it while you
+watch, and Fusion can be driven the same way. The agent then works the app
+through its commands.
+
+Plynth is built for keeping the model in code. That makes it AI-native: your
+agent writes the model the way it writes any code, which is the kind of work
+agents tend to do best. And it makes it code-native: the model is text in
+your repository, and git keeps its history like any other code's.
+
+- **Every change is a diff.** You can see what the agent changed, undo one
+  change and keep the rest, or try an idea on a branch. To git, a CAD app's
+  file is binary: it can say the file changed, never what changed.
+- **The reasons sit beside the numbers.** Dimensions can live as named values
+  in one file, each with a note saying where it came from: a caliper reading, a
+  datasheet, a photo.
+- **The model can check itself.** The build can test clearances, wall
+  thicknesses and whether each print sits flat on the bed, every time it
+  runs.
+- **Nothing is locked in an app.** Any agent and any editor can work on it,
+  and the build writes STEP, STL and 3MF for every other tool.
+
+A model in code still needs a CAD window, and that is Plynth: beside the
+chat, reloading on every build, with section, measure, clashes, motion and
+print plates.
+
+A CAD app is still the better tool for some jobs: shaping a part by hand,
+joints that stop when parts collide, and drawings for a workshop. Open the
+build's STEP in one when you need it. The code stays the design.
 
 ## From the model to what you print
 
@@ -160,8 +192,8 @@ To show the agent a place on the model, click it, press C and paste.
   `plynth filaments`, and how a plate's filament is matched to a reel.
 - [The command line](docs/command-line.md): serving the page, and
   `plynth shot`, `clashes`, `plates`, `open` and `settings`.
-- [How Plynth compares](docs/comparison.md): Fusion, SolidCraft, OCP CAD
-  Viewer, Yet Another CAD Viewer and generic glTF viewers.
+- [How Plynth compares](docs/comparison.md): CAD apps such as Fusion,
+  SolidWorks and SolidCraft, and the viewers made for code CAD.
 - [Working on Plynth](docs/development.md): running it from a clone, the
   page's design rules and checks, and updating three.js.
 
@@ -193,5 +225,6 @@ for the code Plynth includes from others.
 - The look and feel follow [supergeometry.app](https://supergeometry.app).
   None of its code is used.
 
-Autodesk and Fusion are trademarks of Autodesk, Inc. Plynth is not affiliated
-with or endorsed by Autodesk.
+Autodesk and Fusion are trademarks of Autodesk, Inc. SOLIDWORKS is a
+registered trademark of Dassault Systèmes SolidWorks Corporation. Plynth is
+not affiliated with or endorsed by either.
