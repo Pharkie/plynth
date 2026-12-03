@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the nine checks:
+Before a release, run the ten checks:
 
 ```sh
 node scripts/check-design.mjs
@@ -30,6 +30,7 @@ node scripts/check-motions.mjs
 node scripts/check-joints.mjs
 node scripts/check-images.mjs
 node scripts/check-isolate.mjs
+node scripts/check-motion-bar.mjs
 node scripts/check-syntax.mjs
 ```
 
@@ -68,6 +69,20 @@ picked it waits for a pick. Then that turning Isolate off lets go of the pick
 however it ends (its button, an eye in the Browser, undo, a clash pair let
 go), so the next press waits again; that Esc and opening a print stop it
 waiting; and that the console stays clean. It needs a browser, and Node 22.
+The motion bar check drives the page the same way, on a made-up arm that
+turns, a slider that slides and a post that does neither. It checks that
+the bar's pause leaves the parts where Play had them with the sliders live,
+that play goes on from there, or from the start once a slider has moved,
+and that a run's end puts them back; that a moving part's details have a
+button per motion, which opens the bar stopped, and that picking a moving
+part with the bar open shows its motion; that the hover tag says "Drag to
+turn" or "Drag to slide" over a moving part with a grab pointer, and says
+nothing over the post or in Measure, an Isolate waiting for its pick or
+Explode; and that the details' × keeps them closed for later picks and
+through a reload, until Part details shows them again. Given a folder,
+`node scripts/check-motion-bar.mjs out/mb`, it keeps the model and a picture
+of each step there to look at, as the isolate check does. It needs a
+browser, and Node 22.
 The last parses every script in the page, the viewer and the server, so a
 slip that would stop the page at "Loading the model" fails here first. Then
 load the page in a browser and read its console.

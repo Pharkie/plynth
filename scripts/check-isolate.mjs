@@ -10,7 +10,7 @@
 //   1. pressing Isolate, picking the pod in the model, turning Isolate off and pressing it again isolates the pod
 //      again, instead of waiting for a pick with every part showing;
 //   2. a part picked with Isolate off is not isolated at once when Isolate is pressed, or the pick outlasts it;
-//   3. the pick panel's × ends Isolate, or Isolate turned off after it does not wait at the next press;
+//   3. the pick panel's × ends Isolate or lets go of its pick, or Isolate turned off after it does not wait;
 //   4. showing a part from the tree's eye ends Isolate and leaves its pick;
 //   5. undo ends Isolate and leaves its pick, or puts Isolate's button up and leaves it waiting;
 //   6. Esc does not cancel an Isolate waiting for a pick;
@@ -22,49 +22,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { open, until, sleep } from "./drive-page.mjs";
+import { open, until, sleep, box, glb, stl } from "./drive-page.mjs";
 
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); return ok; };
 
-// ---------- the model, as a GLB: boxes in the model's Z-up mm, written Y-up and in metres, as glTF has them ----------
-// each face its own primitive with its normal, as a build's GLB has them, so a click in the model picks a face
-const FACES = [[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]],
-  [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
-  [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [-1, 0, 0]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1], [1, 0, 0]]];   // corners counter-clockwise from outside, then the normal
-const box = (x, y, z) => FACES.map((f) => ({ pts: f.slice(0, 4).map(([i, j, k]) => [x[i], y[j], z[k]]), n: f[4] }));
-const yUp = ([x, y, z], s = 1) => [x * s, z * s, -y * s];
-function glb(parts) {                           // [{name, box}] to a GLB
-  let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [];
-  const add = (arr, Type, target) => {
-    const b = Buffer.from(new Type(arr).buffer);
-    views.push({ buffer: 0, byteOffset: bin.length, byteLength: b.length, target }); bin = Buffer.concat([bin, b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
-    return views.length - 1;
-  };
-  parts.forEach((p) => {
-    const prims = p.box.map((f) => {
-      const pos = f.pts.flatMap((q) => yUp(q, 1 / 1000)), nor = [0, 1, 2, 3].flatMap(() => yUp(f.n));
-      const axis = (k) => pos.filter((_, i) => i % 3 === k);
-      accs.push({ bufferView: add(pos, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3", min: [0, 1, 2].map((k) => Math.min(...axis(k))), max: [0, 1, 2].map((k) => Math.max(...axis(k))) });
-      accs.push({ bufferView: add(nor, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3" });
-      accs.push({ bufferView: add([0, 1, 2, 0, 2, 3], Uint16Array, 34963), componentType: 5123, count: 6, type: "SCALAR" });
-      return { attributes: { POSITION: accs.length - 3, NORMAL: accs.length - 2 }, indices: accs.length - 1, material: 0 };
-    });
-    meshes.push({ primitives: prims }); nodes.push({ name: p.name, mesh: meshes.length - 1 });
-  });
-  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: "model", children: nodes.map((_, i) => i) }], meshes,
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.7, 1] } }], accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
-  const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, c)]);
-  const J = pad(json, 0x20), B = pad(bin, 0), h = Buffer.alloc(12), c = Buffer.alloc(8);
-  h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + J.length + 8 + B.length, 8);
-  const hj = Buffer.alloc(8); hj.writeUInt32LE(J.length, 0); hj.writeUInt32LE(0x4e4f534a, 4);
-  c.writeUInt32LE(B.length, 0); c.writeUInt32LE(0x004e4942, 4);
-  return Buffer.concat([h, hj, J, c, B]);
-}
-function stl(faces) {                           // a box as an ASCII STL, in mm
-  const tri = (f, a, b, c) => ` facet normal ${f.n.join(" ")}\n  outer loop\n` + [a, b, c].map((i) => `   vertex ${f.pts[i].join(" ")}\n`).join("") + "  endloop\n endfacet\n";
-  return "solid box\n" + faces.map((f) => tri(f, 0, 1, 2) + tri(f, 0, 2, 3)).join("") + "endsolid box\n";
-}
 // the pod is in the middle, so the middle of the view, which looks at the middle of what shows, is on it
 function model(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -138,14 +100,19 @@ try {
   check(armed(s), `2: the press after that does not wait for a new pick (${say(s)})`);
   await reset();
 
-  // 3. the pick panel's × lets go of the pick and leaves Isolate on; Isolate off, then on, waits
+  // 3. the pick panel's × hides the part details, and leaves the pick and Isolate as they are; Isolate off then lets
+  // go of the pick, and the next press waits
   await isolate(); await ev(`__t.pick("Pod")`); await settle();
   await ev(`document.querySelector("#readout button.x").click()`);
   s = await state();
-  check(isolatedOn(s, "Pod") && !s.picked.length && !s.readout, `3: the pick panel's × does not let go of the pick, or ends Isolate (${say(s)})`);
-  await isolate(); await quiet(); await isolate();
+  check(isolatedOn(s, "Pod") && s.picked.includes("Pod") && !s.readout, `3: the pick panel's × ends Isolate or lets go of the pick (${say(s)})`);
+  await isolate();
   s = await state();
-  check(armed(s), `3: Isolate off and on after the × does not wait for a pick (${say(s)})`);
+  check(!s.pressed && !s.picked.length, `3: Isolate off after the × leaves its pick (${say(s)})`);
+  await quiet(); await isolate();
+  s = await state();
+  check(armed(s), `3: Isolate after that does not wait for a pick (${say(s)})`);
+  await ev(`document.getElementById("b-info").click()`);           // the details back on, for the checks after
   await reset();
 
   // 4. the tree's eye ends Isolate: its pick goes with it
