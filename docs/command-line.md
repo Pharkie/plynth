@@ -7,6 +7,8 @@ print plates and open one in your slicer, and list the drawing sheets. `plynth -
 ## Running it
 
 ```sh
+npx plynth                    # the model here, or in ./out
+npx plynth path/to/out        # the model in that folder
 npx plynth V1=out V2=out/v2   # several folders, with a menu to switch
 PORT=8741 npx plynth out      # another port (the default is 8740)
 npx plynth --no-open out      # serve without opening a browser
@@ -14,8 +16,10 @@ npx plynth --open out         # open the browser, even when an agent runs it
 npx plynth --slicer BambuStudio out   # the app Open in slicer uses
 ```
 
-If a viewer on that port already serves the folder, `plynth` just opens the
-page. If something else holds the port, it names a free one.
+With no folder, `plynth` shows the folder it is run in if that holds an
+`assembly.glb`, else `./out`. With neither, it says so and stops. If a viewer
+on that port already serves the folder, `plynth` just opens the page. If
+something else holds the port, it names a free one.
 
 The page is meant to be seen in the agent's own browser pane, beside the
 chat, not in a separate browser window. So when an agent runs `plynth`, it

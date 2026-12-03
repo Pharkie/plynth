@@ -19,9 +19,10 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the ten checks:
+Before a release, run the eleven checks:
 
 ```sh
+node scripts/check-cli.mjs
 node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
@@ -34,8 +35,11 @@ node scripts/check-motion-bar.mjs
 node scripts/check-syntax.mjs
 ```
 
-The first fails on a colour that is not one of the page's tokens, text under
-11 px, and a panel with no way to close it. `check-plates` checks the plates:
+`check-cli` runs `plynth` with no folder, where there is a model, where only
+`./out` has one, and where neither has, and checks which folder it serves and
+that with nothing to show it stops with one line saying so. `check-design`
+fails on a colour that is not one of the page's tokens, text under 11 px, and
+a panel with no way to close it. `check-plates` checks the plates:
 nothing overlapping or off the bed, a test alone, one filament a plate
 unless a part needs more, a plate's 3MF carrying each part's own settings,
 and, where Bambu Studio is installed, Bambu Studio reading them.

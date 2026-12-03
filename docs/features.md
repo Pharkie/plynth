@@ -14,7 +14,7 @@ and works offline.
 
 ### Simple and quick
 
-One page and a small Node launcher with no dependencies. `npx plynth ./out`
+One page and a small Node launcher with no dependencies. `npx plynth`
 and it is running.
 
 ### Navigation
