@@ -160,8 +160,8 @@ To show the agent a place on the model, click it, press C and paste.
   `plynth filaments`, and how a plate's filament is matched to a reel.
 - [The command line](docs/command-line.md): serving the page, and
   `plynth shot`, `clashes`, `plates`, `open` and `settings`.
-- [How Plynth compares](docs/comparison.md): Fusion, OCP CAD Viewer, Yet
-  Another CAD Viewer and generic glTF viewers.
+- [How Plynth compares](docs/comparison.md): Fusion, SolidCraft, OCP CAD
+  Viewer, Yet Another CAD Viewer and generic glTF viewers.
 - [Working on Plynth](docs/development.md): running it from a clone, the
   page's design rules and checks, and updating three.js.
 
