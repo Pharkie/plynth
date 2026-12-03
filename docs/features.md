@@ -3,7 +3,7 @@
 Everything Plynth does, one feature at a time, then what it is for, what it
 is not, and what is planned.
 
-![The example model in Plynth](screenshot.jpg)
+![Plynth on the example model: the lid lifted in the motion bar, the screws picked, and Render on](screenshot.jpg)
 
 ## What it does
 

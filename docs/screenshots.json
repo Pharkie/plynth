@@ -1,0 +1,38 @@
+{
+  "about": "Every picture the README and docs/ show. scripts/check-screenshots.mjs fails when a doc uses a picture not listed here, or one listed here is used by no doc, and warns when what a picture shows has changed since it was made. scripts/docs-shots.mjs makes each screenshot again. docs/development.md, Releasing, says when.",
+  "images": [
+    {
+      "file": "docs/screenshot.jpg",
+      "kind": "screenshot",
+      "used_by": ["docs/features.md"],
+      "shows": "Plynth's page as it is now, dark theme, on the example model: Render on, the lid lifted in the motion bar to show the board inside, the Knob picked with its details, and the Browser open on the groups.",
+      "make": "node scripts/docs-shots.mjs docs/screenshot.jpg",
+      "stale_after": ["viewer/", "example/out/"]
+    },
+    {
+      "file": "docs/claude-sidebar.jpg",
+      "kind": "screenshot",
+      "used_by": ["README.md"],
+      "shows": "The Claude desktop app: the chat on the left, kept as it is in docs/hero/, and Plynth's page in the app's browser pane on the right, drawn fresh, on the sofa console with the Cable key picked.",
+      "make": "scripts/hero/make.sh",
+      "needs": "~/dev/sofa-panel-tab5/enclosure/out/assembly.glb",
+      "stale_after": ["viewer/", "docs/hero/", "scripts/hero/"]
+    },
+    {
+      "file": "assets/logo/plynth-beside-light.svg",
+      "kind": "logo",
+      "used_by": ["README.md", "docs/brand.md"],
+      "shows": "The primary logo, for light grounds.",
+      "make": "uv run --with fonttools --with uharfbuzz python brand/logo.py",
+      "stale_after": ["brand/logo.py"]
+    },
+    {
+      "file": "assets/logo/plynth-beside-dark.svg",
+      "kind": "logo",
+      "used_by": ["README.md", "docs/brand.md"],
+      "shows": "The primary logo, for dark grounds.",
+      "make": "uv run --with fonttools --with uharfbuzz python brand/logo.py",
+      "stale_after": ["brand/logo.py"]
+    }
+  ]
+}
