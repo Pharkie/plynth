@@ -268,6 +268,9 @@ input[type="number"] { font-family: var(--mono); }
 /* Mark as expected: a link-like button under its pair, 24 px tall, the WCAG 2.2 AA floor, so the list stays short */
 #clashPanel button.mark { width: auto; min-height: 24px; align-self: flex-end; padding: 0 8px; font-size: var(--fs-s); color: var(--muted); }
 #clashPanel button.mark:hover { background: none; border-color: transparent; color: var(--accent); text-decoration: underline; }
+#clashPanel .mrow { flex-direction: row; justify-content: space-between; gap: 10px; padding: 4px 6px; }
+#clashPanel .mrow > span:last-child { font: var(--fs-s) var(--mono); color: var(--measure); white-space: nowrap; }
+#clashPanel .mrow.ok, #clashPanel .mrow.ok > span:last-child { color: var(--muted); }
 #clashPanel .ok .pair { color: var(--muted); }
 #clashPanel .ok .pair > span:last-child { font-family: var(--font); color: var(--muted); }
 #clashPanel .ok .pair[aria-pressed="true"], #clashPanel .ok .pair[aria-pressed="true"] > span:last-child { color: var(--on-accent); }
@@ -871,7 +874,7 @@ async function shotReady() {
     await showPlate(pl, { frame: false });
   }
   if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
-    await runClashes();
+    await (Q.has("motions") ? runMotionClashes() : runClashes());
     send("clashes.json", JSON.stringify(clashReport()));
     return;
   }
@@ -1924,14 +1927,17 @@ function motionObjs(m) {
     return { o, w0: o.matrixWorld.clone(), pinv: o.parent.matrixWorld.clone().invert(), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() };
   });
 }
-function poseAt(m, t) {
+function motionValues(m, t) {                  // each joint's value, a distance in mm or an angle in degrees, t ms into the motion
   const F = m.frames; let i = 0;
   while (i < F.length - 2 && t > F[i + 1][0]) i++;
   const f0 = F[i], f1 = F[Math.min(i + 1, F.length - 1)];
   const k = f1[0] > f0[0] ? Math.min(1, Math.max(0, (t - f0[0]) / (f1[0] - f0[0]))) : 1, e = k * k * (3 - 2 * k);
-  const M = new THREE.Matrix4();
+  return m.joints.map((_, n) => f0[n + 1] + (f1[n + 1] - f0[n + 1]) * e);
+}
+function poseAt(m, t) {
+  const M = new THREE.Matrix4(), vals = motionValues(m, t);
   m.joints.forEach((j, n) => {
-    const val = f0[n + 1] + (f1[n + 1] - f0[n + 1]) * e;
+    const val = vals[n];
     if (j.slide) {
       const d = new THREE.Vector3(...j.slide).transformDirection(model.matrixWorld).multiplyScalar(val);
       M.multiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z));
@@ -1944,9 +1950,10 @@ function poseAt(m, t) {
   });
   for (const it of m.objs) { it.o.matrix.copy(it.pinv).multiply(M).multiply(it.w0); it.o.matrix.decompose(it.o.position, it.o.quaternion, it.o.scale); }
 }
+const unpose = (m) => { for (const it of m.objs) { it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); } };
 function stopPlay() {
   if (!play) return;
-  for (const m of play.list) for (const it of m.objs) { it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); }
+  for (const m of play.list) unpose(m);
   play = null; playBtn.setAttribute("aria-pressed", "false");
 }
 function startPlay() {
@@ -2408,7 +2415,7 @@ function restoreAfterRebuild() {
 // A pair that does not cross can still clash if one is inside the other, found by casting rays.
 const CLASH_TOL = 0.05;
 const clashPanel = $("clashPanel"), clashNote = $("clashNote");
-const clash = { pairs: null, mats: new Set(), iso: -1, running: null };
+const clash = { pairs: null, motions: null, mats: new Set(), iso: -1, running: null, mrunning: null };
 const CLASH_TINT = mark("--warn-mark", 0.4);       // clashing parts, in the warning amber
 const WARN_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>';
 const restTint = (m) => (clash.mats.has(m) ? CLASH_TINT : 0);
@@ -2545,28 +2552,39 @@ function deepest(A, B, box, most) {            // the deepest that A's corners r
 }
 const deeper = (x, y) => (y.d > x.d ? y : x);
 const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
-async function findClashes() {                 // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
-  await yieldNow();                            // let the page draw first
+// the bodies showing, with each one's box and triangles as they stand, and clash_ok's test: what both the standing check
+// and the motion check work from. set(r) takes a body's triangles again, after it has moved
+function clashSet() {
   const bodies = [], box = new Map(), tree = new Map();
+  const set = (r) => {
+    const T = bodyTris(r); if (!T.length) { box.delete(r); tree.delete(r); return; }
+    const b = new THREE.Box3(); for (let k = 0; k < T.length; k += 3) b.expandByPoint(new THREE.Vector3(T[k], T[k + 1], T[k + 2]));
+    box.set(r, b); tree.set(r, T);
+  };
   for (const r of nodes.values()) {
     if (r.kids.length || !shownRec(r)) continue;
-    const T = bodyTris(r); if (!T.length) continue;
-    const b = new THREE.Box3(); for (let k = 0; k < T.length; k += 3) b.expandByPoint(new THREE.Vector3(T[k], T[k + 1], T[k + 2]));
-    bodies.push(r); box.set(r, b); tree.set(r, T);
+    set(r); if (box.has(r)) bodies.push(r);
   }
   const rx = (x) => { try { return new RegExp(x); } catch { return /$^/; } };
   const ok = (opts.clash_ok || []).map(([x, y]) => [rx(x), rx(y)]);    // viewer.json: pairs allowed to overlap, still found and listed as expected
   const allowed = (a, b) => ok.some(([x, y]) => (x.test(a.name) && y.test(b.name)) || (x.test(b.name) && y.test(a.name)));
   const treeOf = (r) => { let t = tree.get(r); if (t instanceof Float64Array) tree.set(r, (t = triTree(t))); return t; };
-  const out = []; let t0 = performance.now();
-  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
-    const A = bodies[i], B = bodies[j], both = box.get(A).clone().intersect(box.get(B)), json = allowed(A, B);
-    if (both.isEmpty() || [0, 1, 2].some((k) => both.max.getComponent(k) - both.min.getComponent(k) < 0)) continue;
+  return { bodies, box, set, allowed, treeOf };
+}
+function clashOf(S, A, B) {                    // {a, b, depth, at, inside?, json} when the two bodies clash as they stand, else null
+  const both = S.box.get(A).clone().intersect(S.box.get(B)), json = S.allowed(A, B);
+  if (both.isEmpty() || [0, 1, 2].some((k) => both.max.getComponent(k) - both.min.getComponent(k) < 0)) return null;
+  const ta = S.treeOf(A), tb = S.treeOf(B), wide = both.clone().expandByScalar(CLASH_TOL);
+  if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); return { a: A, b: B, depth: d.d, at: d.p, json }; }
+  const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
+  return d.d > CLASH_TOL ? { a: A, b: B, depth: d.d, at: d.p, inside: true, json } : null;
+}
+async function findClashes() {                 // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
+  await yieldNow();                            // let the page draw first
+  const S = clashSet(), out = []; let t0 = performance.now();
+  for (let i = 0; i < S.bodies.length; i++) for (let j = i + 1; j < S.bodies.length; j++) {
     if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
-    const ta = treeOf(A), tb = treeOf(B), wide = both.clone().expandByScalar(CLASH_TOL);
-    if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); out.push({ a: A, b: B, depth: d.d, at: d.p, json }); continue; }
-    const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
-    if (d.d > CLASH_TOL) out.push({ a: A, b: B, depth: d.d, at: d.p, inside: true, json });
+    const c = clashOf(S, S.bodies[i], S.bodies[j]); if (c) out.push(c);
   }
   return out;
 }
@@ -2605,14 +2623,16 @@ function showClashes(on) {
   setClashTint(on);
   if (!on) return;
   const body = clashPanel.querySelector(".list"); body.textContent = "";
-  const list = clash.pairs, check = toCheck(), ok = list.filter(expected);
+  const list = clash.pairs, check = toCheck(), ok = list.filter(expected), mo = clash.motions || [], mcheck = motionCheck(), mok = mo.filter(expected);
   const say = (t) => { const p = document.createElement("p"); p.textContent = t; body.append(p); };
   $("c-title").textContent = "Clashes";
-  $("c-sum").textContent = list.length ? [check.length ? `${check.length} to check` : "Nothing to check", ok.length ? `${ok.length} expected` : null].filter(Boolean).join(" · ") : "";
+  const nc = check.length + mcheck.length, ne = ok.length + mok.length;
+  $("c-sum").textContent = list.length || mo.length ? [nc ? `${nc} to check` : "Nothing to check", ne ? `${ne} expected` : null].filter(Boolean).join(" · ") : "";
   $("c-sum").title = `Pairs of parts whose solids overlap by more than ${CLASH_TOL} mm`;
   const redo = () => showClashes(true);
   if (!list.length) say(`No parts showing overlap by more than ${CLASH_TOL} mm.`);
   else if (!check.length) say("Nothing to check: every overlap here is expected.");
+  if (clash.mrunning) say("Stepping the motions…");
   const row = (c) => {                         // the pair, which shows only those two, and under it mark or unmark
     const i = list.indexOf(c), r = document.createElement("div"), b = document.createElement("button"), n = document.createElement("span"), d = document.createElement("span");
     const at = c.at ? `, deepest at ${xyz(model.worldToLocal(new THREE.Vector3(...c.at)), 2)}` : "";
@@ -2633,6 +2653,17 @@ function showClashes(on) {
   if (check.length && section(body, { key: "clash-check", title: "To check", count: check.length, open: true, redo, tip: "Overlaps nobody has said are expected" })) check.forEach(row);
   if (ok.length && section(body, { key: "clash-expected", title: "Expected", count: ok.length, open: false, redo,
     tip: "Overlaps viewer.json's clash_ok allows, or marked as expected in this browser, and not counted" })) ok.forEach(row);
+  // the first contact of each pair in each motion, with the motion's value then: not a button, since the pair is not
+  // overlapping where the model stands
+  const mrow = (c) => {
+    const r = document.createElement("div"), n = document.createElement("span"), d = document.createElement("span");
+    r.className = "crow mrow" + (expected(c) ? " ok" : ""); n.textContent = pairName(c); d.textContent = `${c.motion} at ${c.text}`;
+    r.title = `${c.a.name} meets ${c.b.name} in ${c.motion} at ${c.text}, ${clashDepth(c)}` + (c.json ? ". viewer.json's clash_ok allows it" : isMarked(c) ? ". Marked as expected in this browser" : "");
+    r.append(n, d); body.append(r);
+  };
+  if (mcheck.length && section(body, { key: "clash-motion", title: "In motion", count: mcheck.length, open: true, redo, tip: "Pairs that meet partway through a motion, each at the first step they do" })) mcheck.forEach(mrow);
+  if (mok.length && section(body, { key: "clash-motion-ok", title: "Expected in motion", count: mok.length, open: false, redo,
+    tip: "Contacts viewer.json's clash_ok allows, or marked as expected in this browser, and not counted" })) mok.forEach(mrow);
   if (ok.some((c) => !c.json)) say("Marked pairs are remembered by this browser only. Add the copied lines to viewer.json's clash_ok to keep them.");
 }
 // the list as plynth clashes gives an agent: each pair, how deep and where, in the model's mm, and whether it is to check
@@ -2643,7 +2674,12 @@ function clashReport() {
   const one = (c) => ({ a: c.a.name, b: c.b.name, names: pairName(c), status: expected(c) ? "expected" : "to check",
     ...(c.json ? { why: "viewer.json clash_ok" } : isMarked(c) ? { why: "marked as expected in this browser" } : {}),
     depth: clashDepth(c), depth_mm: cent(c.depth), deepest_at: c.at ? model.worldToLocal(new THREE.Vector3(...c.at)).toArray().map(cent) : null });
-  return { tolerance_mm: CLASH_TOL, to_check: check.length, expected: ok.length, pairs: [...check, ...ok].map(one) };
+  const mo = clash.motions, mone = (c) => ({ motion: c.motion, a: c.a.name, b: c.b.name, names: pairName(c), status: expected(c) ? "expected" : "to check",
+    ...(c.json ? { why: "viewer.json clash_ok" } : isMarked(c) ? { why: "marked as expected in this browser" } : {}),
+    at: c.text, values: c.vals.map(cent), time_ms: Math.round(c.t), depth: clashDepth(c), depth_mm: cent(c.depth) });
+  return { tolerance_mm: CLASH_TOL, to_check: check.length, expected: ok.length, pairs: [...check, ...ok].map(one),
+    ...(mo ? { motions: { step_deg: STEP_TURN, step_mm: STEP_SLIDE, to_check: motionCheck().length, expected: mo.filter(expected).length,
+      contacts: [...mo.filter((c) => !expected(c)), ...mo.filter(expected)].map(mone) } } : {}) };
 }
 function isolatePair(i) {
   if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
@@ -2653,6 +2689,55 @@ function isolatePair(i) {
   for (const r of nodes.values()) r.obj.visible = keep.has(r);
   isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
   changed(); fit(); push(); showClashes(true);
+}
+// ---------- clashes through a motion: each motion of viewer.json stepped, the same check at every step ----------
+// A body that moves is each body in the motion's nodes and everything under them. Pairs where neither moves cannot change,
+// so only the rest are tested, and a pair that already clashes standing is left to the standing list. The first step at
+// which a pair clashes is reported with the joints' values then, so the contact is known to within one step. Each step
+// is one degree of a turn or a quarter of a millimetre of a slide, whichever joint travels furthest in it (the motion's
+// ease runs up to 1.5 times faster than its average, so steps are taken at that rate). A joint with limits, when viewer.json
+// has them, is one more sweep of the same kind: a list of steps, each a pose and the value to name it by
+const STEP_TURN = 1, STEP_SLIDE = 0.25;       // degrees, mm
+const motionStep = { turn: STEP_TURN, slide: STEP_SLIDE };
+function motionSweep(m) {                      // {label, steps: [{t, vals}]}, in time order, held stretches left out
+  const F = m.frames, steps = [];
+  for (let i = 0; i + 1 < F.length; i++) {
+    const f0 = F[i], f1 = F[i + 1];
+    const n = Math.ceil(Math.max(0, ...m.joints.map((j, k) => (1.5 * Math.abs(f1[k + 1] - f0[k + 1])) / (j.slide ? STEP_SLIDE : STEP_TURN))));
+    for (let s = 1; s <= n; s++) { const t = f0[0] + ((f1[0] - f0[0]) * s) / n; steps.push({ t, vals: motionValues(m, t) }); }
+  }
+  return { label: m.label || "Motion", steps };
+}
+const valueText = (m, vals) => vals.map((v, k) => (m.joints[k].slide ? `${+v.toFixed(2)} mm` : `${+v.toFixed(1)}°`)).join(" and ");
+async function findMotionClashes(standing) {   // [{motion, a, b, at, depth, vals, text, json}]: the first contact of each pair, in each motion
+  if (play || ex.cur) return null;             // the motions are for the assembled model, and nothing else is moving it
+  await yieldNow();
+  const S = clashSet(), rest = new Set(standing.map((c) => [c.a.name, c.b.name].sort().join("\n"))), out = [];
+  let t0 = performance.now();
+  for (const mo of motion) {
+    const m = { ...mo, objs: motionObjs(mo) }; if (!m.objs.length) continue;
+    const keep = new Set(m.nodes.map((n) => nodes.get(n)).filter(Boolean));
+    const moves = (r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; };
+    const mine = S.bodies.filter(moves), done = new Set(), sweep = motionSweep(m);
+    for (const st of sweep.steps) {
+      if (play || ex.cur) { unpose(m); return null; }
+      poseAt(m, st.t); model.updateMatrixWorld(true);
+      for (const r of mine) S.set(r);
+      for (const A of mine) for (const B of S.bodies) {
+        if (A === B || (moves(B) && S.bodies.indexOf(B) < S.bodies.indexOf(A))) continue;
+        const key = [A.name, B.name].sort().join("\n");
+        if (rest.has(key) || done.has(key) || !S.box.has(A) || !S.box.has(B)) continue;
+        const c = clashOf(S, A, B);
+        if (c) { done.add(key); out.push({ ...c, motion: sweep.label, vals: st.vals, t: st.t, text: valueText(m, st.vals) }); }
+      }
+      if (performance.now() - t0 > 30) {      // draw the parts where they stand, not where the step has put them
+        unpose(m); model.updateMatrixWorld(true); await yieldNow(); t0 = performance.now();
+      }
+    }
+    unpose(m); model.updateMatrixWorld(true);
+    for (const r of mine) S.set(r);
+  }
+  return out;
 }
 const clashMark = new THREE.Group(); scene.add(clashMark);
 function markClash() {                         // a dot where the isolated pair overlaps deepest, as assembled
@@ -2664,26 +2749,32 @@ async function runClashes() {                  // one check at a time; later cal
   if (!clash.running) clash.running = findClashes().then((p) => { clash.pairs = p; clash.running = null; return p; });
   return clash.running;
 }
+async function runMotionClashes() {            // the motions' contacts, after the standing check; null when something else is moving the parts
+  if (!clash.mrunning) clash.mrunning = (clash.pairs ? Promise.resolve(clash.pairs) : runClashes()).then((p) => findMotionClashes(p)).then((m) => { clash.motions = m || clash.motions; clash.mrunning = null; return clash.motions; });
+  return clash.mrunning;
+}
+const motionCheck = () => (clash.motions || []).filter((c) => !expected(c));
 // the clash line: how many are left to check, and the switch for the list, pressed while it is open; the expected ones
 // do not count, and with none to check there is no line, unless the list is open (Display > Clashes opens it)
 function clashPill() {
-  const list = toCheck(), open = !clashPanel.hidden;
+  const list = [...toCheck(), ...motionCheck()], open = !clashPanel.hidden;
   clashNote.hidden = (!list.length && !open) || !!plating;
   clashNote.setAttribute("aria-pressed", open); clashNote.classList.toggle("warn", !!list.length);
   const b = document.createElement("b");
   b.textContent = !list.length ? "No clashes to check" : list.length === 1 ? "1 clash to check" : `${list.length} clashes to check`;
   clashNote.innerHTML = list.length ? WARN_ICON : ""; clashNote.append(b);
-  clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b)).join(", ") : "");
+  clashNote.title = (open ? "Hide" : "Show") + " the clashes" + (list.length ? ": " + list.map((c) => label(c.a) + " × " + label(c.b) + (c.motion ? ` (${c.motion} at ${c.text})` : "")).join(", ") : "");
 }
 async function toggleClashes() {
   if (!clashPanel.hidden) { showClashes(false); return; }
   if (clash.iso < 0) clash.pairs = null;      // look again, at what shows now
   if (!clash.pairs) { flash("Looking for clashes…"); await runClashes(); }
   showClashes(true);
+  runMotionClashes().then(() => { clashPill(); if (!clashPanel.hidden) showClashes(true); });
 }
 clashNote.onclick = toggleClashes;
 $("o-clash").onclick = () => { closePops(); toggleClashes(); };
-async function clashesOnLoad() { await runClashes(); clashPill(); }
+async function clashesOnLoad() { await runClashes(); clashPill(); await runMotionClashes(); clashPill(); if (!clashPanel.hidden) showClashes(true); }
 
 // ---------- plates: the print files laid out on the fewest plates of the printer's bed, with their time and filament ----------
 // plynth plans them (viewer/plates.mjs, shared with it), writes each plate's 3MF and asks Bambu Studio for the times;

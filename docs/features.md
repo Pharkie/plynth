@@ -89,6 +89,15 @@ your browser and copies the line to add to `clash_ok`, since viewer.json is
 your build's to write. The agent gets the same list from
 [`plynth clashes`](command-line.md#plynth-clashes).
 
+Clashes also steps each of viewer.json's motions and runs the same check at
+every step. A pair that is clear where the model stands but meets partway
+through a motion is listed under In motion, once per motion, with where it
+first happens: "Lid × Hinge, Lid at -72°". The step is a degree of a turn or
+a quarter of a millimetre of a slide, so the contact is found to within that.
+`clash_ok` and marked pairs apply here too. The model's parts are not moved
+by the check, and it waits while Play runs or the model is exploded. Fixing
+a contact is a change to the model's code, as with any other clash.
+
 ### Point at a spot
 
 Click a face, an edge or a corner, then press C or Copy reference, for one

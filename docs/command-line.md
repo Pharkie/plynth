@@ -80,6 +80,26 @@ and `--isolate` choose the parts as they do for `shot`.
 npx plynth clashes ./out --json
 ```
 
+Add `--motions` to step each motion in viewer.json as well, and run the same
+check at every step. It lists the pairs that are clear where the model stands
+but meet partway through a motion, the first contact of each in each motion,
+with the motion's value then:
+
+```sh
+npx plynth clashes ./out --motions
+```
+
+```
+Through the motions: 1 contact to check (first contact of each pair, steps of 1° and 0.25 mm)
+  Lid × Hinge in Lid at -72°: 0.31 mm deep
+```
+
+A step is a degree of a turn or a quarter of a millimetre of a slide,
+whichever joint travels further, so a value is right to within one step.
+`clash_ok` applies as it does to the standing list, and a pair that already
+overlaps where the model stands is left to that list. With `--json` the
+contacts come under `motions`.
+
 `plynth shot` and `plynth clashes` draw with Chrome, Chromium, Edge or
 Brave, whichever the machine has, run headless; set `PLYNTH_BROWSER` to its
 path if it is somewhere unusual.

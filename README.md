@@ -158,7 +158,8 @@ To show the agent a place on the model, click it, press C and paste.
 - [**Measure**](docs/features.md#measure): a face, an edge or a vertex, or the
   exact minimum distance between two.
 - [**Clashes**](docs/features.md#clashes): every pair of parts whose solids
-  overlap, and how deep.
+  overlap, and how deep, and where a motion makes more, such as a lid meeting
+  its hinge at -72°.
 - [**Point at a spot**](docs/features.md#point-at-a-spot): one line for the
   agent's prompt, saying where you clicked.
 - [**Visual styles**](docs/features.md#visual-styles): shaded, with edges,
