@@ -12,7 +12,7 @@
 //   3. a pair that overlaps where the model stands is listed as a motion contact (it belongs to the standing list);
 //   4. a part that moves clear of everything is reported, or the slider's contact does not give a distance in mm;
 //   5. the same motions, with the arm turning only as far as 20 degrees, still report the post;
-//   6. the check leaves the parts moved: the standing check, run again in the same page after the motions, differs.
+//   6. the check leaves the parts moved: every part is not where it was in the same page after the motions.
 // Plain Node, no dependencies, and Chrome, Chromium, Edge or Brave on the machine.
 import fs from "node:fs";
 import os from "node:os";
@@ -122,7 +122,7 @@ try {
   const slide = find("slider", "wall", "Slider") || find("wall", "slider", "Slider");
   check(!!slide && /mm$/.test(slide.at), "4: the slider's contact is missing, or has no distance in mm");
   check(!(mo ? mo.contacts : []).some((c) => c.motion === "Clear" || [c.a, c.b].includes("far")), "4: a part that moves clear of everything is reported");
-  check(mo && mo.parts_back === true, "6: the standing check, run again after the motions were stepped, does not find what it did before: the parts were left moved");
+  check(mo && mo.parts_back === true, "6: a part is not where it was after the motions were stepped");
   // 5: the arm turning only 20 degrees never reaches the post
   const short = path.join(tmp, "short"); model(short, { sweep: 20 });
   const rs = run(short, "--motions");

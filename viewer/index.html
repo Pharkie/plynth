@@ -874,12 +874,11 @@ async function shotReady() {
     await showPlate(pl, { frame: false });
   }
   if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
+    const where = () => { const S = clashSet(); return JSON.stringify(S.bodies.map((r) => [r.name, ...S.box.get(r).min.toArray(), ...S.box.get(r).max.toArray()].map((v) => (typeof v === "number" ? Math.round(v * 1000) : v)))); };
+    const before = where();
     await (Q.has("motions") ? runMotionClashes() : runClashes());
     const rep = clashReport();
-    if (rep.motions) {                                 // and the parts are where they were: the standing check again finds what it did before
-      const sig = (l) => JSON.stringify(l.map((c) => [c.a.name, c.b.name, Math.round(c.depth * 100)]));
-      rep.motions.parts_back = sig(await findClashes()) === sig(clash.pairs);
-    }
+    if (rep.motions) rep.motions.parts_back = where() === before;     // and every part is where it was
     send("clashes.json", JSON.stringify(rep));
     return;
   }
