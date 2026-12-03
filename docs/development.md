@@ -75,14 +75,17 @@ however it ends (its button, an eye in the Browser, undo, a clash pair let
 go), so the next press waits again; that Esc and opening a print stop it
 waiting; and that the console stays clean. It needs a browser, and Node 22.
 The motion bar check drives the page the same way, on a made-up arm that
-turns, a slider that slides and a post that does neither. It checks that
-the bar's pause leaves the parts where Play had them with the sliders live,
+turns, a slider that slides and a post that does neither, with a dial, a lid
+and a carriage whose joints carry labels. It checks that the bar's pause
+leaves the parts where Play had them with the sliders live,
 that play goes on from there, or from the start once a slider has moved,
 and that a run's end puts them back; that a moving part's details have a
 button per motion, which opens the bar stopped, and that picking a moving
 part with the bar open shows its motion; that the hover tag says "Drag to
-turn" or "Drag to slide" over a moving part with a grab pointer, and says
-nothing over the post or in Measure, an Isolate waiting for its pick or
+turn" or "Drag to slide" over a moving part with a grab pointer, a joint's
+word coming from its label when that is one word ("Drag to turn or press")
+and from its kind when it is not, each word once; and that it says nothing
+over the post or in Measure, an Isolate waiting for its pick or
 Explode; and that the details' × keeps them closed for later picks and
 through a reload, until Part details shows them again. Given a folder,
 `node scripts/check-motion-bar.mjs out/mb`, it keeps the model and a picture

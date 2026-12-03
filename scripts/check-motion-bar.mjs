@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Check that a moving part can be found and moved by hand, before each release, by driving the page in a headless
-// browser on a made-up model: an arm that turns (the motion Swing), a slider that slides (Push) and a post that stays.
+// browser on a made-up model: an arm that turns (the motion Swing), a slider that slides (Push), a post that stays,
+// and three parts whose joints carry labels: a dial that turns and presses, a lid and a carriage.
 //
 //     node scripts/check-motion-bar.mjs [DIR]    # DIR keeps the made-up model there, and a picture of each step
 //
@@ -12,8 +13,11 @@
 //      open the bar on that motion, stopped; or, with the bar open, picking a moving part in the Browser or the model
 //      does not switch the bar's menu to its motion;
 //   3. a moving part under the pointer shows no grab hand and no "Drag to turn" or "Drag to slide" under its name; a
-//      still part shows one; one shows in Measure, with Isolate waiting for a pick or exploded, where a drag would not
-//      pose it, or not with Section on, where it would; or dragging the part shows no grabbing hand;
+//      dial whose joints are labelled Turn and Press does not say "Drag to turn or press"; labels that are not one
+//      word ("Left hinge", "Slide 2") do not give way to the joints' kinds; two joints labelled Move say it twice, or
+//      a joint that cannot move is named; a still part shows a hint; one shows in Measure, with Isolate waiting for a
+//      pick or exploded, where a drag would not pose it, or not with Section on, where it would; or dragging the part
+//      shows no grabbing hand;
 //   4. the details' × does not keep them closed for the next pick and after a reload, keeping the pick; the details
 //      button under the view cube does not bring them back, or is not pressed while they are on; Esc does not let go
 //      of the pick; or Measure's readout does not show with the details off;
@@ -33,10 +37,18 @@ function model(dir) {
     { name: "arm", box: box([2, 20], [-2, 2], [0, 4]) },
     { name: "slider", box: box([-20, -10], [-3, 3], [0, 4]) },
     { name: "post", box: box([24, 30], [10, 16], [0, 10]) },          // clear of the arm's swing
+    { name: "dial", box: box([-20, -14], [-16, -10], [0, 6]) },
+    { name: "lid", box: box([-20, -12], [8, 14], [0, 2]) },
+    { name: "carriage", box: box([24, 30], [-16, -10], [0, 4]) },
   ]));
   fs.writeFileSync(path.join(dir, "viewer.json"), JSON.stringify({ title: "Motion bar check", motions: [
     { label: "Swing", nodes: ["arm"], joints: [{ turn: [0, 0, 1], at: [0, 0, 0], min: -90, max: 90 }], frames: [[0, 0], [1000, 90], [2000, 0]] },
     { label: "Push", nodes: ["slider"], joints: [{ slide: [1, 0, 0], min: 0, max: 8 }], frames: [[0, 0], [600, 8], [1200, 0]] },
+    // posed by hand only, no frames, so Play runs Swing and Push as before
+    { label: "Volume", nodes: ["dial"], joints: [{ turn: [0, 0, 1], at: [-17, -13, 0], min: -150, max: 150, label: "Turn" }, { slide: [0, 0, 1], min: -0.5, max: 0, label: "Press" }] },
+    { label: "Lid", nodes: ["lid"], joints: [{ turn: [1, 0, 0], at: [0, 8, 2], min: -90, max: 0, label: "Left hinge" }, { slide: [1, 0, 0], min: 0, max: 4, label: "Slide 2" }] },
+    { label: "Carriage", nodes: ["carriage"], joints: [{ slide: [1, 0, 0], min: 0, max: 6, label: "Move" }, { slide: [0, 1, 0], min: -4, max: 0, label: "move" },
+      { turn: [0, 0, 1], at: [27, -13, 0], min: 0, max: 0, label: "Spin" }] },                       // Spin cannot move
   ] }));
 }
 
@@ -59,6 +71,17 @@ try {
   const click = (id) => ev(`document.getElementById(${JSON.stringify(id)}).click()`);
   const shot = (name) => keep && p.shot(path.join(tmp, name + ".png"));
   const hint = async ([x, y]) => { await p.hover(x, y); return { name: await ev("__t.tagName()"), hint: await ev("__t.tagHint()"), cursor: await ev("__t.cursor()") }; };
+  // the first point, on a grid over the view, where the hover tag names each part: one pass for them all
+  const findEach = async (names, step = 30) => {
+    const [w, h] = await ev(`[innerWidth, innerHeight]`), got = {};
+    for (let y = step; y < h - step; y += step) for (let x = step; x < w - step; x += step) {
+      await p.hover(x, y);
+      const n = await ev("__t.tagName()");
+      if (names.includes(n) && !got[n]) got[n] = [x, y];
+      if (names.every((k) => got[k])) return got;
+    }
+    return got;
+  };
 
   // 1. pause and play, in the bar after its menu
   await click("t-play"); await sleep(500);
@@ -106,8 +129,9 @@ try {
   await ev(`__t.pick("Slider")`);
   b = await bar();
   check(b.open && b.motion === "1", `2: with the bar open, picking the slider in the Browser does not switch the menu to Push (${b.motion})`);
-  const armAt = await p.find("Arm", { step: 30 }), sliderAt = await p.find("Slider", { step: 30 }), postAt = await p.find("Post", { step: 30 });
-  check(armAt && sliderAt && postAt, `could not find every part under the pointer (${JSON.stringify({ armAt, sliderAt, postAt })})`);
+  const at = await findEach(["Arm", "Slider", "Post", "Dial", "Lid", "Carriage"]);
+  const { Arm: armAt, Slider: sliderAt, Post: postAt } = at;
+  check(Object.keys(at).length === 6, `could not find every part under the pointer (${JSON.stringify(at)})`);
   if (armAt) {
     await p.clickAt(...armAt);
     b = await bar();
@@ -127,6 +151,15 @@ try {
     check(h.hint === "Drag to slide" && h.cursor === "grab", `3: over the slider, no "Drag to slide" and grab hand (${JSON.stringify(h)})`);
     h = await hint(postAt);
     check(!h.hint && h.cursor !== "grab", `3: over the post, which does not move, a hint or a grab hand (${JSON.stringify(h)})`);
+    // the joints' own words: a label of one word is the verb, anything else gives way to the kind, and each word comes once
+    for (const [name, words, why] of [["Dial", "Drag to turn or press", "whose joints are labelled Turn and Press"],
+      ["Lid", "Drag to turn or slide", 'whose labels "Left hinge" and "Slide 2" are not one word'],
+      ["Carriage", "Drag to move", "whose two slides are labelled Move and whose Spin cannot move"]]) {
+      if (!at[name]) continue;
+      h = await hint(at[name]);
+      check(h.hint === words && h.cursor === "grab", `3: over the ${name.toLowerCase()}, ${why}, no "${words}" and grab hand (${JSON.stringify(h)})`);
+      if (name === "Dial") await shot("3-hint-dial");
+    }
     await click("t-measure");
     h = await hint(armAt);
     check(!h.hint && h.cursor !== "grab", `3: in Measure, a hint or grab hand over the arm, where a drag measures (${JSON.stringify(h)})`);

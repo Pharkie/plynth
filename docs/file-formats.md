@@ -81,8 +81,11 @@ shows is found too. Without limits, a joint is posed as far as its frames take
 it either way, and swept only as Play moves it. A limit belongs to the design,
 so write it in the build, beside the stop it describes. `label` names the
 joint in the motion bar and in Clashes; without one it is Slide or Turn,
-numbered when a motion has two of a kind. `frames` is optional: a motion with
-none is posed by hand and swept through its limits, and Play leaves it out.
+numbered when a motion has two of a kind. A label of one word is also what
+the hover tag over the part says a drag does, "Drag to open", so name a joint
+by what a hand does to it: Open, Press, Tilt. A longer label leaves the tag
+saying turn or slide. `frames` is optional: a motion with none is posed by
+hand and swept through its limits, and Play leaves it out.
 
 `prints` lists the files you print, and says what each is printed in:
 
