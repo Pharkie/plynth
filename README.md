@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v0.9.5/assets/logo/plynth-beside-dark.svg">
-    <img src="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v0.9.5/assets/logo/plynth-beside-light.svg" alt="Plynth" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v1.0.0/assets/logo/plynth-beside-dark.svg">
+    <img src="https://cdn.jsdelivr.net/gh/Pharkie/plynth@v1.0.0/assets/logo/plynth-beside-light.svg" alt="Plynth" width="320">
   </picture>
 </h1>
 
