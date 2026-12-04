@@ -1020,13 +1020,24 @@ async function shotReady() {
     if (!r) return shotStatus(noPart(Q.get("isolate")));
     isolated = r; isolate(r);
   }
+  if (Q.get("grid") === "0") setGrid(false);           // --no-grid and --no-axes: Display's Ground grid and Origin axes off
+  if (Q.get("axes") === "0") setAxes(false);
   changed();
   if (Q.has("pose")) { const e = readPoses(Q.get("pose")); if (e) return shotStatus(e); changed(); }
-  if (Q.has("plate")) {                                // --plate NAME: one of the print plates, on its bed
+  // --plate: one of the print plates on its bed, by its name or number as plynth open takes it; or a print, by its name
+  // or label, on its plate and picked, as a click on its row in the Plates panel shows it
+  if (Q.has("plate")) {
     rep = await fetchPlates(false);
-    const pl = PL.findPlate(rep.plates, Q.get("plate"));
-    if (!pl) return shotStatus(rep.plates.length ? `no plate called "${Q.get("plate")}"; the plates are: ${rep.plates.map((p) => p.name).join(", ")}` : "viewer.json lists no prints");
+    const said = Q.get("plate"), w = said.trim().toLowerCase();
+    let pl = PL.findPlate(rep.plates, said), part = null;
+    if (!pl) for (const p of rep.plates) {
+      const x = p.parts.find((x) => x.name.toLowerCase() === w || String(x.label || "").toLowerCase() === w);
+      if (x) { pl = p; part = x.name; break; }
+    }
+    if (!pl) return shotStatus(rep.plates.length ? `no plate or print called "${said}"; the plates are: ${rep.plates.map((p) => `${p.test ? "test " : ""}${p.number} ${p.name}`).join(", ")}`
+      + `; the prints on them: ${rep.plates.flatMap((p) => p.parts.map((x) => x.name)).join(", ")}` : "viewer.json lists no prints");
     await showPlate(pl, { frame: false });
+    if (part) pickPart(part);
   }
   if (Q.has("clashes")) {                              // plynth clashes: the list, as the Clashes panel has it
     const where = () => { const S = clashSet(); return JSON.stringify(S.bodies.map((r) => [r.name, ...S.box.get(r).min.toArray(), ...S.box.get(r).max.toArray()].map((v) => (typeof v === "number" ? Math.round(v * 1000) : v)))); };
@@ -1043,6 +1054,7 @@ async function shotReady() {
     camera.aspect = shotSize[0] / shotSize[1]; camera.updateProjectionMatrix();
   }
   if (Q.has("style")) { if (!STYLES[Q.get("style")]) return shotStatus(`--style is shaded, edges, hidden, xray or wireframe, not "${Q.get("style")}"`); setMode(STYLES[Q.get("style")]); }
+  if (Q.has("render")) setRender(true);                // --render: Display's Render, shadows and finished materials
   if (Q.has("ortho")) setOrtho(true);
   // --motion NAME: a moment in one of Play's motions, ?at= in ms or as a share of it such as 50%; with --frames, all of it
   let mo = null;
@@ -1065,6 +1077,7 @@ async function shotReady() {
   let look = null, error = null;
   if (Q.has("section")) {
     const S = Q.get("section"), m = /^([xyz])=(-?\d+(?:\.\d+)?)$/i.exec(S), f = /^face:(.+?)(?:=(-?\d+(?:\.\d+)?))?$/i.exec(S);
+    sec.flip = Q.has("flip");                          // --flip: the section bar's Flip, the other side kept
     if (m) { sec.on = true; sec.axis = m[1].toLowerCase(); sec.off = +m[2]; applySection(); }
     else if (f) {
       // of two faces the same size, such as a slab's front and back, the one facing up, then the one facing the front
@@ -1079,11 +1092,12 @@ async function shotReady() {
       else if (!best) error = `"${f[1]}" has no flat face showing`;
       else { sec.on = true; setFace(best.n, best.p, false, +(f[2] || 0), label(r)); }
     } else error = `--section is x=, y= or z= and a number, or face:NAME, not "${S}"`;
-    if (sec.on) look = secPlane().a.toArray();              // straight at the cut, unless --view says otherwise
+    if (sec.on) look = secPlane().a.multiplyScalar(sec.flip ? -1 : 1).toArray();   // straight at the cut, from the side cut away, unless --view says otherwise
   }
   if (error) return shotStatus(error);
   const dir = viewDir(Q.get("view")) || look || (plating ? PLATE_VIEW : DIRS.home);
   if (Q.has("frames")) return frameSheet(Math.max(2, Math.min(36, +Q.get("frames") || 9)), mo, dir);
+  if (rendering) fitShadow();                          // round what shows now: exploded, posed or cut
   aim(dir, false, visibleBox());
   requestAnimationFrame(() => requestAnimationFrame(shotPicture));   // once two frames are drawn
 }
@@ -1106,6 +1120,7 @@ async function frameSheet(n, mo, dir) {
     for (const r of nodes.values()) if (!r.kids.length && shownRec(r) && !bb.setFromObject(r.obj).isEmpty())
       for (let c = 0; c < 8; c++) pts.push(new THREE.Vector3(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z));
   }
+  if (rendering) fitShadow(box);                       // one shadow camera round all of it, as the camera is
   // aim as the screen does, then close in until those corners fill nine tenths of the picture: Fit's sphere round a spread
   // of parts leaves them small, and here the camera cannot follow them
   const fill = () => {
@@ -1476,7 +1491,8 @@ function buildGround() {
 }
 function setAxes(on) { axesOn = on; axesG.visible = on; $("o-axes").setAttribute("aria-pressed", on); renderTree(); }
 $("o-axes").onclick = () => setAxes(!axesOn);
-$("o-grid").onclick = () => { gridOn = !gridOn; ground.visible = gridOn && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", gridOn); };
+function setGrid(on) { gridOn = on; ground.visible = on && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", on); }
+$("o-grid").onclick = () => setGrid(!gridOn);
 
 // ---------- visual style ----------
 let mode = "edges";
@@ -1519,8 +1535,8 @@ helpBtn.onclick = () => showHelp(helpPop.hidden);
 
 // ---------- render: soft shadows on the ground, tone mapping, no edge lines ----------
 let rendering = false;
-function fitShadow() {
-  const b = visibleBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.6;
+function fitShadow(b = visibleBox()) {             // the sun's shadow camera round b: what shows, unless told
+  const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.6;
   sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(-0.45, -0.7, 1).normalize().multiplyScalar(r * 3));
   const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = r * 6; s.updateProjectionMatrix();
 }
@@ -2842,15 +2858,16 @@ cubeCanvas.addEventListener("click", (e) => {
 });
 
 // ---------- theme ----------
-// light or dark, or the system's; remembered by the browser, for every model
-function setTheme(t) {
+// light or dark, or the system's; remembered by the browser, for every model. plynth shot names one with ?theme= (its
+// --theme, light unless told), so a command draws the same picture on any machine, and that one is not remembered
+function setTheme(t, keep = true) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", b.dataset.themeSet === t);
-  try { localStorage.setItem("plynth-theme", t); } catch {}
+  if (keep) try { localStorage.setItem("plynth-theme", t); } catch {}
 }
 for (const b of document.querySelectorAll("[data-theme-set]")) b.onclick = () => setTheme(b.dataset.themeSet);
 let theme0 = ""; try { theme0 = localStorage.getItem("plynth-theme") || ""; } catch {}
-setTheme(theme0);
+if (SHOT && ["light", "dark"].includes(Q.get("theme"))) setTheme(Q.get("theme"), false); else setTheme(theme0);
 function paint() { scene.background = new THREE.Color(css("--stage")); if (nodes.size) { buildGround(); setMode(mode); if (sec.on) applySection(); } }
 paint();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);

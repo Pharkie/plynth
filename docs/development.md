@@ -19,7 +19,7 @@ plynth plynth/example/out
 [design-system.md](design-system.md) holds the page's rules: what
 each colour means, the type sizes, the buttons, where panels go, the icons
 and the motion. Follow it, and add a rule there when a change needs one.
-Before a release, run the twelve checks:
+Before a release, run the thirteen checks:
 
 ```sh
 node scripts/check-cli.mjs
@@ -32,6 +32,7 @@ node scripts/check-joints.mjs
 node scripts/check-images.mjs
 node scripts/check-isolate.mjs
 node scripts/check-motion-bar.mjs
+node scripts/check-shot.mjs
 node scripts/check-screenshots.mjs
 node scripts/check-syntax.mjs
 ```
@@ -91,6 +92,17 @@ through a reload, until Part details shows them again. Given a folder,
 `node scripts/check-motion-bar.mjs out/mb`, it keeps the model and a picture
 of each step there to look at, as the isolate check does. It needs a
 browser, and Node 22.
+The shot check reads off `plynth shot`'s pictures, on a made-up block with a
+blue tower on it and three prints, that each thing a person sets on the
+screen comes out in the picture: the light theme on a machine set to dark,
+and `--theme dark` on one set to light (the browser's own flag plays the
+machine's setting); the ground grid and the origin axes, and each gone with
+`--no-grid` or `--no-axes` and the other kept; `--render`'s shadow on the
+ground and no edge lines; `--section` looking straight at the cut with the
+side below it kept, and `--flip` keeping the other side, the tower's; and
+`--plate` by number, as a print test, or by a print's name or label, picking
+just that print. It needs a browser, and given a folder it keeps the model
+and the pictures there to look at.
 `check-screenshots` checks the list of the docs' pictures, and warns about
 the ones that may be out of date: see [Releasing](#releasing).
 The last parses every script in the page, the viewer and the server, so a
@@ -99,7 +111,8 @@ load the page in a browser and read its console.
 
 `check-drawings` checks the sheets viewer.json may list and how they are
 numbered, `plynth drawings`, and, where a browser is installed, that
-`plynth shot --drawing` draws the sheet itself.
+`plynth shot --drawing` draws the sheet itself, on the light theme's stage
+or with `--theme dark` the dark one's.
 
 ## Releasing
 

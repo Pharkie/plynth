@@ -97,6 +97,12 @@ writes a PNG, so an agent can look at what it built:
     --hide NAME[,NAME]       hide those parts or groups
     --show NAME[,NAME]       show parts viewer.json hides, and the groups they are in
     --style S                shaded, edges (the default), hidden, xray or wireframe
+    --render                 Render, as in Display: soft shadows and finished materials,
+                             with no edge lines or ground grid
+    --no-grid                without the ground grid, as Display's Ground grid turned off
+    --no-axes                without the origin axes, as Display's Origin axes turned off
+    --theme light|dark       the page's theme (default light, whatever the machine's own
+                             setting, so a command draws the same picture on any machine)
     --ortho                  orthographic, so sizes read true across the picture
     --explode, --explode=N   all levels, or N levels of the tree
     --spread N               how far apart, 0 to 3, as Explode's slider (default 1)
@@ -114,14 +120,17 @@ writes a PNG, so an agent can look at what it built:
                              30 frames a second (needs ffmpeg on the PATH)
     --section x=10           cut the model at x = 10 mm and keep what is below that;
                              y=-5 and z=2 work the same way
-    --plate NAME             one of the print plates, by its name, on its bed
-    --drawing NAME           one of the build's drawing sheets, by its number, title or
-                             file, fitted to --size; make that larger to read small numbers
     --section face:NAME      cut at the largest flat face of that part (of two the
                              same size, the one facing up or to the front), keeping
                              the part; face:NAME=-2 cuts 2 mm into it, along its normal.
                              With --section and no --view, the picture looks straight
                              at the cut
+    --flip                   with --section, keep the other side, as the section bar's Flip
+    --plate NAME             one of the print plates on its bed, by its name or number
+                             ("2", or "test 1" for a print test), as open takes it; or a
+                             print's name, for its plate with that print picked
+    --drawing NAME           one of the build's drawing sheets, by its number, title or
+                             file, fitted to --size; make that larger to read small numbers
 
 clashes lists the parts whose solids overlap, as the page's Clashes panel
 does and with its own check, each pair to check or expected, how deep and
@@ -541,7 +550,8 @@ const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" 
 
 async function shot(args) {
   const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
-    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [] };
+    hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [],
+    flip: false, render: false, grid: true, axes: true, theme: "light" };
   const folder = readArgs(args, "shot", o, (k, v, val) => {
     if (k === "--view") o.view = val();
     else if (k === "--out") o.out = val();
@@ -559,6 +569,11 @@ async function shot(args) {
     else if (k === "--plate") o.plate = val();
     else if (k === "--drawing") o.drawing = val();
     else if (k === "--pose") o.pose.push(val());
+    else if (k === "--flip") o.flip = true;
+    else if (k === "--render") o.render = true;
+    else if (k === "--no-grid") o.grid = false;
+    else if (k === "--no-axes") o.axes = false;
+    else if (k === "--theme") o.theme = val();
     else return false;
     return true;
   });
@@ -570,6 +585,8 @@ async function shot(args) {
   if (!m || +m[1] < 100 || +m[2] < 100 || +m[1] > 8000 || +m[2] > 8000) fail("shot: --size is WIDTHxHEIGHT, such as 1600x1000");
   if (o.explode !== null && !/^\d*$/.test(o.explode)) fail("shot: --explode=N takes a number of levels");
   if (o.style !== null && !STYLES.includes(o.style)) fail(`shot: --style is one of ${STYLES.join(", ")}`);
+  if (!["light", "dark"].includes(o.theme)) fail("shot: --theme is light or dark");
+  if (o.flip && o.section === null) fail("shot: --flip keeps the other side of a section: give --section as well");
   if (o.spread !== null && !(/^\d+(\.\d+)?$/.test(o.spread) && +o.spread <= 3)) fail("shot: --spread is how far, from 0 to 3 as on Explode's slider, such as 1.5");
   if (o.levels !== null && !/^([1-9]\d*|all)$/i.test(o.levels)) fail("shot: --levels is a number of tree levels, or all");
   if (o.levels !== null && o.explode !== null && o.explode !== "") fail("shot: give the levels once, as --levels or --explode=N");
@@ -590,14 +607,14 @@ async function shot(args) {
   if (o.pose.length && (exploding || o.motion !== null || o.frames !== null || o.plate !== null))
     fail("shot: --pose sets joints by hand on the assembled model, so it does not go with --explode, --motion, --frames or --plate");
   if (o.drawing !== null && (exploding || o.motion !== null || o.section !== null || o.isolate || o.plate !== null || o.view !== null
-    || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length || o.pose.length))
-    fail("shot: a drawing is a sheet of its own, so --drawing takes only --size and --out");
+    || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length || o.pose.length || o.render || !o.grid || !o.axes))
+    fail("shot: a drawing is a sheet of its own, so --drawing takes only --size, --out and --theme");
   const name = o.drawing !== null ? `drawing-${slug(o.drawing)}` : o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
     : o.motion !== null ? `motion-${slug(o.motion)}` : o.plate !== null ? `plate-${slug(o.plate)}` : o.pose.length ? `pose-${slug(o.pose[0].split(/[:=]/)[0])}`
     : o.view || (o.section !== null ? "section" : "iso");
   const out = path.resolve(o.out || `plynth-${name}.png`), film = o.mp4 ? out.replace(/\.png$/i, "") + ".mp4" : null;
 
-  const q = { shot: "", size: `${m[1]}x${m[2]}` };
+  const q = { shot: "", size: `${m[1]}x${m[2]}`, theme: o.theme };
   if (o.view) q.view = o.view;
   if (o.section !== null) q.section = o.section;
   if (exploding) q.explode = o.levels !== null ? (/^all$/i.test(o.levels) ? "" : o.levels) : o.explode ?? "";
@@ -614,6 +631,10 @@ async function shot(args) {
   if (o.plate !== null) q.plate = o.plate;
   if (o.drawing !== null) q.drawing = o.drawing;
   if (o.pose.length) q.pose = o.pose.join(";");
+  if (o.flip) q.flip = "";
+  if (o.render) q.render = "";
+  if (!o.grid) q.grid = "0";
+  if (!o.axes) q.axes = "0";
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
   const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
   let got = 0;

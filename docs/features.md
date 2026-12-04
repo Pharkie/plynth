@@ -204,7 +204,8 @@ Serve several folders at once and switch between them from a menu.
 Save the view as a PNG with the camera button by the view cube, named after
 the model and the time. [`plynth shot`](command-line.md#plynth-shot) draws one
 from the command line, so an agent can check its own work, and a grid of
-moments to see the parts move.
+moments to see the parts move. It takes what Display sets, Render, the grid,
+the axes and the theme, as well as a section, its flip and a plate.
 
 ### Follows the build
 
@@ -217,7 +218,9 @@ glow for a few seconds, and a note names them and any that went.
 
 ### Light and dark
 
-Light and dark themes follow your system, or pick one in Display.
+Light and dark themes follow your system, or pick one in Display. `plynth
+shot` draws in the light theme unless given `--theme dark`, whatever the
+machine's setting, so a command draws the same picture on any machine.
 
 ## What it is for
 

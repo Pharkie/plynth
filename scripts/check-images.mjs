@@ -30,6 +30,7 @@ import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as IM from "../viewer/images.mjs";
+import { pixels } from "./drive-page.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const plynth = path.join(root, "bin", "plynth");
@@ -130,21 +131,6 @@ function model(dir, images) {
 }
 
 // ---------- the pictures plynth shot draws ----------
-function pixels(file) {                         // as check-drawings reads them: 8 bits, RGB or RGBA, not interlaced
-  const buf = fs.readFileSync(file), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), n = buf[25] === 6 ? 4 : 3;
-  const idat = [];
-  for (let i = 8; i < buf.length;) { const len = buf.readUInt32BE(i), t = buf.toString("latin1", i + 4, i + 8); if (t === "IDAT") idat.push(buf.subarray(i + 8, i + 8 + len)); i += 12 + len; }
-  const raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * n), row = w * n;
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (row + 1)], src = raw.subarray(y * (row + 1) + 1, (y + 1) * (row + 1));
-    for (let x = 0; x < row; x++) {
-      const A = x >= n ? out[y * row + x - n] : 0, B = y ? out[(y - 1) * row + x] : 0, C = x >= n && y ? out[(y - 1) * row + x - n] : 0;
-      const p = A + B - C, pa = Math.abs(p - A), pb = Math.abs(p - B), pc = Math.abs(p - C);
-      out[y * row + x] = (src[x] + [0, A, B, (A + B) >> 1, pa <= pb && pa <= pc ? A : pb <= pc ? B : C][f]) & 255;
-    }
-  }
-  return { w, h, rgb: (x, y) => [...out.subarray((y * w + x) * n, (y * w + x) * n + 3)] };
-}
 // where each of the three colours is in a picture, leaving out the view cube's corner: the middle of its pixels, how
 // many, and how bright on average; and the colour at the clear quarter's middle
 const KINDS = {
