@@ -12,6 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -24,26 +25,27 @@ const FACES = [[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0,
   [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [-1, 0, 0]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1], [1, 0, 0]]];   // corners counter-clockwise from outside, then the normal
 export const box = (x, y, z) => FACES.map((f) => ({ pts: f.slice(0, 4).map(([i, j, k]) => [x[i], y[j], z[k]]), n: f[4] }));
 const yUp = ([x, y, z], s = 1) => [x * s, z * s, -y * s];
-export function glb(parts) {                    // [{name, box}] to a GLB
-  let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [];
+export function glb(parts) {                    // [{name, box, colour}] to a GLB; colour [r, g, b], 0 to 1, else a grey
+  let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [], materials = [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.7, 1] } }];
   const add = (arr, Type, target) => {
     const b = Buffer.from(new Type(arr).buffer);
     views.push({ buffer: 0, byteOffset: bin.length, byteLength: b.length, target }); bin = Buffer.concat([bin, b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
     return views.length - 1;
   };
   parts.forEach((p) => {
+    const mat = p.colour ? materials.push({ pbrMetallicRoughness: { baseColorFactor: [...p.colour, 1] } }) - 1 : 0;
     const prims = p.box.map((f) => {
       const pos = f.pts.flatMap((q) => yUp(q, 1 / 1000)), nor = [0, 1, 2, 3].flatMap(() => yUp(f.n));
       const axis = (k) => pos.filter((_, i) => i % 3 === k);
       accs.push({ bufferView: add(pos, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3", min: [0, 1, 2].map((k) => Math.min(...axis(k))), max: [0, 1, 2].map((k) => Math.max(...axis(k))) });
       accs.push({ bufferView: add(nor, Float32Array, 34962), componentType: 5126, count: 4, type: "VEC3" });
       accs.push({ bufferView: add([0, 1, 2, 0, 2, 3], Uint16Array, 34963), componentType: 5123, count: 6, type: "SCALAR" });
-      return { attributes: { POSITION: accs.length - 3, NORMAL: accs.length - 2 }, indices: accs.length - 1, material: 0 };
+      return { attributes: { POSITION: accs.length - 3, NORMAL: accs.length - 2 }, indices: accs.length - 1, material: mat };
     });
     meshes.push({ primitives: prims }); nodes.push({ name: p.name, mesh: meshes.length - 1 });
   });
   const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: "model", children: nodes.map((_, i) => i) }], meshes,
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.7, 1] } }], accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
+    materials, accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, c)]);
   const J = pad(json, 0x20), B = pad(bin, 0), h = Buffer.alloc(12), c = Buffer.alloc(8);
   h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + J.length + 8 + B.length, 8);
@@ -56,7 +58,26 @@ export function stl(faces) {                    // a box as an ASCII STL, in mm
   return "solid box\n" + faces.map((f) => tri(f, 0, 1, 2) + tri(f, 0, 2, 3)).join("") + "endsolid box\n";
 }
 
-function findBrowser() {
+// the pixels of a PNG as Chrome's canvas writes it, as plynth shot does: 8 bits, RGB or RGBA, not interlaced. rgb(x, y)
+// is [r, g, b], at(x, y) "#rrggbb"
+export function pixels(file) {
+  const buf = fs.readFileSync(file), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), n = buf[25] === 6 ? 4 : 3;
+  const idat = [];
+  for (let i = 8; i < buf.length;) { const len = buf.readUInt32BE(i), t = buf.toString("latin1", i + 4, i + 8); if (t === "IDAT") idat.push(buf.subarray(i + 8, i + 8 + len)); i += 12 + len; }
+  const raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * n), row = w * n;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (row + 1)], src = raw.subarray(y * (row + 1) + 1, (y + 1) * (row + 1));
+    for (let x = 0; x < row; x++) {
+      const A = x >= n ? out[y * row + x - n] : 0, B = y ? out[(y - 1) * row + x] : 0, C = x >= n && y ? out[(y - 1) * row + x - n] : 0;
+      const p = A + B - C, pa = Math.abs(p - A), pb = Math.abs(p - B), pc = Math.abs(p - C);
+      out[y * row + x] = (src[x] + [0, A, B, (A + B) >> 1, pa <= pb && pa <= pc ? A : pb <= pc ? B : C][f]) & 255;
+    }
+  }
+  const rgb = (x, y) => [...out.subarray((y * w + x) * n, (y * w + x) * n + 3)];
+  return { w, h, rgb, at: (x, y) => "#" + rgb(x, y).map((v) => v.toString(16).padStart(2, "0")).join("") };
+}
+
+export function findBrowser() {
   if (process.env.PLYNTH_BROWSER) return fs.existsSync(process.env.PLYNTH_BROWSER) ? process.env.PLYNTH_BROWSER : null;
   const home = os.homedir(), env = process.env;
   const mac = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Google Chrome Canary"]

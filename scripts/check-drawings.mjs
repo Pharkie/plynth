@@ -11,16 +11,17 @@
 //   2. "2", a title or a file, with or without its extension and in either case, does not find its sheet;
 //   3. plynth drawings --json does not give each sheet its number, title, file, path and when it was drawn (null for one
 //      not drawn yet), and what was refused; or its text does not say which are not drawn yet;
-//   4. with a browser installed: plynth shot --drawing does not draw the sheet itself, fitted on the stage at --size, or
-//      does not name the sheets when asked for one there is not, or takes --explode with it.
+//   4. with a browser installed: plynth shot --drawing does not draw the sheet itself, fitted on the stage at --size, the
+//      stage in the light theme unless --theme dark, or does not name the sheets when asked for one there is not, or
+//      takes --explode with it.
 // Plain Node, no dependencies.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import zlib from "node:zlib";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as D from "../viewer/drawings.mjs";
+import { pixels } from "./drive-page.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const plynth = path.join(root, "bin", "plynth");
@@ -71,23 +72,6 @@ check(/1\. Front view/.test(text) && /side\.svg: not drawn yet/.test(text) && /l
   `3: the text names each sheet, the one not drawn yet and the one left out:\n${text}`);
 
 // ---------- 4: plynth shot --drawing, where a browser can run ----------
-// the pixels of a PNG as Chrome's canvas writes it: 8 bits, RGB or RGBA, not interlaced
-function pixels(file) {
-  const buf = fs.readFileSync(file), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), type = buf[25], n = type === 6 ? 4 : 3;
-  const idat = [];
-  for (let i = 8; i < buf.length;) { const len = buf.readUInt32BE(i), t = buf.toString("latin1", i + 4, i + 8); if (t === "IDAT") idat.push(buf.subarray(i + 8, i + 8 + len)); i += 12 + len; }
-  const raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * n), row = w * n;
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (row + 1)], src = raw.subarray(y * (row + 1) + 1, (y + 1) * (row + 1));
-    for (let x = 0; x < row; x++) {
-      const A = x >= n ? out[y * row + x - n] : 0, B = y ? out[(y - 1) * row + x] : 0, C = x >= n && y ? out[(y - 1) * row + x - n] : 0;
-      const p = A + B - C, pa = Math.abs(p - A), pb = Math.abs(p - B), pc = Math.abs(p - C);
-      const pred = [0, A, B, (A + B) >> 1, pa <= pb && pa <= pc ? A : pb <= pc ? B : C][f];
-      out[y * row + x] = (src[x] + pred) & 255;
-    }
-  }
-  return { w, h, at: (x, y) => "#" + [...out.subarray((y * w + x) * n, (y * w + x) * n + 3)].map((v) => v.toString(16).padStart(2, "0")).join("") };
-}
 const browser = spawnSync(process.execPath, [plynth, "shot", dir, "--drawing", "nothing"], { encoding: "utf8" });
 if (/needs Chrome, Chromium, Edge or Brave/.test(browser.stderr)) console.log("check-drawings: no browser here, so plynth shot --drawing is not checked");
 else {
@@ -102,10 +86,14 @@ else {
     check(p.at(300, 250) === RED, `4: the sheet itself in the middle (${RED}), not ${p.at(300, 250)}`);
     // fitted with 24 px all round: 552 wide, so 552 x 390 for A4, its top 55 px down
     check(p.at(300, 40) !== RED && p.at(300, 70) === RED, `4: the sheet fitted to the width, its top near y 55: ${p.at(300, 40)} at 40, ${p.at(300, 70)} at 70`);
-    check(p.at(5, 5) !== RED, "4: the stage round the sheet");
+    check(p.at(5, 5) === "#dde1e6", `4: the stage round the sheet is the light theme's, #dde1e6, not ${p.at(5, 5)}`);
   }
+  const dark = path.join(dir, "front-dark.png");
+  const rd = spawnSync(process.execPath, [plynth, "shot", dir, "--drawing", "front", "--size", "600x500", "--theme", "dark", "--out", dark], { encoding: "utf8" });
+  check(rd.status === 0 && fs.existsSync(dark) && pixels(dark).at(5, 5) === "#2b2f35" && pixels(dark).at(300, 250) === RED,
+    `4: with --theme dark, the stage round the sheet is not the dark theme's, #2b2f35: ${rd.stderr.trim() || (fs.existsSync(dark) && pixels(dark).at(5, 5))}`);
   const mix = spawnSync(process.execPath, [plynth, "shot", dir, "--drawing", "1", "--explode"], { encoding: "utf8" });
-  check(mix.status !== 0 && /--drawing takes only --size and --out/.test(mix.stderr), `4: --drawing with --explode is refused: ${mix.stderr.trim()}`);
+  check(mix.status !== 0 && /--drawing takes only --size, --out and --theme/.test(mix.stderr), `4: --drawing with --explode is refused: ${mix.stderr.trim()}`);
 }
 fs.rmSync(dir, { recursive: true, force: true });
 

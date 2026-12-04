@@ -40,37 +40,53 @@ npx plynth shot ./out --view top --out top.png
 npx plynth shot ./out --explode --size 1200x800
 npx plynth shot ./out --isolate knob --view front --ortho
 npx plynth shot ./out --section z=20
+npx plynth shot ./out --section z=20 --flip
 npx plynth shot ./out --section face:knob=-2
 npx plynth shot ./out --hide box_lid --style xray
+npx plynth shot ./out --render --no-axes
+npx plynth shot ./out --no-grid --theme dark
 npx plynth shot ./out --spread 2 --levels 2
 npx plynth shot ./out --motion Lid --at 50%
 npx plynth shot ./out --pose "Lid=-40" --pose "Knob:Press=-0.5"
 npx plynth shot ./out --plate Panel
+npx plynth shot ./out --plate 2
+npx plynth shot ./out --plate knob
 npx plynth shot ./out --drawing 1
 ```
 
 `--view` is iso, front, back, left, right, top or underside, or a direction
 towards the camera such as `0,-0.64,0.77`, to look square at a tilted face
-(`0,-1,0` is front). `--explode`
-spreads every level of the tree and `--explode=2` two of them. `--isolate`
-shows one part or group, by its name in `assembly.glb` or its label.
-`--ortho` draws without perspective. `--section x=10` cuts the model at
-x = 10 mm and keeps what is below that, and `y=` and `z=` work the same
-way. `--section face:knob` cuts at that part's largest flat face, keeping
-the part, and `face:knob=-2` cuts 2 mm into it. With a section and no
-`--view`, the picture looks straight at the cut. `--hide` hides parts or
-groups, and `--show` brings back ones viewer.json hides. `--style` is
-shaded, edges, hidden, xray or wireframe, as in Display. `--spread` and
-`--levels` set Explode's two sliders. `--motion Lid --at 50%` poses one of
-Play's motions, by its label, at a moment in ms, in seconds or as a share
-of it. `--pose` sets joints by hand, as the motion bar does, in mm or degrees
-from where the build puts the part: a value for each of a motion's joints in
-turn, `"Knob=-90,-0.5"`, or one joint by its name, `"Knob:Press=-0.5"`. A
-joint stays within its limits, or as far as Play takes it where it has none,
-and `--pose` repeats for several motions. `--plate` draws one of the print plates on its bed. `--drawing` draws one
-of the build's drawing sheets, by its number, title or file, fitted to
-`--size` on its own; make the picture larger to read small numbers, such as
-`--drawing 1 --size 4000x2800`. The picture fits whatever shows.
+(`0,-1,0` is front). `--explode` spreads every level of the tree and
+`--explode=2` two of them. `--isolate` shows one part or group, by its name
+in `assembly.glb` or its label. `--ortho` draws without perspective.
+`--section x=10` cuts the model at x = 10 mm and keeps what is below that,
+and `y=` and `z=` work the same way. `--section face:knob` cuts at that
+part's largest flat face, keeping the part, and `face:knob=-2` cuts 2 mm
+into it. `--flip` keeps the other side, as the section bar's Flip does. With
+a section and no `--view`, the picture looks straight at the cut. `--hide`
+hides parts or groups, and `--show` brings back ones viewer.json hides.
+`--style` is shaded, edges, hidden, xray or wireframe, as in Display.
+`--render` turns on Display's Render: soft shadows and finished materials,
+with no edge lines or ground grid. `--no-grid` and `--no-axes` turn off
+Display's Ground grid and Origin axes. `--theme` is light or dark, and light
+unless you say: a shot does not follow the machine's own setting, so the
+same command draws the same picture on any machine.
+
+`--spread` and `--levels` set Explode's two sliders. `--motion Lid --at 50%`
+poses one of Play's motions, by its label, at a moment in ms, in seconds or
+as a share of it. `--pose` sets joints by hand, as the motion bar does, in
+mm or degrees from where the build puts the part: a value for each of a
+motion's joints in turn, `"Knob=-90,-0.5"`, or one joint by its name,
+`"Knob:Press=-0.5"`. A joint stays within its limits, or as far as Play
+takes it where it has none, and `--pose` repeats for several motions.
+`--plate` draws one of the print plates on its bed, as the Plates panel
+shows it, by its name or number as `plynth open` takes it: `2`, or
+`"test 1"` for a print test. Given a print's name or label instead, it draws
+the plate that print is on with the print picked, as clicking its row in the
+panel does. `--drawing` draws one of the build's drawing sheets, by its
+number, title or file, fitted to `--size` on its own; make the picture
+larger to read small numbers, such as `--drawing 1 --size 4000x2800`. The
+picture fits whatever shows.
 
 The agent cannot watch the parts move, so `--frames` lays the moments out
 for it to read. `--frames 9 --explode`, or `--frames 9 --motion Lid`, draws
