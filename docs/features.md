@@ -50,6 +50,16 @@ the picked part alone; pressed with nothing picked, it waits for you to pick
 one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
 the next press starts afresh.
 
+A strip under the Browser's title has an eye for each kind of part that
+viewer.json's `kinds` names, such as "Test prints (2)". Its eye hides or shows
+every part of that kind, wherever it sits in the tree. The rows stay in their
+components, greyed while hidden and marked with the kind's badge (TEST), and
+each part keeps its own eye, so showing the kind puts back what was showing.
+A part hidden this way is hidden as any other is, for framing, Isolate,
+Explode, Section and Clashes. A kind marked `hidden` starts hidden; after
+that the browser remembers your choice for the model, as it remembers the
+Browser's fold. Without `kinds` there is no strip.
+
 ### Section
 
 Cut across any axis, or press Face and click a face of the model, such as a

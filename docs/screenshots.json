@@ -5,7 +5,7 @@
       "file": "docs/screenshot.jpg",
       "kind": "screenshot",
       "used_by": ["docs/features.md"],
-      "shows": "Plynth's page as it is now, dark theme, on the example model: Render on, the lid lifted in the motion bar to show the board inside, the Screws picked with their details and their Lid motion, and the Browser open on the groups.",
+      "shows": "Plynth's page as it is now, dark theme, on the example model: Render on, the lid lifted in the motion bar to show the board inside, the Screws picked with their details and their Lid motion, and the Browser open on the groups, with its strip of kinds (Test prints, hidden).",
       "make": "node scripts/docs-shots.mjs docs/screenshot.jpg",
       "stale_after": ["viewer/", "example/out/"]
     },

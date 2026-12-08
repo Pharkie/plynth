@@ -136,7 +136,13 @@ input[type="number"] { font-family: var(--mono); }
 /* the Browser, which folds to its title */
 #items { padding: 8px; }
 #items.folded .ph { margin-bottom: 0; }
-#items.folded #tree { display: none; }
+#items.folded #tree, #items.folded #kinds { display: none; }
+/* the kinds strip: one chip for each kind of part, under the title; an eye, its name and its count */
+#kinds { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px 4px; padding: 0 0 2px; }
+#kinds button.kind { flex-direction: row; gap: 4px; min-width: 24px; min-height: 24px; height: 24px; padding: 0 8px 0 4px; border-radius: var(--r-sm); }
+#kinds button.kind svg.i { width: 15px; height: 15px; }
+#kinds button.kind .n { color: var(--muted); }
+#kinds button.kind.off { color: var(--muted); }
 #tree { margin: 0 -8px -8px; padding: 4px 4px 8px; border-top: 1px solid var(--line); }
 #items > #tree { overflow: auto; }
 /* a tree row: 26 px, with 24 px buttons, the floor WCAG 2.2 AA sets for targets, so a long tree fits */
@@ -152,6 +158,8 @@ input[type="number"] { font-family: var(--mono); }
 .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .row button.nm { display: block; width: auto; padding: 0 4px; margin-left: -4px; color: inherit; }
 .row button.nm:hover { background: none; }
+.row .badge { flex: none; font: 600 var(--fs-s)/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  border: 1px solid var(--line); border-radius: var(--r-chip); padding: 0 4px; margin-left: 4px; }
 .row.off .nm, .row.off .ico { color: var(--muted); }           /* hidden: muted ink, never faded below AA */
 
 #cubewrap { position: fixed; top: 4px; right: 4px; width: 160px; height: 160px; }
@@ -449,6 +457,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
   <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
+  <div id="kinds" role="group" aria-label="Kinds of part" hidden></div>
   <div id="tree" class="scroll" role="tree"></div>
 </section>
 <section id="platePanel" class="panel" aria-label="Plates" hidden>
@@ -631,6 +640,7 @@ const markOpen = (el) => opened.set(el, ++openSeq);
 // ---------- the project: which folder, and its options from viewer.json ----------
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
+let KINDS = [];                // viewer.json's "kinds": a name, the parts it covers, and whether they start hidden
 let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
 const Q = new URLSearchParams(location.search), SHOT = Q.has("shot") || Q.has("clashes");
@@ -659,6 +669,10 @@ function applyOptions(o) {
   drawingsFrom(opts);                                                       // Drawings (2), and the sheets to list
   if (opts.storage_prefix) store = opts.storage_prefix;
   FINISH = (opts.finishes || []).flatMap(([re, kind]) => { try { return [[new RegExp(re), kind]]; } catch { return []; } });
+  KINDS = (opts.kinds || []).flatMap((k) => {
+    if (!k || !k.name || !k.match) return [];
+    try { return [{ name: String(k.name), re: new RegExp(k.match), hidden: !!k.hidden, badge: String(k.badge ?? k.name.slice(0, 6)).toUpperCase(), recs: [] }]; } catch { return []; }
+  });
   IMAGES = IM.imageList(opts);                                             // the pictures on parts
   try { Object.assign(lights, JSON.parse(localStorage.getItem(store + "-lights") || "{}")); } catch {}
 }
@@ -920,7 +934,7 @@ else ready.then(() => Promise.all([
   $("t-play").disabled = !motion.length;
   for (const r of roots) expanded.add(r.name);
   levelChoices();
-  setOff(opts.hidden || []); renderTree(); changed();
+  setOff(opts.hidden || []); startKinds(); renderTree(); changed();
   setMode("edges"); applyLights(); view("home", false);
   $("loading").hidden = true;
   if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
@@ -965,7 +979,8 @@ function named(want) {
   const all = [...nodes.values()]; want = want.toLowerCase();
   return all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
 }
-const noPart = (n) => `no part called "${n}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
+const kindNamed = (want) => KINDS.find((k) => k.name.toLowerCase() === want.toLowerCase());
+const noPart = (n) => `no part called "${n}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ") + (KINDS.length ? "; the kinds: " + KINDS.map((k) => k.name).join(", ") : "");
 // ?view= is a standard view or a direction x,y,z towards the camera
 function viewDir(v) {
   if (/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(v || "")) return v.split(",").map(Number);
@@ -1013,8 +1028,9 @@ const smooth = (k) => k * k * (3 - 2 * k);           // the ease Play and explod
 async function shotReady() {
   const list = (k) => Q.getAll(k).flatMap((v) => v.split(",")).map((s) => s.trim()).filter(Boolean);
   // what shows: --show brings back a part viewer.json hides, and the groups it is in; --hide hides one; --isolate keeps one
-  for (const n of list("show")) { const r = named(n); if (!r) return shotStatus(noPart(n)); for (let x = r; x; x = x.parent) x.obj.visible = true; }
-  for (const n of list("hide")) { const r = named(n); if (!r) return shotStatus(noPart(n)); r.obj.visible = false; }
+  // a kind's name, as viewer.json's "kinds" gives it, stands for all its parts
+  for (const n of list("show")) { const k = kindNamed(n), r = k ? null : named(n); if (k) { setKind(k, false, true); for (const p of k.recs) for (let x = p; x; x = x.parent) x.obj.visible = true; continue; } if (!r) return shotStatus(noPart(n)); for (let x = r; x; x = x.parent) x.obj.visible = true; }
+  for (const n of list("hide")) { const k = kindNamed(n), r = k ? null : named(n); if (k) { setKind(k, true, true); continue; } if (!r) return shotStatus(noPart(n)); r.obj.visible = false; }
   if (Q.get("isolate")) {
     const r = named(Q.get("isolate"));
     if (!r) return shotStatus(noPart(Q.get("isolate")));
@@ -1223,9 +1239,11 @@ function renderTree() {
     const group = rec.kids.length > 0, on = shownRec(rec);
     const d = row(rec.depth, `${group ? `<button class="car" type="button" aria-expanded="${expanded.has(rec.name)}" aria-label="Expand">${ICON.car}</button>` : '<span class="car"></span>'}`
       + `<button class="eye" type="button" aria-label="Show or hide">${rec.obj.visible ? ICON.eye : ICON.off}</button>`
-      + `<span class="ico">${group ? ICON.comp : `<span class="sw" style="background:${rec.color}"></span>`}</span><button class="nm" type="button"></button>`,
+      + `<span class="ico">${group ? ICON.comp : `<span class="sw" style="background:${rec.color}"></span>`}</span><button class="nm" type="button"></button>`
+      + (rec.kind ? '<span class="badge"></span>' : ""),
       (on ? "" : "off") + (rec === picked ? " picked" : ""));
     d.querySelector(".nm").textContent = label(rec);
+    if (rec.kind) d.querySelector(".badge").textContent = rec.kind.badge;
     d.querySelector(".nm").onclick = () => pick(rec);
     d.querySelector(".eye").onclick = () => { endIsolate(); rec.obj.visible = !rec.obj.visible; changed(); push(); };
     if (group) d.querySelector(".car").onclick = () => { expanded.has(rec.name) ? expanded.delete(rec.name) : expanded.add(rec.name); renderTree(); };
@@ -1243,9 +1261,43 @@ function foldBrowser(on) {
 }
 foldBtn.onclick = () => foldBrowser(!itemsEl.classList.contains("folded"));
 try { if (localStorage.getItem("plynth-browser-folded") === "1") foldBrowser(true); } catch {}
+// ---------- kinds of part: viewer.json's "kinds", one eye for every part of a kind, wherever it sits in the tree ----------
+// A kind hidden is its parts hidden, as any hidden part is, so framing, Isolate, Explode, Section and Clashes treat it as
+// they treat the eye on a row. Each part's own state is kept (kindSaved) for the eye to put back.
+const kindOff = (k) => k.recs.length > 0 && k.recs.every((r) => !r.obj.visible);
+function setKind(k, hide, keep = false) {
+  for (const r of k.recs) {
+    if (hide) { if (r.obj.visible) r.kindSaved = true; else if (r.kindSaved === undefined) r.kindSaved = false; r.obj.visible = false; }
+    else { r.obj.visible = r.kindSaved !== false; r.kindSaved = undefined; }
+  }
+  if (!keep) { try { const m = JSON.parse(localStorage.getItem(store + "-kinds") || "{}"); m[k.name] = hide; localStorage.setItem(store + "-kinds", JSON.stringify(m)); } catch {} }
+}
+function startKinds() {
+  let mem = {};
+  if (!SHOT) try { mem = JSON.parse(localStorage.getItem(store + "-kinds") || "{}"); } catch {}
+  for (const k of KINDS) {
+    k.recs = [...nodes.values()].filter((r) => k.re.test(r.name) && !(r.parent && k.re.test(r.parent.name)));   // a group of the kind covers its parts
+    for (const r of k.recs) r.kind = k;
+    if ((mem[k.name] ?? k.hidden) && !kindOff(k)) setKind(k, true, true);
+  }
+  KINDS = KINDS.filter((k) => k.recs.length);
+}
+function renderKinds() {
+  const el = $("kinds"); el.textContent = ""; el.hidden = !KINDS.length;
+  for (const k of KINDS) {
+    const off = kindOff(k), b = document.createElement("button");
+    b.type = "button"; b.className = "kind" + (off ? " off" : ""); b.setAttribute("aria-pressed", "false");
+    b.title = `${off ? "Show" : "Hide"} every part of this kind, wherever it sits in the tree`; b.setAttribute("aria-label", `${off ? "Show" : "Hide"} ${k.name}`);
+    b.innerHTML = off ? ICON.off : ICON.eye;
+    const nm = document.createElement("span"); nm.textContent = k.name; b.appendChild(nm);
+    const n = document.createElement("span"); n.className = "n"; n.textContent = `(${k.recs.length})`; b.appendChild(n);
+    b.onclick = () => { endIsolate(); setKind(k, !off); changed(); push(); };
+    el.appendChild(b);
+  }
+}
 function setOff(list) { for (const r of nodes.values()) r.obj.visible = !list.includes(r.name); }
 function changed() {
-  renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow();
+  renderKinds(); renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow();
   pose.S = null; if (posed()) poseCheck();          // what shows may have changed: the pose's clashes, from what shows now
 }
 

@@ -64,7 +64,10 @@ and `y=` and `z=` work the same way. `--section face:knob` cuts at that
 part's largest flat face, keeping the part, and `face:knob=-2` cuts 2 mm
 into it. `--flip` keeps the other side, as the section bar's Flip does. With
 a section and no `--view`, the picture looks straight at the cut. `--hide`
-hides parts or groups, and `--show` brings back ones viewer.json hides.
+hides parts or groups, and `--show` brings back ones viewer.json hides. Both
+take the name of one of viewer.json's `kinds` as well, such as
+`--hide "Test prints"`, and `--show "Test prints"` brings back a kind that
+starts hidden.
 `--style` is shaded, edges, hidden, xray or wireframe, as in Display.
 `--render` turns on Display's Render: soft shadows and finished materials,
 with no edge lines or ground grid. `--no-grid` and `--no-axes` turn off

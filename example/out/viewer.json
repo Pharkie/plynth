@@ -23,6 +23,14 @@
    "acrylic"
   ]
  ],
+ "kinds": [
+  {
+   "name": "Test prints",
+   "match": "_test_",
+   "badge": "TEST",
+   "hidden": true
+  }
+ ],
  "frame": "box",
  "floor_z": 0,
  "play_hint": "Lift the lid off and turn the knob",

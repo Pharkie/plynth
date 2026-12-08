@@ -73,17 +73,24 @@ for loc in PolarLocations(8, 24):
 knob -= at(0, 4, 9.4, Box(1.2, 6, 1, align=LOW)) + Cylinder(3.1, 4, align=LOW)
 knob = at(*KNOB, H + LID, knob)
 
+# two test prints, to the side: a coupon for the screw holes and one for the knob's bore. They sit in the tree with
+# the parts they test, and viewer.json's "kinds" gives them one eye
+coupon = at(W / 2 + 14, -D / 2 + 8, 0, Box(20, 14, 3, align=LOW)) - at(W / 2 + 14, -D / 2 + 8, 0, Cylinder(1.4, 3, align=LOW))
+bore = at(W / 2 + 14, D / 2 - 12, 0, Cylinder(8, 4, align=LOW)) - at(W / 2 + 14, D / 2 - 12, 0, Cylinder(3.1, 4, align=LOW))
+
 assembly = group("example",
                  group("box",
                        leaf("box_base", shell, (0.20, 0.22, 0.25)),
                        leaf("box_inserts", inserts, (0.80, 0.62, 0.30)),
                        board,
+                       leaf("box_test_screw_hole", coupon, (0.95, 0.75, 0.25)),
                        group("box_lid",
                              leaf("box_lid_panel", at(0, 0, H, panel), (0.30, 0.55, 0.90), 0.6),
                              leaf("box_lid_screws", screws, (0.75, 0.75, 0.78)),
                              leaf("box_lid_keys", keys, (0.93, 0.92, 0.88)),
                              leaf("box_lid_pot", pot, (0.70, 0.71, 0.74)))),
-                 leaf("knob", knob, (0.85, 0.35, 0.15)))
+                 leaf("knob", knob, (0.85, 0.35, 0.15)),
+                 leaf("knob_test_bore", bore, (0.95, 0.75, 0.25)))
 
 OUT.mkdir(exist_ok=True)
 export_gltf(assembly, str(OUT / "assembly.glb"), binary=True,
@@ -94,6 +101,7 @@ export_gltf(assembly, str(OUT / "assembly.glb"), binary=True,
     "title": "Example box",
     "labels": {"box_board_pcb": "Circuit board", "box_board_usb": "USB-C socket", "box_board_led": "LED"},
     "finishes": [["screws$|usb$|pot$", "metal"], ["inserts$", "gold"], ["pcb$", "pcb"], ["lid_panel$", "acrylic"]],
+    "kinds": [{"name": "Test prints", "match": "_test_", "badge": "TEST", "hidden": True}],
     "frame": "box",
     "floor_z": 0,
     "play_hint": "Lift the lid off and turn the knob",

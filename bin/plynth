@@ -94,8 +94,8 @@ writes a PNG, so an agent can look at what it built:
     --out FILE.png           (default plynth-VIEW.png, or plynth-section.png, here)
     --size WIDTHxHEIGHT      (default 1600x1000)
     --isolate NAME           only that part or group, by its name or label
-    --hide NAME[,NAME]       hide those parts or groups
-    --show NAME[,NAME]       show parts viewer.json hides, and the groups they are in
+    --hide NAME[,NAME]       hide those parts, groups or kinds (viewer.json's "kinds")
+    --show NAME[,NAME]       show parts or kinds viewer.json hides, and the groups they are in
     --style S                shaded, edges (the default), hidden, xray or wireframe
     --render                 Render, as in Display: soft shadows and finished materials,
                              with no edge lines or ground grid
