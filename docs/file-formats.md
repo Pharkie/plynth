@@ -36,6 +36,7 @@ Every key is optional.
 | `labels` | none | `{"part_name": "Shown as"}` for the tree |
 | `hidden` | none | Parts hidden when the page opens |
 | `finishes` | plastic | `[["pattern", "finish"], ...]`: the first regular expression to match a part's name sets its finish |
+| `kinds` | none | Kinds of part, each with an eye in a strip at the top of the Browser: see below |
 | `frame` | all that shows | The part the standard views aim at |
 | `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
 | `floor_z` | the model's bottom | Height of the grid in mm |
@@ -48,6 +49,22 @@ Every key is optional.
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 | `drawings` | none | The drawing sheets your build writes, for the Drawings panel: see below |
 | `images` | none | Pictures on parts, such as a dial's scale or a label: see below |
+
+`kinds` names kinds of part by name, so one eye in the Browser hides all of a
+kind, wherever its parts sit in the tree. Test prints are the usual one:
+
+```json
+"kinds": [{"name": "Test prints", "match": "_test_", "badge": "TEST", "hidden": true}]
+```
+
+| Key | What it does |
+|---|---|
+| `name` | The kind's name, on its chip in the Browser, and what `--hide` and `--show` take |
+| `match` | A regular expression: every part or group whose name matches is of this kind (a group covers its parts) |
+| `badge` | The small label on the kind's rows. Default: the name, capitals, first six letters |
+| `hidden` | `true` to start with the kind hidden. Default `false`. The browser remembers what a person chooses after that |
+
+A kind that matches no part gets no chip.
 
 The finishes are `plastic`, `metal`, `gold`, `glass`, `pcb`, `acrylic`,
 `clear`, `fabric`, `wood` and `foam`. A `clear` part is 45% opaque, or less
