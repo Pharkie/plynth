@@ -401,6 +401,27 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 /* Drawings: the build's sheets, a row each, last in the left column */
 #drawPanel { padding: 8px; }
 #drawPanel .list p { margin: 6px 6px 4px; }
+/* Photos: what the person photographed with the iPhone, to show the agent; thumbnails, newest first, two across. Pinned
+   under the title: how many, and Take photos; a capture running says to look at the phone */
+#photoPanel { padding: 8px; }
+#ph-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding-block: 4px; }
+#ph-sum { font-weight: 600; }
+#ph-said { margin: 6px 6px 0; color: var(--muted); overflow-wrap: anywhere; }
+#ph-said:empty { display: none; }
+#ph-said b { color: var(--fg); font-weight: 600; }
+#ph-said.warn { color: var(--warn); }
+#photoPanel .list p { margin: 6px 6px 4px; }
+#ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px 6px 4px; }
+#ph-grid > button.th { display: block; padding: 0; min-width: 0; aspect-ratio: 3 / 4; overflow: hidden; border-color: var(--line); background: var(--panel-2); }
+#ph-grid > button.th img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* a photo, open: over the whole window, as a drawing is, fitted to what is left under its bar */
+#photoView { position: fixed; inset: 0; z-index: 20; background: var(--stage); overflow: hidden; outline: none; }
+#pv-img { position: absolute; left: 24px; right: 24px; top: 72px; bottom: 24px; width: calc(100% - 48px); height: calc(100% - 96px); object-fit: contain; box-shadow: none; user-select: none; -webkit-user-drag: none; }
+#pv-bar { top: 12px; left: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; padding: 6px 6px 6px 14px; }
+#pv-bar > .body { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; min-height: var(--hit); }
+#pv-title { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+#pv-bar .grp { display: flex; align-items: center; gap: 4px; }
+#pv-of { font: var(--fs-s) var(--mono); color: var(--muted); }
 /* a drawing, open: over the whole window, model and panels, since a sheet is read on its own and its numbers need the
    room. The sheet lies on the stage like paper on a desk; its bar is top left: the title, the zoom and the × */
 #sheet { position: fixed; inset: 0; z-index: 20; background: var(--stage); overflow: hidden; cursor: grab; touch-action: none; outline: none; }
@@ -449,6 +470,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="b-set" class="panel" type="button" aria-label="Project settings" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button id="b-fil" class="panel" type="button" aria-label="Filament library" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg></button>
+  <button id="b-photos" class="panel" type="button" aria-label="Photos" title="Photos: take pictures of the real thing with your iPhone, to show your agent what to change" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
   <button id="b-info" class="panel" type="button" aria-label="Part details" title="Hide the picked part's details" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg></button>
   <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
 </div>
@@ -475,6 +497,11 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <section id="drawPanel" class="panel" aria-label="Drawings" hidden>
   <div class="ph"><h2>Drawings</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="list scroll"></div><div id="d-foot" class="foot"></div>
+</section>
+<section id="photoPanel" class="panel" aria-label="Photos" hidden>
+  <div class="ph"><h2>Photos</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="ph-head" class="band"><div id="ph-sum"></div><button id="ph-take" class="sm" type="button" title="Open your iPhone's camera, and press its shutter for each photo: the camera comes back for the next one until you cancel on the phone">Take photos</button></div>
+  <div class="list scroll"><div id="ph-said" role="status"></div><div id="ph-grid"></div><div id="ph-none"></div></div><div id="ph-foot" class="foot"></div>
 </section>
 </div>
 
@@ -607,6 +634,21 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
     <span id="sh-zoom" title="The sheet's size on the screen: 100% is its own size"></span>
     <button id="sh-in" class="sm ic" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M7.5 10.5h6M10.5 7.5v6"/></svg></button>
     <button id="sh-fit" class="sm" type="button" title="Fit the sheet to the window (0)">Fit</button>
+    </span>
+    </div>
+    <button class="x" type="button" aria-label="Close" title="Back to the model (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</section>
+
+<section id="photoView" role="dialog" aria-modal="true" aria-labelledby="pv-title" tabindex="-1" hidden>
+  <img id="pv-img" alt="">
+  <div id="pv-bar" class="panel">
+    <div class="body">
+    <div id="pv-title"></div>
+    <span id="pv-of"></span>
+    <span class="grp">
+    <button id="pv-prev" class="sm ic" type="button" aria-label="Newer photo" title="Newer photo (←)"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button id="pv-next" class="sm ic" type="button" aria-label="Older photo" title="Older photo (→)"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
     </span>
     </div>
     <button class="x" type="button" aria-label="Close" title="Back to the model (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -2977,7 +3019,7 @@ setInterval(async () => {
     sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
       plates: !platePanel.hidden, expanded: [...expanded],
       pose: !jbar.hidden && !play && { shown: motion[pose.shown] && motion[pose.shown].label, vals: motion.map((m, i) => [m.label, pose.vals[i]]) },
-      drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
+      photos: !photoPanel.hidden, drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
   } catch {}
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
   setTimeout(() => location.reload(), 600);
@@ -3000,6 +3042,7 @@ function restoreAfterRebuild() {
   }
   if (k.plates || k.plate) { reopen = { id: k.plate, part: k.part }; showPlates(true); }
   if (k.drawings) showDrawings(true);
+  if (k.photos) showPhotos(true);
   const d = k.sheet && sheets.find((x) => x.file === k.sheet.file);
   if (d) openSheet(d, k.sheet.fitted ? null : k.sheet);
   return true;
@@ -4245,6 +4288,109 @@ setInterval(async () => {
   k.tag = s.tag; loadSheet();
   $("sh-said").textContent = `Redrawn ${drawnAt(s.at || new Date())}`;
 }, 2500);
+// ---------- photos: pictures of the real thing, taken with the iPhone, in the model's folder under photos/ ----------
+// plynth saves them there, whoever starts the capture: the Take photos button here, or the agent's plynth photo. The
+// panel, while open, asks for the list every second and a half, and redraws only when something in it changed
+const photoPanel = $("photoPanel"), photoBtn = $("b-photos"), photoView = $("photoView");
+let photoNow = null, photoOpen = null, photoPoll = null, photoSig = "";   // the last answer; the photo open: its file; the poll; what is drawn
+async function fetchPhotos() {
+  try { const r = await fetch(`photos?f=${encodeURIComponent(FOLDER)}`, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; }
+}
+const photoPath = (f) => OUT + "photos/" + encodeURIComponent(f);
+const photoAt = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : drawnAt(t); };
+function renderPhotos() {
+  const j = photoNow, said = $("ph-said"), grid = $("ph-grid"), none = $("ph-none");
+  const sig = JSON.stringify(j);
+  if (sig === photoSig) return;
+  photoSig = sig;
+  said.textContent = ""; said.className = ""; grid.textContent = ""; none.textContent = "";
+  $("ph-foot").textContent = "Saved in photos/ in the model's folder, newest first. Your agent can take them too, with plynth photo";
+  if (!j) { $("ph-sum").textContent = ""; none.append(Object.assign(document.createElement("p"), { textContent: "plynth is not answering: the photos list needs it running" })); $("ph-take").disabled = true; return; }
+  $("ph-sum").textContent = `${j.photos.length} photo${j.photos.length === 1 ? "" : "s"}`;
+  const busy = j.capturing || !!j.busyWith;
+  $("ph-take").disabled = busy || !!j.unavailable;
+  if (j.unavailable) said.textContent = j.unavailable[0].toUpperCase() + j.unavailable.slice(1);
+  else if (j.capturing && j.phase === "waiting") { const b = document.createElement("b"); b.textContent = "Look at your iPhone"; said.append(b, " and press the shutter. Cancel on the phone ends it"); }
+  else if (j.capturing) said.textContent = "Getting ready: the first time, this builds a small helper, which takes a moment";
+  else if (j.busyWith) said.textContent = `A capture for ${j.busyWith} is running: wait for it to end`;
+  else if (j.last && j.last.error) { said.textContent = j.last.error[0].toUpperCase() + j.last.error.slice(1); said.className = "warn"; }
+  else if (j.last) said.textContent = `${j.last.photos} photo${j.last.photos === 1 ? "" : "s"} taken`;
+  j.photos.forEach((ph, i) => {
+    const b = document.createElement("button"), img = document.createElement("img");
+    b.type = "button"; b.className = "th"; b.dataset.file = ph.file;
+    b.setAttribute("aria-label", `Photo ${j.photos.length - i}, ${photoAt(ph.at)}`); b.title = `${ph.file}, ${photoAt(ph.at)}. Open it large`;
+    img.src = photoPath(ph.file); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    b.append(img); b.onclick = () => openPhoto(ph.file);
+    grid.append(b);
+  });
+  if (!j.photos.length) none.append(Object.assign(document.createElement("p"), { textContent: "No photos yet. Select Take photos, then press the shutter on your iPhone, as often as you like." }));
+  if (photoOpen) shownPhoto();
+}
+async function showPhotos(on) {
+  photoBtn.setAttribute("aria-pressed", on); photoPanel.hidden = !on;
+  clearTimeout(photoPoll);
+  if (!on) return;
+  photoSig = ""; photoNow = null; renderPhotos();
+  const again = async () => {
+    if (photoPanel.hidden) return;
+    if (!document.hidden) { photoNow = await fetchPhotos(); renderPhotos(); }
+    photoPoll = setTimeout(again, 1500);
+  };
+  again();
+}
+photoBtn.onclick = () => { closePops(); showPhotos(photoPanel.hidden); };
+$("ph-take").onclick = async () => {
+  $("ph-take").disabled = true;
+  let r = null;
+  try { r = await fetch("photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ f: FOLDER }) }); } catch {}
+  if (!r || !r.ok) {
+    let why = "plynth is not answering";
+    try { if (r) why = (await r.json()).error || why; } catch {}
+    photoNow = { ...(photoNow || { photos: [] }), last: { photos: 0, error: why } }; photoSig = ""; renderPhotos();
+    return;
+  }
+  photoNow = await fetchPhotos(); renderPhotos();
+};
+// one photo, open over the whole window, as a drawing is; back and forward step through them, newest first
+function shownPhoto() {
+  const list = photoNow ? photoNow.photos : [], i = list.findIndex((p) => p.file === photoOpen);
+  if (i < 0) { closePhoto(); return; }
+  $("pv-img").src = photoPath(photoOpen); $("pv-img").alt = `Photo ${list.length - i} of ${list.length}`;
+  $("pv-title").textContent = photoOpen; $("pv-of").textContent = `${list.length - i} of ${list.length} · ${photoAt(list[i].at)}`;
+  $("pv-prev").disabled = i === 0; $("pv-next").disabled = i === list.length - 1;
+}
+function openPhoto(file) {
+  photoOpen = file; closePops();
+  if (photoView.hidden) { photoView.hidden = false; markOpen(photoView); for (const id of UNDER) $(id).inert = true; photoView.focus(); }
+  shownPhoto();
+}
+function closePhoto() {
+  if (photoView.hidden) return;
+  const file = photoOpen;
+  photoOpen = null; photoView.hidden = true;
+  for (const id of UNDER) $(id).inert = false;
+  const th = [...photoPanel.querySelectorAll("#ph-grid > button")].find((b) => b.dataset.file === file);
+  (th || photoBtn).focus();                          // back where it was opened from
+}
+function stepPhoto(by) {
+  const list = photoNow ? photoNow.photos : [], i = list.findIndex((p) => p.file === photoOpen), n = list[i + by];
+  if (n) { photoOpen = n.file; shownPhoto(); }
+}
+$("pv-prev").onclick = () => stepPhoto(-1);
+$("pv-next").onclick = () => stepPhoto(1);
+photoView.addEventListener("click", (e) => { if (e.target === photoView) closePhoto(); });
+// before the model's keys: while a photo is open they are its own
+addEventListener("keydown", (e) => {
+  if (photoView.hidden) return;
+  const k = e.key;
+  if (k === "Escape") closePhoto();
+  else if (e.metaKey || e.ctrlKey || e.altKey) return;
+  else if (k === "ArrowLeft") stepPhoto(-1);
+  else if (k === "ArrowRight") stepPhoto(1);
+  else if (!["h", "o", "e", "c"].includes(k)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+
 // plynth shot --drawing NAME: one of the sheets on the stage, fitted to the picture, on its paper with the panels'
 // shadow, as Drawings opens it but without the bar. The model is not loaded: a sheet is a file of its own
 async function shotDrawing() {
@@ -4293,6 +4439,8 @@ const CLOSE = new Map([
   [setPanel, () => showSettings(false)],
   [filPanel, () => showFilaments(false)],
   [drawPanel, () => showDrawings(false)],
+  [photoPanel, () => showPhotos(false)],
+  [photoView, closePhoto],
   [sheetEl, closeSheet],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],

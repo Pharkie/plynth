@@ -25,6 +25,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} open FOLDER PLATE          # open a plate (by name or number) in the slicer
     ${CMD} filaments [--json]         # the filament library: the reels you own, for every project
     ${CMD} drawings FOLDER [--json]   # the build's drawing sheets, as the Drawings panel lists them
+    ${CMD} photo FOLDER [--count N] [--timeout S] [--dry-run]   # photos from your iPhone's camera, saved in FOLDER/photos/
 
 Each folder holds an assembly.glb and, optionally, a viewer.json. With no
 folder, plynth serves this one if it holds an assembly.glb, else ./out. The
@@ -84,6 +85,15 @@ The Plates card says whether each plate's filament is in it.
 drawings lists the drawing sheets viewer.json's "drawings" names, as the
 page's Drawings panel does: each one's number, title, file and when the
 build drew it. shot --drawing draws one to a PNG.
+
+photo opens your iPhone's camera through Continuity Camera, on a Mac, and saves each photo you take as a JPEG in
+FOLDER/photos/, named photo-YYYYMMDD-HHMMSS-N.jpg, printing each path as it arrives. The camera comes back after each
+shot, for the next angle. It ends when you press Cancel on the phone, when --timeout seconds (default 120) pass with
+no new photo, or after --count photos. Exit 0 if at least one was saved. --dry-run checks that the iPhone is in
+reach and opens nothing. The page's Photos panel lists the same folder, and its Take photos button starts the same
+capture. The phone must be nearby and unlocked, signed in to the same Apple Account as the Mac, with Wi-Fi and
+Bluetooth on. The first time, plynth builds a small helper with swiftc (Xcode Command Line Tools) into
+~/Library/Caches/plynth/photo/. Only on macOS.
 
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
@@ -443,6 +453,7 @@ function makeServer(folders, onPost = null, opens = null) {
     if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (opens && (where === "/plates" || where === "/settings")) return servePlates(req, res, byName, new URL(req.url, "http://x"));
     if (opens && where === "/filaments") return serveFilaments(req, res);
+    if (opens && where === "/photos") return servePhotos(req, res, byName);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
       req.on("data", (c) => { n += c.length; if (n < 256e6) chunks.push(c); });
@@ -878,6 +889,62 @@ async function drawingsCli(args) {
   process.exit(0);
 }
 
+// ---------- photos: the Photos panel, and plynth photo, which takes them ----------
+// GET photos?f=NAME: the pictures in NAME/photos/, newest first, and whether a capture is running, from the same lock
+// plynth photo takes; POST photos {"f": NAME} starts one as the button does, and answers at once: the page watches
+// the list. How the last one this server started ended is kept for the panel to say
+let photoLib = null;
+const photos = () => photoLib || (photoLib = require(path.join(__dirname, "..", "lib", "photo.js")));
+const lastPhoto = new Map();
+function servePhotos(req, res, byName) {
+  if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "plynth answers only its own page, on this computer" });
+  const P = photos();
+  if (req.method === "GET") {
+    const f = new URL(req.url, "http://x").searchParams.get("f"), folder = byName.get(f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${f}"` });
+    return sendJSON(res, 200, { photos: P.listPhotos(folder), ...P.state(folder), unavailable: P.unavailable(), last: lastPhoto.get(folder) || null });
+  }
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "GET or POST" });
+  if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJSON(res, 415, { error: "send JSON" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 4096) req.destroy(); });
+  req.on("end", () => {
+    let q; try { q = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "send JSON" }); }
+    const folder = q && byName.get(q.f);
+    if (!folder) return sendJSON(res, 404, { error: `no folder called "${q && q.f}"` });
+    const why = P.unavailable();
+    if (why) return sendJSON(res, 501, { error: why });
+    const st = P.state(folder);
+    if (st.capturing || st.busyWith) return sendJSON(res, 409, { error: st.capturing ? "a capture is already running: look at your iPhone" : `a capture is already running (for ${st.busyWith})` });
+    lastPhoto.delete(folder);
+    P.capture({ folder }).then((r) => lastPhoto.set(folder, { photos: r.photos.length, error: r.error, notes: r.notes }));
+    sendJSON(res, 202, { capturing: true });
+  });
+}
+
+// ---------- plynth photo: photos from the iPhone, saved in FOLDER/photos/, for an agent ----------
+async function photoCli(args) {
+  if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
+  const o = { folder: null, count: null, timeout: 120, dry: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i], [k, v] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, null];
+    const val = () => v ?? args[++i] ?? fail(`photo: ${k} needs a value`);
+    if (k === "--count") { o.count = Number(val()); if (!Number.isInteger(o.count) || o.count < 1) fail("photo: --count is a whole number of photos, 1 or more"); }
+    else if (k === "--timeout") { o.timeout = Number(val()); if (!(o.timeout > 0)) fail("photo: --timeout is a number of seconds, above 0"); }
+    else if (k === "--dry-run") o.dry = true;
+    else if (k.startsWith("-")) fail(`photo: no option ${k}; ${CMD} --help lists them`);
+    else if (o.folder) fail("photo: one folder at a time");
+    else o.folder = a;
+  }
+  const folder = folderArg(o.folder, "photo"), P = photos();
+  const why = P.unavailable();
+  if (why) fail(`photo: ${why}`);
+  const r = await P.capture({ folder, count: o.count, timeout: o.timeout, dryRun: o.dry,
+    onPhoto: (p) => console.log(p), onNote: (t) => (o.dry ? console.log(t) : console.error(`${CMD}: ${t}`)) });
+  if (r.error) { console.error(`${CMD}: photo: ${r.error}`); process.exit(1); }
+  process.exit(0);
+}
+
 // ---------- plynth open: a plate's 3MF, or a print's file, in the slicer, as the Plates panel's button does ----------
 async function openCli(args) {
   if (args.includes("-h") || args.includes("--help")) { console.log(HELP); process.exit(0); }
@@ -907,6 +974,7 @@ function main() {
   if (args[0] === "settings") return settingsCli(args.slice(1));
   if (args[0] === "filaments") return filamentsCli(args.slice(1));
   if (args[0] === "drawings") return drawingsCli(args.slice(1));
+  if (args[0] === "photo") return photoCli(args.slice(1));
   if (args.includes("--open") && args.includes("--no-open")) fail("--open and --no-open: give one or the other");
   const agent = !args.includes("--no-open") && !args.includes("--open") && agentRuns();   // an agent's, unless told
   const noOpen = !!agent || args.includes("--no-open");
