@@ -731,6 +731,12 @@ new ResizeObserver(resize).observe(stage); resize();
 const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e7), clips = [clip];
 const model = new THREE.Group(); scene.add(model);
 const solids = [], mats = [], stencils = [], nodes = new Map(), roots = [];
+// Every record, group or part. nodes is keyed by name, so parts that share a name (five switches each have a "Pins") leave only the
+// last one there: walk the tree for all of them, and keep what is hidden by tree path, which tells them apart
+const allRecs = () => { const out = [], add = (r) => { out.push(r); r.kids.forEach(add); }; roots.forEach(add); return out; };
+const pathOf = (r) => (r.parent ? pathOf(r.parent) + " / " : "") + r.name;
+const hiddenPaths = () => allRecs().filter((r) => !r.obj.visible).map(pathOf);
+
 let bounds = new THREE.Box3();
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x101215, transparent: true, opacity: 0.55, clippingPlanes: clips });
 const hiddenMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.22, depthTest: false, clippingPlanes: clips });
@@ -904,7 +910,7 @@ else ready.then(() => Promise.all([
   }
   const top = root.children.find((c) => nodeName(c)) || root;
   walk(top, null, 0);
-  for (const rec of nodes.values()) {
+  for (const rec of allRecs()) {
     if (rec.kids.length) continue;            // a body: give its meshes one finished material
     let m = null;
     const names = []; for (let r = rec; r; r = r.parent) names.push(r.name);
@@ -934,7 +940,7 @@ else ready.then(() => Promise.all([
   $("t-play").disabled = !motion.length;
   for (const r of roots) expanded.add(r.name);
   levelChoices();
-  setOff(opts.hidden || []); startKinds(); renderTree(); changed();
+  setOffNames(opts.hidden || []); startKinds(); renderTree(); changed();
   setMode("edges"); applyLights(); view("home", false);
   $("loading").hidden = true;
   if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
@@ -985,11 +991,11 @@ function named(want) {
     }
     return rec;
   }
-  const all = [...nodes.values()]; want = want.toLowerCase();
+  const all = allRecs(); want = want.toLowerCase();
   return all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
 }
 const kindNamed = (want) => KINDS.find((k) => k.name.toLowerCase() === want.toLowerCase());
-const noPart = (n) => `no part called "${n}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ") + (KINDS.length ? "; the kinds: " + KINDS.map((k) => k.name).join(", ") : "");
+const noPart = (n) => `no part called "${n}"; the names are: ` + [...new Set(allRecs().map((x) => x.name))].join(", ") + (KINDS.length ? "; the kinds: " + KINDS.map((k) => k.name).join(", ") : "");
 // ?view= is a standard view or a direction x,y,z towards the camera
 function viewDir(v) {
   if (/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(v || "")) return v.split(",").map(Number);
@@ -1113,7 +1119,7 @@ async function shotReady() {
         const fl = up && shownRec(mesh.userData.rec) && flatPlane(mesh);
         if (fl && (!best || fl.area > best.area * 1.001 || (fl.area > best.area * 0.999 && facing(fl) > facing(best)))) best = fl;
       }
-      if (!r) error = `no part called "${f[1]}"; the names are: ` + [...nodes.values()].map((x) => x.name).join(", ");
+      if (!r) error = `no part called "${f[1]}"; the names are: ` + [...new Set(allRecs().map((x) => x.name))].join(", ");
       else if (!best) error = `"${f[1]}" has no flat face showing`;
       else { sec.on = true; setFace(best.n, best.p, false, +(f[2] || 0), label(r)); }
     } else error = `--section is x=, y= or z= and a number, or face:NAME, not "${S}"`;
@@ -1142,7 +1148,7 @@ async function frameSheet(n, mo, dir) {
   const box = new THREE.Box3(), pts = [], bb = new THREE.Box3();
   for (let i = 0; i <= 24; i++) {
     at(i / 24); box.union(visibleBox());
-    for (const r of nodes.values()) if (!r.kids.length && shownRec(r) && !bb.setFromObject(r.obj).isEmpty())
+    for (const r of allRecs()) if (!r.kids.length && shownRec(r) && !bb.setFromObject(r.obj).isEmpty())
       for (let c = 0; c < 8; c++) pts.push(new THREE.Vector3(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z));
   }
   if (rendering) fitShadow(box);                       // one shadow camera round all of it, as the camera is
@@ -1290,7 +1296,7 @@ function startKinds() {
   let mem = {};
   if (!SHOT) try { mem = JSON.parse(localStorage.getItem(store + "-kinds") || "{}"); } catch {}
   for (const k of KINDS) {
-    k.recs = [...nodes.values()].filter((r) => k.re.test(r.name) && !(r.parent && k.re.test(r.parent.name)));   // a group of the kind covers its parts
+    k.recs = allRecs().filter((r) => k.re.test(r.name) && !(r.parent && k.re.test(r.parent.name)));   // a group of the kind covers its parts
     for (const r of k.recs) r.kind = k;
     if ((mem[k.name] ?? k.hidden) && !kindOff(k)) setKind(k, true, true);
   }
@@ -1309,7 +1315,8 @@ function renderKinds() {
     el.appendChild(b);
   }
 }
-function setOff(list) { for (const r of nodes.values()) r.obj.visible = !list.includes(r.name); }
+function setOff(paths) { const off = new Set(paths); for (const r of allRecs()) r.obj.visible = !off.has(pathOf(r)); }
+function setOffNames(names) { for (const r of allRecs()) r.obj.visible = !names.includes(r.name); }   // viewer.json names parts, not paths
 function changed() {
   renderKinds(); renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow();
   pose.S = null; if (posed()) poseCheck();          // what shows may have changed: the pose's clashes, from what shows now
@@ -1317,9 +1324,13 @@ function changed() {
 
 // ---------- picking, isolate ----------
 let picked = null, isolated = null, preIso = null, isoArmed = false;   // armed: Isolate pressed, waiting for a pick
-// preIso: what Isolate found, for ending it: the names it hid, and the camera (null when the page opened isolated from a link)
-const beforeIso = (withView) => ({ off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name),
-  view: withView ? { pos: camera.position.clone(), target: controls.target.clone(), ortho: orthoOn } : null });
+// an orbit let go of still glides for some frames: settle it first, or the camera drifts from the view saved or restored
+const settleCamera = () => { controls.enableDamping = false; controls.update(); controls.enableDamping = true; };
+// preIso: what Isolate found, for ending it: the tree paths it hid, and the camera (null when the page opened isolated from a link)
+function beforeIso(withView) {
+  if (withView) settleCamera();
+  return { off: hiddenPaths(), view: withView ? { pos: camera.position.clone(), target: controls.target.clone(), ortho: orthoOn } : null };
+}
 const PICK_TINT = mark("--accent-mark", 0.4);                         // the picked part is tinted in the accent
 const tag = $("tag"), isoBtn = $("t-isolate");
 function highlight(rec, on) {
@@ -1357,7 +1368,7 @@ function partProps(rec) {
   const u = new THREE.Vector3(), w = new THREE.Vector3(), o = new THREE.Vector3();
   let area = 0, vol = 0, closed = true, bodies = 0;
   rec.obj.updateMatrixWorld(true);
-  for (const r of nodes.values()) {
+  for (const r of allRecs()) {
     let up = r; while (up && up !== rec) up = up.parent;
     if (r.kids.length || !up) continue;          // only the bodies under rec
     let v0 = 0, v1 = 0, first = true;
@@ -1479,7 +1490,7 @@ function endIsolate(restoreView = false) {
   if (picked) pick(picked);
   if (preIso) setOff(preIso.off); preIso = null; changed();
   if (restoreView && was) {                                 // the camera as it was before Isolate, even after orbiting the part
-    if (was.view) { setOrtho(was.view.ortho); tween(was.view); } else view("home");
+    if (was.view) { settleCamera(); setOrtho(was.view.ortho); tween(was.view); } else view("home");
   }
   if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
@@ -2579,7 +2590,7 @@ function explodeBase() {              // from the assembled model: where each bo
     return centres.get(r);
   };
   const local = (P, v) => { P.getWorldPosition(wp); return P.worldToLocal(wp.clone().add(v)).sub(P.worldToLocal(wp.clone())); };   // a world step in P's frame
-  for (const r of nodes.values()) {
+  for (const r of allRecs()) {
     if (r.kids.length) continue;
     const bb = new THREE.Box3().setFromObject(r.obj);
     if (bb.isEmpty()) continue;
@@ -2794,7 +2805,7 @@ function keepView() {                 // the step undo records for this change: 
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
 const showLv = () => { lvIn.value = ex.lv || lvTop; $("x-lvv").textContent = ex.lv || "All"; };
 function levelChoices() {             // the slider's stops: 1 to the tree's depth, then All
-  let deep = 0; for (const r of nodes.values()) deep = Math.max(deep, r.depth);
+  let deep = 0; for (const r of allRecs()) deep = Math.max(deep, r.depth);
   lvTop = deep + 1; lvIn.max = lvTop;
   const marks = $("x-lvs"); marks.textContent = "";
   for (let n = 1; n <= lvTop; n++) marks.append(new Option("", n));
@@ -2829,7 +2840,7 @@ const r1 = (a) => a.map((x) => Math.round(x * 10) / 10);
 function snap() {
   const at = plating ? plateBack : { pos: camera.position, target: controls.target };   // on a plate, the assembly's view
   return { pos: r1(at.pos.toArray()), target: r1(at.target.toArray()),
-    off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name), sec: { ...sec }, ex: ex.on ? ex.k : 0, exl: ex.lv };
+    off: hiddenPaths(), sec: { ...sec }, ex: ex.on ? ex.k : 0, exl: ex.lv };
 }
 function push() {
   const s = snap();
@@ -2976,7 +2987,7 @@ function restoreAfterRebuild() {
   try { k = JSON.parse(sessionStorage.getItem(store + "-restore") || "null"); sessionStorage.removeItem(store + "-restore"); } catch {}
   if (!k) return false;
   for (const n of k.expanded || []) expanded.add(n);
-  applyState({ ...k.s, off: (k.s.off || []).filter((n) => nodes.has(n)) });
+  applyState({ ...k.s, off: (k.s.off || []).filter((n) => allRecs().some((r) => pathOf(r) === n)) });
   setMode(k.mode || "edges");
   if (k.rendering) setRender(true);
   setOrtho(!!k.ortho);
@@ -3147,7 +3158,7 @@ function clashSet() {
     const b = new THREE.Box3(); for (let k = 0; k < T.length; k += 3) b.expandByPoint(new THREE.Vector3(T[k], T[k + 1], T[k + 2]));
     box.set(r, b); tree.set(r, T);
   };
-  for (const r of nodes.values()) {
+  for (const r of allRecs()) {
     if (r.kids.length || !shownRec(r)) continue;
     set(r); if (box.has(r)) bodies.push(r);
   }
@@ -3285,7 +3296,7 @@ function isolatePair(i) {
   for (const r of [c.a, c.b]) for (let x = r; x; x = x.parent) keep.add(x);
   isoArmed = false;                            // the pair is what is isolated now, not a pick still to come
   if (!isolated) preIso = beforeIso(true);
-  for (const r of nodes.values()) r.obj.visible = keep.has(r);
+  for (const r of allRecs()) r.obj.visible = keep.has(r);
   isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
   changed(); fit(); push(); showClashes(true);
 }
