@@ -205,6 +205,19 @@ the sheets: see [File formats](file-formats.md#viewerjson). The agent lists
 them with [`plynth drawings`](command-line.md#plynth-drawings) and draws one
 with `plynth shot --drawing`.
 
+### Photos
+
+Show your agent what you want changed: photograph the real thing with your
+iPhone, from several angles and close up. The phone button by the view cube
+opens the Photos panel, which lists the photos in the model's folder under
+`photos/` as thumbnails, newest first; pick one to see it large. Take photos
+opens the phone's camera through Continuity Camera. You press the shutter,
+the photo is saved, and the camera comes back for the next one until you
+cancel on the phone. The agent takes them the same way with
+[`plynth photo`](command-line.md#plynth-photo), and the panel shows photos
+whichever of you started it. On a Mac only, with the iPhone nearby and
+unlocked.
+
 ### Versions
 
 Serve several folders at once and switch between them from a menu.
