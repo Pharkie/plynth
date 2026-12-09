@@ -186,3 +186,44 @@ npx plynth shot ./out --drawing 1 --size 3200x2200
 A sheet viewer.json lists that is not drawn yet says so, and one it cannot
 show, such as a file outside the folder, is listed as left out, with why.
 viewer.json's `drawings` is in [File formats](file-formats.md#viewerjson).
+
+## plynth photo
+
+You can show your agent what you want changed on the model: take photos of
+the real thing with your iPhone, from different angles and close up. `plynth
+photo` opens the phone's camera through Continuity Camera, saves each photo
+you take as a JPEG, and prints its path, so the agent can look at it:
+
+```sh
+npx plynth photo ./out                  # photos in ./out/photos/, until you cancel on the phone
+npx plynth photo ./out --count 3        # stop after three
+npx plynth photo ./out --timeout 60     # stop after 60 s with no new photo (default 120)
+npx plynth photo ./out --dry-run        # check the iPhone is in reach; opens nothing
+```
+
+```
+/Users/you/proj/out/photos/photo-20261209-094441-1.jpg
+/Users/you/proj/out/photos/photo-20261209-094441-2.jpg
+```
+
+You press the shutter on the phone. The photo is saved and the camera comes
+back at once for the next angle. It ends when you press Cancel on the phone,
+when `--timeout` seconds pass with no new photo (the count restarts with each
+photo), or after `--count` photos. It exits 0 if at least one photo was saved,
+and 1, with the reason, if none was. The files are numbered, `-1`, `-2` and
+so on, so one session's photos sort together.
+
+The Photos panel on the page, under the view cube's Photos button, lists the
+same folder, newest first, as thumbnails that open large when you select
+them. Its Take photos button starts the same capture. A photo shows in the
+panel whichever started the capture, and only one capture runs at a time.
+
+The phone must be nearby and unlocked, signed in to the same Apple Account as
+the Mac, with Wi-Fi and Bluetooth on. It works on macOS only: anywhere else
+the command says it is unavailable. The first time, plynth builds a small
+helper app from `native/phone-photo/` with `swiftc` into
+`~/Library/Caches/plynth/photo/`, and builds it again when that source
+changes. It needs the Xcode Command Line Tools (`xcode-select --install`),
+and says so if they are missing. The helper uses only macOS's own frameworks,
+makes no network connection, and needs no Accessibility permission. Your Mac
+may ask once whether it can write to the folder.
