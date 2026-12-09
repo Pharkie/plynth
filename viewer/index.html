@@ -1221,7 +1221,7 @@ function openFromAddress() {
   const iso = Q.get("isolate");                 // as if that part were picked and Isolate pressed; a name that matches nothing is said, not ignored
   if (iso) {
     const part = named(iso);
-    if (part) { if (picked !== part) pick(part); startIsolate(); } else flash(noPart(iso), 60000);
+    if (part) { if (picked !== part) pick(part); startIsolate(true); } else flash(noPart(iso), 60000);
   }
   const dw = Q.get("drawing") && PD.findDrawing(sheets, Q.get("drawing"));
   if (dw) openSheet(dw);
@@ -1317,6 +1317,9 @@ function changed() {
 
 // ---------- picking, isolate ----------
 let picked = null, isolated = null, preIso = null, isoArmed = false;   // armed: Isolate pressed, waiting for a pick
+// preIso: what Isolate found, for ending it: the names it hid, and the camera (null when the page opened isolated from a link)
+const beforeIso = (withView) => ({ off: [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name),
+  view: withView ? { pos: camera.position.clone(), target: controls.target.clone(), ortho: orthoOn } : null });
 const PICK_TINT = mark("--accent-mark", 0.4);                         // the picked part is tinted in the accent
 const tag = $("tag"), isoBtn = $("t-isolate");
 function highlight(rec, on) {
@@ -1469,22 +1472,26 @@ function isolate(rec) {
 // Isolate ending, however it ends (its button, an eye in the tree, a clash pair let go, undo), lets go of the pick
 // too, as Section turned off stops picking a face: so the next press waits for a new pick rather than isolating the
 // last one again. Only a part picked while Isolate is off is isolated at once
-function endIsolate() {
+function endIsolate(restoreView = false) {
   if (!isolated) return;
+  const was = preIso;
   isolated = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false");
   if (picked) pick(picked);
-  if (preIso) setOff(preIso); preIso = null; changed();
+  if (preIso) setOff(preIso.off); preIso = null; changed();
+  if (restoreView && was) {                                 // the camera as it was before Isolate, even after orbiting the part
+    if (was.view) { setOrtho(was.view.ortho); tween(was.view); } else view("home");
+  }
   if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
 function disarm() { if (!isoArmed) return; isoArmed = false; if (!isolated) isoBtn.setAttribute("aria-pressed", "false"); }   // stop waiting for a pick
 // either order: pick a part then press Isolate, or press Isolate then pick a part (in the model or the tree)
-function startIsolate() {
+function startIsolate(fromLink = false) {
   isoArmed = false;
-  preIso = [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name);
+  preIso = beforeIso(!fromLink);
   isoBtn.setAttribute("aria-pressed", "true"); isolate(picked); fit(); push();
 }
 isoBtn.onclick = () => {
-  if (isolated) { endIsolate(); push(); return; }
+  if (isolated) { endIsolate(true); push(); return; }
   if (isoArmed) { disarm(); return; }                       // pressed again: never mind
   if (picked) { startIsolate(); return; }
   isoArmed = true; isoBtn.setAttribute("aria-pressed", "true"); flash("Now pick the part to isolate");
@@ -3273,11 +3280,11 @@ function clashReport() {
       contacts: [...mo.filter((c) => !expected(c)), ...mo.filter(expected)].map(mone) } } : {}) };
 }
 function isolatePair(i) {
-  if (clash.iso === i) { clash.iso = -1; endIsolate(); push(); showClashes(true); return; }
+  if (clash.iso === i) { clash.iso = -1; endIsolate(true); push(); showClashes(true); return; }
   const c = clash.pairs[i], keep = new Set();
   for (const r of [c.a, c.b]) for (let x = r; x; x = x.parent) keep.add(x);
   isoArmed = false;                            // the pair is what is isolated now, not a pick still to come
-  if (!isolated) preIso = [...nodes.values()].filter((r) => !r.obj.visible).map((r) => r.name);
+  if (!isolated) preIso = beforeIso(true);
   for (const r of nodes.values()) r.obj.visible = keep.has(r);
   isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
   changed(); fit(); push(); showClashes(true);
