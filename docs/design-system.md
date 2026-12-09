@@ -196,7 +196,7 @@ list stays short.
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; a picked part's motions in its details; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar; the motion bar's pause or play (an icon alone) |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library, Part details and Help, under the view cube. One that shows a panel is a switch, pressed while the panel shows |
+| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library, Photos, Part details and Help, under the view cube. One that shows a panel is a switch, pressed while the panel shows |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
 | List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
@@ -250,7 +250,7 @@ nothing that stays open overlaps anything else that stays open:
 
 - **The left column:** the Browser, or Plates in its place, then Clashes,
   then Filaments, the filament library, then Drawings, the build's drawing
-  sheets. A reel picked in Filaments opens
+  sheets, then Photos, the pictures taken with the iPhone. A reel picked in Filaments opens
   its details under its row, as a plate's parts open under it, rather than
   taking a place of its own: the library is a list that is edited, and
   the plate card keeps the foot of the right column.
@@ -317,6 +317,17 @@ still lets go of the pick, and leaves the details on. With them off, a
 moving part's motion is still in reach without them: by dragging the part,
 from the motion bar's menu, and by the hover tag, which says so. Measure's
 readout is Measure's own and shows whichever way this is set.
+
+**Photos** is a panel of thumbnails, two across, newest first, under a band
+holding the count and Take photos. While a capture runs, a line says "Look at
+your iPhone" (its lead in `--fg`, 600 weight); one that failed says why, in
+`--warn`. A thumbnail picked opens its photo over the whole window, as a
+drawing does, fitted, with a bar: its name, "3 of 6", newer and older (the
+left and right keys do the same) and the ×; Esc goes back to the panel. The
+panel asks for the list every second and a half while it is open, so a photo
+shows however it was taken: the button, or the agent's `plynth photo`. The
+agent's count, timeout and dry run have no control on the page: they are its
+plumbing (agent to screen, no element needed).
 
 **A drawing** picked in Drawings is the one thing that covers the window,
 the model and every panel, until it is closed: a sheet is read on its own,
@@ -404,6 +415,7 @@ One icon per meaning, and one meaning per icon:
 | An arrow curving round | A motion that turns, on its button in a part's details |
 | A line with an arrowhead at each end | A motion that slides, on its button in a part's details |
 | Two upright bars | Pause, on the motion bar |
+| A phone, upright, with its home bar | Photos: pictures taken with the iPhone. Never the camera, which saves the view |
 
 The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
 Plates, and Drawings' sheet with a dimension line and a title block) each
