@@ -28,6 +28,11 @@ It knows an agent runs it from the environment: `CLAUDECODE=1`, which Claude
 Code sets, or `GEMINI_CLI=1`, which Gemini CLI sets. `--open` opens the system
 browser anyway.
 
+A link can open the page on one part: add `?isolate=` and the part's name,
+label or tree path, such as `http://localhost:8740/?isolate=Components%20/%20Base`
+(`&f=NAME` first for several folders). It is as if you had picked the part and
+pressed Isolate.
+
 ## plynth shot
 
 The agent can look at its own work too. After each rebuild it can run

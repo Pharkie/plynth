@@ -974,8 +974,17 @@ function shotStatus(error) {
 }
 const send = (url, body) => fetch(url, { method: "POST", body }).catch(() => {});
 const shotPicture = () => picture((b) => send("shot.png", b));
-// a part or group by its name in assembly.glb or its label, either case
+// a part or group by its name in assembly.glb or its label, either case, or by its path in the tree: "Components / Base"
 function named(want) {
+  if (want.includes(" / ")) {
+    let level = roots, rec = null;
+    for (const s of want.split(" / ").map((x) => x.trim().toLowerCase())) {
+      rec = level.find((x) => x.name.toLowerCase() === s) || level.find((x) => label(x).toLowerCase() === s);
+      if (!rec) return undefined;
+      level = rec.kids;
+    }
+    return rec;
+  }
   const all = [...nodes.values()]; want = want.toLowerCase();
   return all.find((x) => x.name.toLowerCase() === want) || all.find((x) => label(x).toLowerCase() === want);
 }
@@ -1209,6 +1218,11 @@ function openFromAddress() {
   }
   const r = Q.get("pick") && named(Q.get("pick"));
   if (r) pick(r);
+  const iso = Q.get("isolate");                 // as if that part were picked and Isolate pressed; a name that matches nothing is said, not ignored
+  if (iso) {
+    const part = named(iso);
+    if (part) { if (picked !== part) pick(part); startIsolate(); } else flash(noPart(iso), 60000);
+  }
   const dw = Q.get("drawing") && PD.findDrawing(sheets, Q.get("drawing"));
   if (dw) openSheet(dw);
 }
