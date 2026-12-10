@@ -232,7 +232,7 @@ the axes and the theme, as well as a section, its flip and a plate.
 
 ### Follows the build
 
-Reloads when the model changes and keeps your view.
+Reloads when the model changes and keeps your view. Reloading the page yourself keeps it too.
 
 ### Shows what changed
 

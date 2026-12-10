@@ -987,7 +987,7 @@ else ready.then(() => Promise.all([
   $("loading").hidden = true;
   if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
   const prints = fingerprints();
-  if (!restoreAfterRebuild()) openFromAddress();
+  if (!restoreAfterReload()) openFromAddress();
   compareBuild(prints);
   clashesOnLoad();
   push();
@@ -1251,8 +1251,8 @@ async function frameSheet(n, mo, dir) {
   send("shot.png", await frames(c));
 }
 // the page opened, not by plynth shot, with ?view=, ?zoom= (2 is twice as close), ?pan=x,y (moves the view's centre
-// right and up by those fractions of its height) or ?pick=, a part to pick; scripts/hero uses them. A reload after a
-// rebuild keeps the view it had instead
+// right and up by those fractions of its height) or ?pick=, a part to pick; scripts/hero uses them. A reload, after a
+// rebuild or by hand, keeps the view it had instead
 function openFromAddress() {
   const d = viewDir(Q.get("view")), z = parseFloat(Q.get("zoom")), p = (Q.get("pan") || "").split(",").map(Number);
   if (d) aim(d, false);
@@ -3015,16 +3015,23 @@ setInterval(async () => {
   if (builtAt === undefined || drag || pose.drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
   const t = await builtStamp();
   if (!t || t === builtAt) return;
+  keepForReload();
+  tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
+  setTimeout(() => location.reload(), 600);
+}, 2500);
+// the view, kept in this tab for the page that loads next: the camera, hidden parts, section, style and open panels.
+// Kept before a rebuild's reload, and on any other reload too (pagehide), so a reload by hand loses nothing either
+function keepForReload() {
+  if (SHOT || !$("loading").hidden) return;     // no model on the page yet: nothing to keep
   try {
     sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
       plates: !platePanel.hidden, expanded: [...expanded],
       pose: !jbar.hidden && !play && { shown: motion[pose.shown] && motion[pose.shown].label, vals: motion.map((m, i) => [m.label, pose.vals[i]]) },
       photos: !photoPanel.hidden, drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
   } catch {}
-  tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
-  setTimeout(() => location.reload(), 600);
-}, 2500);
-function restoreAfterRebuild() {
+}
+addEventListener("pagehide", keepForReload);
+function restoreAfterReload() {
   let k = null;
   try { k = JSON.parse(sessionStorage.getItem(store + "-restore") || "null"); sessionStorage.removeItem(store + "-restore"); } catch {}
   if (!k) return false;
@@ -4090,7 +4097,7 @@ filBtn.onclick = () => showFilaments(filPanel.hidden);
 
 // ---------- drawings: the sheets the build lists in viewer.json, a row each; one opened covers the window, to zoom and pan ----------
 // Each sheet is watched while the panel or the sheet is open, so one the build draws again shows at once, kept where it
-// was zoomed to. A rebuild of the model reloads the page, which opens the same sheet again (restoreAfterRebuild)
+// was zoomed to. A rebuild of the model reloads the page, which opens the same sheet again (restoreAfterReload)
 const drawPanel = $("drawPanel"), drawBtn = $("t-drawings"), sheetEl = $("sheet");
 let sheets = [], sheetsRefused = [], drawing = null;   // the list; the sheet open: {d, tag, w, h, z, x, y, fitZ, fitted}
 const sheetStamps = new Map();                       // each sheet's file: {tag, at} as plynth serves it, or {missing}
