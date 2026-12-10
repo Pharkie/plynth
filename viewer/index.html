@@ -136,7 +136,7 @@ input[type="number"] { font-family: var(--mono); }
 /* the Browser, which folds to its title */
 #items { padding: 8px; }
 #items.folded .ph { margin-bottom: 0; }
-#items.folded #tree, #items.folded #kinds { display: none; }
+#items.folded #tree, #items.folded #kinds, #items.folded .ph .all { display: none; }
 /* the kinds strip: one chip for each kind of part, under the title; an eye, its name and its count */
 #kinds { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px 4px; padding: 0 0 2px; }
 #kinds button.kind { flex-direction: row; gap: 4px; min-width: 24px; min-height: 24px; height: 24px; padding: 0 8px 0 4px; border-radius: var(--r-sm); }
@@ -478,7 +478,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="hud">
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
-  <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
+  <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span><button id="b-expand-all" class="fold all" type="button" aria-controls="tree" aria-label="Expand all" title="Expand all: open every group in the tree"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/></svg></button><button id="b-collapse-all" class="fold all" type="button" aria-controls="tree" aria-label="Collapse all" title="Collapse all: close every group, so only the top level shows"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8"/></svg></button></div>
   <div id="kinds" role="group" aria-label="Kinds of part" hidden></div>
   <div id="tree" class="scroll" role="tree"></div>
 </section>
@@ -1322,6 +1322,14 @@ function foldBrowser(on) {
   try { localStorage.setItem("plynth-browser-folded", on ? "1" : ""); } catch {}
 }
 foldBtn.onclick = () => foldBrowser(!itemsEl.classList.contains("folded"));
+// Expand all opens every group in the tree; Collapse all closes every one, so only the top level shows
+function expandAll(open) {
+  expanded.clear();
+  if (open) for (const r of allRecs()) if (r.kids.length) expanded.add(r.name);
+  renderTree();
+}
+$("b-expand-all").onclick = () => expandAll(true);
+$("b-collapse-all").onclick = () => expandAll(false);
 try { if (localStorage.getItem("plynth-browser-folded") === "1") foldBrowser(true); } catch {}
 // ---------- kinds of part: viewer.json's "kinds", one eye for every part of a kind, wherever it sits in the tree ----------
 // A kind hidden is its parts hidden, as any hidden part is, so framing, Isolate, Explode, Section and Clashes treat it as
