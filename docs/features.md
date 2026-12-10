@@ -48,8 +48,10 @@ or its row to pick it and see its size, surface area and volume, and a button
 for each motion that moves it. Isolate shows
 the picked part alone; pressed with nothing picked, it waits for you to pick
 one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
-the next press starts afresh. Expand all and Collapse all, at the Browser's
-top right, open every group in the tree, or close them all so only the top level shows.
+the next press starts afresh. Expand all, under the Browser's title, opens
+every group in the tree; once every group is open it reads Collapse all, which
+closes them so only the top level shows. Its chevron points as a row's does:
+right while any group is shut, down when all are open.
 
 A strip under the Browser's title has an eye for each kind of part that
 viewer.json's `kinds` names, such as "Test prints (2)". Its eye hides or shows

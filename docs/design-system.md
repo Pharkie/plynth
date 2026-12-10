@@ -195,7 +195,7 @@ list stays short.
 | Toolbar | 22 px icon over a 12.5 px label, at least 58 px wide; the labels go when the tools do not all fit across the window with them, and always below 560 px | The toolbar |
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; a picked part's motions in its details; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar; the motion bar's pause or play (an icon alone) |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
-| Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left, and Expand all and Collapse all at its top right |
+| Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
 | Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Project settings, Filament library, Photos, Part details and Help, under the view cube. One that shows a panel is a switch, pressed while the panel shows |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
@@ -398,8 +398,7 @@ One icon per meaning, and one meaning per icon:
 |---|---|
 | × | Close a panel, or stop what it does (Section, Explode; the plate card lets go of the part picked, then goes back to the assembly) |
 | Bin | Delete: Remove reel, in a reel's details in Filaments, which asks for a second click. Never the × |
-| Chevron | Fold or unfold: right when folded, down when open |
-| A square with + or − | Expand all or Collapse all, the groups in the Browser |
+| Chevron | Fold or unfold: right when folded, down when open. On Expand all, under the Browser's title, the same for the whole tree: right while any group is shut, down (and Collapse all) when every group is open |
 | Camera | Save the view as an image |
 | ? in a circle | Help |
 | Eye, eye struck through | Shown, hidden |

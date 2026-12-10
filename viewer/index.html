@@ -136,13 +136,17 @@ input[type="number"] { font-family: var(--mono); }
 /* the Browser, which folds to its title */
 #items { padding: 8px; }
 #items.folded .ph { margin-bottom: 0; }
-#items.folded #tree, #items.folded #kinds, #items.folded .ph .all { display: none; }
-/* the kinds strip: one chip for each kind of part, under the title; an eye, its name and its count */
-#kinds { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px 4px; padding: 0 0 2px; }
-#kinds button.kind { flex-direction: row; gap: 4px; min-width: 24px; min-height: 24px; height: 24px; padding: 0 8px 0 4px; border-radius: var(--r-sm); }
-#kinds button.kind svg.i { width: 15px; height: 15px; }
-#kinds button.kind .n { color: var(--muted); }
-#kinds button.kind.off { color: var(--muted); }
+#items.folded #tree, #items.folded #treebar { display: none; }
+/* the bar under the title: Expand all (Collapse all once every group is open), its chevron as a row's,
+   then the kinds strip, one chip for each kind of part: an eye, its name and its count */
+#treebar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 -4px 4px; padding: 0 0 2px; }
+#kinds { display: flex; flex-wrap: wrap; gap: 2px; padding-left: 2px; border-left: 1px solid var(--line); }
+#treebar button.kind { flex-direction: row; gap: 4px; min-width: 24px; min-height: 24px; height: 24px; padding: 0 8px 0 4px; border-radius: var(--r-sm); }
+#treebar button.kind svg.i { width: 15px; height: 15px; }
+#treebar button.kind .n { color: var(--muted); }
+#treebar button.kind.off { color: var(--muted); }
+#b-expand-all svg { transition: transform .12s; }
+#b-expand-all[aria-expanded="true"] svg { transform: rotate(90deg); }
 #tree { margin: 0 -8px -8px; padding: 4px 4px 8px; border-top: 1px solid var(--line); }
 #items > #tree { overflow: auto; }
 /* a tree row: 26 px, with 24 px buttons, the floor WCAG 2.2 AA sets for targets, so a long tree fits */
@@ -478,8 +482,8 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="hud">
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
-  <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span><button id="b-expand-all" class="fold all" type="button" aria-controls="tree" aria-label="Expand all" title="Expand all: open every group in the tree"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/></svg></button><button id="b-collapse-all" class="fold all" type="button" aria-controls="tree" aria-label="Collapse all" title="Collapse all: close every group, so only the top level shows"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8"/></svg></button></div>
-  <div id="kinds" role="group" aria-label="Kinds of part" hidden></div>
+  <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
+  <div id="treebar"><button id="b-expand-all" class="kind" type="button" aria-expanded="false" aria-controls="tree"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><span>Expand all</span></button><div id="kinds" role="group" aria-label="Kinds of part" hidden></div></div>
   <div id="tree" class="scroll" role="tree"></div>
 </section>
 <section id="platePanel" class="panel" aria-label="Plates" hidden>
@@ -1313,6 +1317,7 @@ function renderTree() {
     if (group && expanded.has(rec.name)) rec.kids.forEach(add);
   };
   roots.forEach(add);
+  syncExpandAll();
 }
 // the Browser folds to its title, for a narrow pane; remembered on this computer, for every model, as the theme is
 const itemsEl = $("items"), foldBtn = $("b-fold");
@@ -1322,14 +1327,21 @@ function foldBrowser(on) {
   try { localStorage.setItem("plynth-browser-folded", on ? "1" : ""); } catch {}
 }
 foldBtn.onclick = () => foldBrowser(!itemsEl.classList.contains("folded"));
-// Expand all opens every group in the tree; Collapse all closes every one, so only the top level shows
-function expandAll(open) {
-  expanded.clear();
-  if (open) for (const r of allRecs()) if (r.kids.length) expanded.add(r.name);
-  renderTree();
+// Expand all opens every group in the tree. Once every group is open it reads Collapse all, which closes them all,
+// so only the top level shows. Its chevron points as a row's does: right while any group is shut, down when all are open
+const groupRecs = () => allRecs().filter((r) => r.kids.length);
+function syncExpandAll() {
+  const b = $("b-expand-all"), gs = groupRecs(), all = gs.every((r) => expanded.has(r.name));
+  b.hidden = !gs.length; b.setAttribute("aria-expanded", all);
+  b.querySelector("span").textContent = all ? "Collapse all" : "Expand all";
+  b.title = all ? "Collapse all: close every group, so only the top level shows" : "Expand all: open every group in the tree";
 }
-$("b-expand-all").onclick = () => expandAll(true);
-$("b-collapse-all").onclick = () => expandAll(false);
+$("b-expand-all").onclick = () => {
+  const all = $("b-expand-all").getAttribute("aria-expanded") === "true";
+  expanded.clear();
+  if (!all) for (const r of groupRecs()) expanded.add(r.name);
+  renderTree();
+};
 try { if (localStorage.getItem("plynth-browser-folded") === "1") foldBrowser(true); } catch {}
 // ---------- kinds of part: viewer.json's "kinds", one eye for every part of a kind, wherever it sits in the tree ----------
 // A kind hidden is its parts hidden, as any hidden part is, so framing, Isolate, Explode, Section and Clashes treat it as
