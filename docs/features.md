@@ -224,9 +224,7 @@ clashes in a pose with `plynth clashes --pose`.
 Turntable rotates around the current camera target. A full turn takes 10
 seconds by default. Choose from 3 to 20 seconds. On slower displays the
 preview can soften during rotation. Stopping restores full resolution, and
-captures always use the requested size. On slow static turns, Plynth keeps
-compressed views in memory and fills in missing angles on later turns.
-Stopping, changing the view or starting Play clears the cache. Drag to orbit
+captures always use the requested size. Drag to orbit
 manually or close the bar to stop. Turntable works with Play and Explode
 in either order. You can leave groups spread at level one and run their
 motions. Return to the assembled view for dragging joints and checking
