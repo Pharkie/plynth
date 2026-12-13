@@ -33,6 +33,7 @@ node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
 node scripts/check-roots.mjs
+node scripts/check-surfaces.mjs
 node scripts/check-clashes.mjs
 node scripts/check-motions.mjs
 node scripts/check-joints.mjs

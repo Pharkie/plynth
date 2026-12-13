@@ -94,7 +94,10 @@ A new level moves each part straight from where it is to its new place.
 Pick a face, an edge or a vertex for its area, length, radius, diameter, arc
 angle or position. Pick two for the exact minimum distance between them, the
 distance between centres, the offsets in x, y and z, and the angle between
-them.
+them. With [surface data](file-formats.md#surfacesjson), the rows marked
+**CAD** give dimensions from the design, including radii, the angle between
+faces or axes and the distance between parallel planes. **Mesh minimum**
+is the shortest distance between the two bounded patches of triangles.
 
 ### Clashes
 

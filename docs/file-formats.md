@@ -82,6 +82,7 @@ Every key is optional.
 | `kinds` | none | Kinds of part, each with an eye in a strip at the top of the Browser: see below |
 | `frame` | all that shows | The part the standard views aim at |
 | `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
+| `surfaces` | none | The [CAD faces file](#surfacesjson) for Measure, for example `"surfaces.json"` |
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
 | `storage_prefix` | "plynth" | Where the browser saves your light settings and the clashes you mark as expected |
@@ -303,3 +304,47 @@ Your build knows where each part is, so it is the one to state the plane:
 work out the face's middle and its two directions in the part's own frame,
 then put them through the same moves that place the part. `plynth shot`
 says which pictures it could not put on, and why.
+
+## surfaces.json
+
+To measure the design's surfaces, write a JSON file beside `assembly.glb`
+and put `"surfaces": "surfaces.json"` in `viewer.json`. Write `viewer.json`
+last. Open the **folder** so that Plynth reads its settings.
+
+```json
+{
+  "version": 1,
+  "glb_sha256": "replace with the SHA-256 of assembly.glb as 64 lowercase hex digits",
+  "parts": {
+    "lid_pin": [
+      {"start": 0, "count": 60, "type": "plane", "point": [0, 0, 8], "normal": [0, 0, 1]},
+      {"start": 60, "count": 124, "type": "cylinder", "point": [0, 0, 0], "axis": [0, 0, 1], "radius": 3.5}
+    ]
+  }
+}
+```
+
+Key each part by its unique GLB node name. Number its triangles from zero
+in primitive order, following each primitive's index buffer when present.
+Give each face its first triangle (`start`) and number of triangles (`count`).
+List ranges in order, without overlap. Leave gaps for faces the build
+cannot describe. Each face can include its CAD `area` in square millimetres.
+
+Use millimetres, Z up, in the assembled model before `rotate_z`. Each
+`point`, `normal` or `axis` has three coordinates. Directions must be nonzero.
+
+| `type` | Fields |
+|---|---|
+| `plane` | `point` on the plane, `normal` |
+| `cylinder` | `point` on the axis, `axis`, `radius` |
+| `cone` | `point` at the apex, `axis`, `half_angle` in degrees between 0 and 90, exclusive |
+| `sphere` | `point` at the centre, `radius` |
+| `torus` | `point` at the centre, `axis`, `radius` of the centreline circle, `minor_radius` of the tube |
+
+Measure follows each part as it moves. CAD distances use the supporting
+planes, infinite axes and sphere centres. Angles run from 0 to 90 degrees.
+Two parallel planes may be closer together than their finite faces.
+The dashed line and mesh minimum still show the closest points on the
+triangles. Unlisted faces keep their mesh measurements. A missing file or a
+digest mismatch leaves the whole model on mesh measurements. A bad range
+does the same for that part. The console gives the reason.
