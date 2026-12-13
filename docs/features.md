@@ -161,7 +161,17 @@ part, and where: see [File formats](file-formats.md#viewerjson).
 
 ### Lights
 
-Key, fill, ambient and colour temperature, remembered by your browser.
+Choose a preset under Display → Lights to turn on Render. Studio gives
+balanced light from the left, Product lifts the shadows, Dramatic uses
+warm side lighting and Cool lights from the right. These four add
+screen-space ambient occlusion to bring out recesses in opaque parts on
+WebGL 2. It uses surfaces visible to the camera and switches off for
+sections and print plates. Default keeps the original lighting.
+
+The key, fill, ambient and colour temperature sliders let you fine-tune the
+light. Moving one switches to Custom. Reset lights restores Default.
+The browser remembers the lighting. With Render on, Save offline copy
+includes a named preset. Custom adjustments stay in this browser.
 
 ### Play and pose
 
