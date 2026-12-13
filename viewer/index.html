@@ -451,6 +451,8 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
   transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
 #tag .hint { display: block; color: var(--muted); }
+.presenting #hud, .presenting #side, .presenting #cubewrap, .presenting #units, .presenting #tag { display: none !important; }
+#end-present { top: 12px; right: 12px; }
 /* plynth shot: the model and the view cube, nothing else */
 .shot #hud, .shot #side, .shot #home, .shot #units, .shot #tag { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
@@ -469,6 +471,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 
 <div id="stage"></div>
 <div id="loading">Loading the model…</div>
+<button id="end-present" type="button" class="panel sm" hidden>Exit presentation (Esc)</button>
 
 <div id="cubewrap">
   <span id="home-status" role="status"></span>
@@ -530,6 +533,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
     <dt>⌘Z / ⇧⌘Z</dt><dd>undo / redo the view</dd>
     <dt>View cube</dt><dd>aim at a face, an edge or a corner</dd>
     <dt>The face in front</dt><dd>turn over: top to underside</dd>
+    <dt>P</dt><dd>present the model. Esc to exit</dd>
     <dt>H / F</dt><dd>home / fit</dd>
     <dt>Hold Home</dt><dd>save this view. Reset in Display.</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
@@ -605,6 +609,15 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
   <button id="home-set" type="button" class="sm">Set Home to this view</button>
   <button id="home-reset" type="button" class="sm" disabled>Restore model home</button>
+  <button type="button" id="present" class="sm">Present model (P)</button>
+  <h2>PNG picture</h2>
+  <div class="seg" role="group" aria-label="Longer edge in pixels">
+    <button type="button" data-pixels="0" aria-pressed="true">Screen</button>
+    <button type="button" data-pixels="2048" aria-pressed="false">2048 px</button>
+    <button type="button" data-pixels="3840" aria-pressed="false">3840 px</button>
+  </div>
+  <button type="button" id="transparent" aria-pressed="false" title="Leave out the background, grid, axes and view cube"><span class="dot"></span>Transparent background</button>
+  <button type="button" id="save-png" class="sm">Save PNG</button>
   <h2>Show</h2>
   <button type="button" id="o-grid" aria-pressed="true"><span class="dot"></span>Ground grid</button>
   <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
@@ -774,7 +787,7 @@ const mark = (v, k = 1) => new THREE.Color(css(v)).multiplyScalar(k).getHex();  
 
 // ---------- stage ----------
 const stage = $("stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.localClippingEnabled = true;
 renderer.shadowMap.enabled = true;
@@ -1091,22 +1104,49 @@ else ready.then(async () => {
 // ---------- the view as a PNG, for plynth shot and for Save the view as PNG ----------
 // the page copies its own pixels straight after drawing them: a browser's screenshot of a WebGL canvas
 // came out blank one time in five
-function picture(done) {
-  cam = viewCam(); drawModel(cam); cubeR.render(cubeScene, cubeCam);   // read in the same task as the drawing
-  const src = renderer.domElement, k = renderer.getPixelRatio(), c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = src.width; c.height = src.height;
-  g.drawImage(src, 0, 0); g.drawImage(cubeCanvas, c.width - 164 * k, 4 * k, 160 * k, 160 * k);   // the cube where the page has it
-  c.toBlob(done, "image/png");
+// Render the same camera at the chosen resolution. Copy synchronously before the next animation frame.
+function picture(done, pixels = 0, transparent = false) {
+  const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+  const bg = scene.background, grid = ground.visible, axes = axesG.visible;
+  try {
+    const k = pixels ? pixels / Math.max(size.x, size.y) : ratio;
+    if (pixels) renderer.setDrawingBufferSize(Math.max(1, Math.round(size.x * k)), Math.max(1, Math.round(size.y * k)), 1);
+    if (transparent) { scene.background = null; ground.visible = axesG.visible = false; }
+    cam = viewCam(); drawModel(cam);
+    const src = renderer.domElement, gl = renderer.getContext();
+    if (gl.drawingBufferWidth !== src.width || gl.drawingBufferHeight !== src.height) throw new Error("Choose a smaller picture size");
+    if (transparent) return src.toBlob(done, "image/png");
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = src.width; c.height = src.height;
+    g.drawImage(src, 0, 0);
+    cubeR.render(cubeScene, cubeCam);
+    g.drawImage(cubeCanvas, c.width - 164 * k, 4 * k, 160 * k, 160 * k);
+    c.toBlob(done, "image/png");
+  } finally {
+    scene.background = bg; ground.visible = grid; axesG.visible = axes;
+    if (pixels) renderer.setDrawingBufferSize(size.x, size.y, ratio);
+  }
 }
+let pngPixels = 0, pngTransparent = false;
+const pngSizes = document.querySelectorAll("[data-pixels]");
+for (const button of pngSizes) button.onclick = () => {
+  pngPixels = +button.dataset.pixels;
+  for (const other of pngSizes) other.setAttribute("aria-pressed", other === button);
+};
+$("transparent").onclick = () => $("transparent").setAttribute("aria-pressed", pngTransparent = !pngTransparent);
 function savePicture() {                       // "plynth-sofa-console-2026-12-02-143005.png"
-  picture((b) => {
+  function download(b) {
+    if (!b) return flash("Could not save this PNG. Try a smaller size.");
     const t = new Date(), p = (n) => String(n).padStart(2, "0"), a = document.createElement("a");
     a.download = `${document.title.toLowerCase().replace(/\W+/g, "-")}-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.png`;
     a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     flash("Saved " + a.download);
-  });
+  }
+  try { picture(download, pngPixels, pngTransparent); }
+  catch (e) { flash("Could not save this PNG. " + e.message); }
 }
 $("o-png").onclick = savePicture;
+$("save-png").onclick = () => { closePops(); dispBtn.focus(); savePicture(); };
 $("b-share").onclick = async () => {
   const button = $("b-share");
   button.disabled = true;
@@ -1130,7 +1170,10 @@ function shotStatus(error) {
   return fetch("shot-status", { method: "POST", body: JSON.stringify({ error }) }).catch(() => {});
 }
 const send = (url, body) => fetch(url, { method: "POST", body }).catch(() => {});
-const shotPicture = () => picture((b) => send("shot.png", b));
+function shotPicture() {
+  try { picture((b) => b ? send("shot.png", b) : shotStatus("Could not encode the PNG"), 0, Q.has("transparent")); }
+  catch (e) { shotStatus(e.message); }
+}
 // a part or group by its name in assembly.glb or its label, either case, or by its path in the tree: "Components / Base"
 function named(want) {
   if (want.includes(" / ")) {
@@ -1849,6 +1892,14 @@ function showDisplay(on) {
 function fitDisplay() { dispPop.style.maxHeight = Math.max(160, $("tools").getBoundingClientRect().top - 18) + "px"; }   // up to the top of the window
 const closePops = () => showDisplay(false);
 dispBtn.onclick = () => showDisplay(dispPop.hidden);
+function present(on) {
+  closePops();
+  document.documentElement.classList.toggle("presenting", on);
+  $("end-present").hidden = !on;
+  (on ? $("end-present") : dispBtn).focus();
+}
+$("present").onclick = () => present(true);
+$("end-present").onclick = () => present(false);
 addEventListener("pointerdown", (e) => { if (!dispPop.hidden && !dispPop.contains(e.target) && !dispBtn.contains(e.target)) closePops(); }, true);
 addEventListener("resize", () => { if (!dispPop.hidden) fitDisplay(); });
 function showHelp(on) { helpPop.hidden = !on; helpBtn.setAttribute("aria-pressed", on); }
@@ -3159,6 +3210,8 @@ let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === "p" && !e.repeat) return present($("end-present").hidden);
+  if (e.key === "Escape" && !$("end-present").hidden) return present(false);
   if (e.key === "Escape") {                   // picking a face, or a part to isolate: stop; else close the panel opened last
     if (!dispPop.hidden) closePops(); else if (facePicking) facePick(false); else if (isoArmed) disarm(); else closeLast();   // a popover first
     return;

@@ -383,6 +383,9 @@ Every panel is planned for too much content, from a short window (1280 x
   menu opens above the toolbar, closes on a click anywhere else, on Esc
   (before any panel) or on Display again, and scrolls when the window is
   short. Help is a panel, so it stays open beside the Display menu.
+- **Presentation** hides the panels, toolbar, cube and hover label. Its one
+  visible control, Exit presentation, sits 12 px from the top right, takes
+  focus on entry and gives it back to Display on exit.
 - A new panel goes in one of the three places. If none fits, the layout
   changes here first.
 

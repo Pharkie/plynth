@@ -131,6 +131,12 @@ npx plynth shot ./out --plate knob
 npx plynth shot ./out --drawing 1
 ```
 
+For a PNG to place on a slide, use
+`plynth shot out --size 3840x2160 --transparent --out part.png`.
+The background, ground grid, origin axes and view cube are left out.
+`--transparent` works on a single model view, including a pose or a section.
+Drawing sheets and grids of frames keep their own background.
+
 A plain shot uses [the model's Home](file-formats.md#viewerjson) if set.
 Personal Home views stay in the viewer. Pass an explicit `--view` to
 override the model's camera. Sections, plates, isolated and exploded

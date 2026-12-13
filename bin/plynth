@@ -120,6 +120,7 @@ writes a PNG, so an agent can look at what it built:
     --preset NAME            Render with default, studio, product, dramatic or cool lighting
     --no-grid                without the ground grid, as Display's Ground grid turned off
     --no-axes                without the origin axes, as Display's Origin axes turned off
+    --transparent            single PNG with no background, grid, axes or view cube
     --theme light|dark       the page's theme (default light, whatever the machine's own
                              setting, so a command draws the same picture on any machine)
     --ortho                  orthographic, so sizes read true across the picture
@@ -610,6 +611,7 @@ async function shot(args) {
     else if (k === "--preset") { o.preset = val(); o.render = true; }
     else if (k === "--no-grid") o.grid = false;
     else if (k === "--no-axes") o.axes = false;
+    else if (k === "--transparent") o.transparent = true;
     else if (k === "--theme") o.theme = val();
     else return false;
     return true;
@@ -630,6 +632,7 @@ async function shot(args) {
   const exploding = o.explode !== null || o.spread !== null || o.levels !== null;
   if (o.motion !== null && exploding) fail("shot: a motion plays on the assembled model, so --motion does not go with --explode, --spread or --levels");
   if (o.at !== null && o.motion === null) fail("shot: --at is a moment in a motion: give --motion NAME as well");
+  if (o.transparent && (o.frames !== null || o.drawing !== null)) fail("shot: --transparent needs a single model view");
   if (o.at !== null && o.frames !== null) fail("shot: --frames shows the whole motion; leave --at out");
   const at = o.at === null ? null : /^(\d+(?:\.\d+)?)(ms|s|%)?$/i.exec(o.at);
   if (o.at !== null && !at) fail("shot: --at is a time in the motion, in ms (500), seconds (0.5s) or as a share of it (50%)");
@@ -673,6 +676,7 @@ async function shot(args) {
   if (o.preset !== undefined) q.preset = await readPreset(o.preset);
   if (!o.grid) q.grid = "0";
   if (!o.axes) q.axes = "0";
+  if (o.transparent) q.transparent = "";
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
   const frames = film ? fs.mkdtempSync(path.join(os.tmpdir(), "plynth-film-")) : null;
   let got = 0;
