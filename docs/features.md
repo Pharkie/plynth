@@ -237,10 +237,23 @@ whichever of you started it. On a Mac only, with the iPhone nearby.
 
 Serve several folders at once and switch between them from a menu.
 
+### Presenting the model
+
+Press P or choose **Present model** in Display to hide the panels, toolbar,
+view cube and hover labels. The camera stays where you put it. You can still
+orbit, pan and zoom, and any motion keeps playing. Press Esc or use **Exit
+presentation** to return to your panels.
+
 ### Pictures
 
 Save the view as a PNG with the camera button by the view cube, named after
-the model and the time. [`plynth shot`](command-line.md#plynth-shot) draws one
+the model and the time. In Display, **PNG picture** lets you choose the
+screen resolution or redraw at 2048 or 3840 pixels on the longer edge,
+keeping the same framing. **Transparent background** leaves out the
+background, ground grid, axes and view cube. Use **Save PNG** there or
+the camera button. These choices last until you reload the page.
+
+[`plynth shot`](command-line.md#plynth-shot) draws one
 from the command line, so an agent can check its own work, and a grid of
 moments to see the parts move. It takes what Display sets, Render, the grid,
 the axes and the theme, as well as a section, its flip and a plate.
