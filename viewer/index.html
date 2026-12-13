@@ -1402,7 +1402,7 @@ async function frameSheet(n, mo, dir) {
   const size = (w, h) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); fill(); };
   const draw = () => {                                 // as the page's own loop draws, with the view cube turned to match
     controls.update(); const d = camera.position.distanceTo(controls.target);
-    camera.near = Math.max(0.05, d / 400); camera.far = d * 80; camera.updateProjectionMatrix(); cam = viewCam(); drawModel(cam);
+    updateDepth(d); cam = viewCam(); drawModel(cam);
     cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2); cubeCam.lookAt(0, 0, 0);
   };
   const frames = (c) => new Promise((r) => c.toBlob(r, "image/png"));
@@ -1764,6 +1764,32 @@ isoBtn.onclick = () => {
   if (picked) { startIsolate(); return; }
   isoArmed = true; isoBtn.setAttribute("aria-pressed", "true"); flash("Now pick the part to isolate");
 };
+
+// Perspective depth is concentrated near the camera. During isolation, move
+// the near plane closer to the parts so thin surface details survive zooming.
+// Bound it by the closest visible mesh, even when the eye is inside a group.
+const depthBox = new THREE.Box3(), toEye = new THREE.Matrix4();
+function updateDepth(distance) {
+  const fallback = Math.max(0.05, distance / 400);
+  let near = fallback;
+  if (isolated && !orthoOn && !plating) {
+    camera.updateMatrixWorld();
+    model.updateMatrixWorld();
+    near = distance / 4;
+    for (const mesh of solids) {
+      if (!shownRec(mesh.userData.rec)) continue;
+      const g = mesh.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      toEye.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+      depthBox.copy(g.boundingBox).applyMatrix4(toEye);
+      near = Math.min(near, -depthBox.max.z / 2);
+      if (near <= fallback) break;
+    }
+  }
+  camera.near = Math.max(fallback, near);
+  camera.far = distance * 80;
+  camera.updateProjectionMatrix();
+}
 
 // ---------- views ----------
 // world: Front is -y, Right is +x, Top is +z
@@ -4950,7 +4976,7 @@ renderer.setAnimationLoop((now) => {
   if (glow) tickGlow(now);
   controls.update();
   const dist = camera.position.distanceTo(controls.target);
-  camera.near = Math.max(0.05, dist / 400); camera.far = dist * 80; camera.updateProjectionMatrix();
+  updateDepth(dist);
   if (!rendering) { sun.position.copy(camera.position).add(new THREE.Vector3(200, 200, 600)); sun.target.position.copy(controls.target); }
   if (giz.visible) giz.scale.setScalar(camera.position.distanceTo(giz.position) * 0.07);
   cam = viewCam(); drawModel(cam);
