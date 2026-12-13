@@ -39,11 +39,14 @@ node scripts/check-joints.mjs
 node scripts/check-images.mjs
 node scripts/check-isolate.mjs
 node scripts/check-motion-bar.mjs
+node scripts/check-share.mjs
 node scripts/check-shot.mjs
 node scripts/check-screenshots.mjs
 node scripts/check-syntax.mjs
 ```
 
+The share check opens exported HTML directly in an offline Chromium session,
+checks for external requests and verifies that project settings stay out.
 The inputs and mesh checks need Node 22 and Chromium. They cover named
 files, glTF resources, reloads, STL folders, OBJ groups and 3MF placement.
 The bridge check simulates SolidCraft on loopback. `--viewer` also verifies

@@ -72,6 +72,35 @@ versions without revision tracking export on every poll. Stop with Ctrl-C.
 If a connection drops, the last model stays on screen. Check the terminal
 for retry or stop messages.
 
+## plynth share
+
+```sh
+plynth share out --out box.html
+plynth share lid.gltf --out lid.html
+```
+
+**Save offline copy** in the viewer does the same for the selected model.
+Open the HTML file directly in a current browser with WebGL. The recipient
+can explore the parts, take sections and play the motions without installing
+Plynth or running a server. The command requires a new output filename.
+
+The copy contains the whole model, **including hidden parts**. Anyone with
+the file can extract its geometry and embedded data. Check part names,
+metadata and images before sending it. The command saves a file locally
+and sends nothing. It uses the model's saved starting view, so changes to
+your current camera, visibility and pose do not change what gets shared.
+
+A project folder contributes its assembly, labels, appearance, motions,
+expected contacts and pictures projected onto parts. A single file contributes
+just the model and its local glTF buffers and textures. Keep those resources
+within the model folder. A folder of STLs includes every STL. A 3MF copy
+keeps the model XML and package relationships and leaves out slicer settings,
+G-code and thumbnails stored separately in the archive.
+
+Copies do not follow rebuilds. Drawing sheets, photo collections, print
+plates, project settings and separate CAD surface data stay with the project.
+The recipient can measure the mesh. Export again to share a newer design.
+
 ## plynth shot
 
 The agent can look at its own work too. After each rebuild it can run
