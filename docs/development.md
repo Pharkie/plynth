@@ -158,7 +158,7 @@ page's import map and in `THIRD_PARTY_NOTICES.md`:
 V=0.160.0; T=viewer/vendor/three
 npm pack three@$V && tar xzf three-$V.tgz
 cp package/build/three.module.min.js package/LICENSE $T/
-for f in controls/OrbitControls loaders/GLTFLoader loaders/STLLoader environments/RoomEnvironment \
+for f in controls/OrbitControls loaders/GLTFLoader loaders/STLLoader loaders/OBJLoader libs/fflate.module environments/RoomEnvironment \
          utils/BufferGeometryUtils lines/Line2 lines/LineSegments2 \
          lines/LineMaterial lines/LineGeometry lines/LineSegmentsGeometry; do
   cp package/examples/jsm/$f.js $T/addons/$f.js
