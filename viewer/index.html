@@ -472,6 +472,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button id="b-undo" class="panel" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
   <button id="b-redo" class="panel" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
   <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="b-share" class="panel" type="button" aria-label="Save offline copy" title="Save an interactive HTML copy of the whole model, including hidden parts" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M7 12H4v9h16v-9h-3"/></svg></button>
   <button id="b-set" class="panel" type="button" aria-label="Project settings" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button id="b-fil" class="panel" type="button" aria-label="Filament library" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg></button>
   <button id="b-photos" class="panel" type="button" aria-label="Photos" title="Photos: take pictures of the real thing with your iPhone, to show your agent what to change" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
@@ -690,9 +691,17 @@ let KINDS = [];                // viewer.json's "kinds": a name, the parts it co
 let files = null, stlFolder = false;
 let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
-const Q = new URLSearchParams(location.search), SHOT = Q.has("shot") || Q.has("clashes");
+const shared = window.PLYNTH_SHARE;
+const Q = new URLSearchParams(location.search), SHOT = !shared && (Q.has("shot") || Q.has("clashes"));
 if (SHOT) document.documentElement.classList.add("shot");
 async function chooseFolder() {
+  if (shared) {
+    files = shared.files;
+    store += "-offline-" + shared.name;
+    $("ver").textContent = shared.name + " · Offline copy";
+    $("b-photos").hidden = true;
+    return;
+  }
   let folders = [];
   try { const r = await fetch("folders.json", { cache: "no-store" }); if (r.ok) folders = await r.json(); } catch {}
   const want = new URLSearchParams(location.search).get("f");
@@ -705,6 +714,7 @@ async function chooseFolder() {
     store += "-" + cur.name;
     $("b-photos").hidden = true;
   }
+  $("b-share").hidden = SHOT;
   const ver = $("ver");
   if (folders.length < 2) { ver.textContent = cur.name; return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
@@ -880,7 +890,7 @@ async function loadImages() {                    // each picture's texture, befo
   const loader = new THREE.TextureLoader(), notes = IMAGES.refused.map((r) => `images: ${r}`);
   for (const file of new Set(IMAGES.list.map((im) => im.file))) {
     try {
-      const t = await loader.loadAsync(OUT + file.split(/[\\/]/).map(encodeURIComponent).join("/") + "?" + Date.now());
+      const t = await loader.loadAsync(shared ? shared.urls[file] : OUT + file.split(/[\\/]/).map(encodeURIComponent).join("/") + "?" + Date.now());
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       imageTex.set(file, t);
     } catch { notes.push(`images: ${file} could not be loaded from the model's folder`); }
@@ -942,7 +952,7 @@ let motion = [], floorZ = null;
 async function loadModel() {
   const names = files || ["assembly.glb"];
   if (!names.length) throw new Error("No STL files in this folder");
-  const urls = names.map(name => OUT + encodeURIComponent(name) + "?" + Date.now());
+  const urls = names.map(name => shared ? shared.urls[name] : OUT + encodeURIComponent(name) + "?" + Date.now());
   if (/\.gl(tf|b)$/i.test(names[0])) return new GLTFLoader().loadAsync(urls[0]);
   const { loadMeshes } = await import("./mesh-input.mjs");
   return loadMeshes(urls, names);
@@ -951,7 +961,7 @@ const ready = chooseFolder();
 if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotStatus("the page failed: " + ((e && e.message) || e)));
 else ready.then(() => Promise.all([
   loadModel(),
-  files ? {} : fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+  shared ? shared.options : files ? {} : fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
 ])).then(async ([g, mo]) => {
   applyOptions(mo);
   const notes = await loadImages();
@@ -1050,6 +1060,23 @@ function savePicture() {                       // "plynth-sofa-console-2026-12-0
   });
 }
 $("o-png").onclick = savePicture;
+$("b-share").onclick = async () => {
+  const button = $("b-share");
+  button.disabled = true;
+  flash("Preparing the whole model, including hidden parts…");
+  try {
+    const response = await fetch("share?f=" + encodeURIComponent(FOLDER), { cache: "no-store" });
+    if (!response.ok) throw new Error((await response.json()).error || "Export failed");
+    const link = document.createElement("a");
+    link.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] || "plynth.html";
+    link.href = URL.createObjectURL(await response.blob());
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    flash("Saved " + link.download + " with all parts, including hidden ones", 3000);
+  } catch (e) {
+    flash("Could not save the offline copy: " + e.message, 5000);
+  } finally { button.disabled = false; }
+};
 // ---------- plynth shot and plynth clashes: set the model up from the address, then send plynth the picture or the list ----------
 // The same code as the screen's, run in a headless browser: what an agent sees is what a person would
 function shotStatus(error) {
@@ -3089,7 +3116,7 @@ async function builtStamp() {
   }
   return "";
 }
-if (!SHOT) ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
+if (!SHOT && !shared) ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
 setInterval(async () => {
   if (builtAt === undefined || drag || pose.drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
   const t = await builtStamp();
