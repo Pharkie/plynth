@@ -104,7 +104,7 @@ Bluetooth on. The first time, plynth builds a small helper with swiftc (Xcode Co
 shot draws the model in Chrome, Chromium, Edge or Brave, headless, and
 writes a PNG, so an agent can look at what it built:
 
-    --view iso|front|back|left|right|top|underside   (default iso)
+    --view iso|front|back|left|right|top|underside   (default viewer.json home, otherwise iso)
     --view X,Y,Z             a direction towards the camera, as the page's own axes
                              have it (0,-1,0 is front), to look square at a tilted face
     --out FILE.png           (default plynth-VIEW.png, or plynth-section.png, here)

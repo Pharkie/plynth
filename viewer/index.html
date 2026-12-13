@@ -167,8 +167,9 @@ input[type="number"] { font-family: var(--mono); }
 .row.off .nm, .row.off .ico { color: var(--muted); }           /* hidden: muted ink, never faded below AA */
 
 #cubewrap { position: fixed; top: 4px; right: 4px; width: 160px; height: 160px; }
+#home-status { position: absolute; clip-path: inset(50%); pointer-events: none; }
 #cube { width: 160px; height: 160px; cursor: pointer; display: block; }
-#home { position: absolute; top: 2px; left: 0; padding: 0; }
+#home { touch-action: none; -webkit-touch-callout: none; position: absolute; top: 2px; left: 0; padding: 0; }
 #side { position: fixed; top: 166px; right: 14px; display: flex; gap: 6px; }
 #side button { position: static; padding: 6px; }
 
@@ -465,8 +466,9 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="loading">Loading the model…</div>
 
 <div id="cubewrap">
+  <span id="home-status" role="status"></span>
   <canvas id="cube" aria-label="View cube: click a face, an edge or a corner" title="Click a face, an edge or a corner. Click the face you are looking at to turn the model over"></canvas>
-  <button id="home" type="button" title="Home view (H)" aria-label="Home view"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <button id="home" type="button" title="Home view (H). Hold to save this view. Reset in Display." aria-label="Home view"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
 </div>
 <div id="side">
   <button id="b-undo" class="panel" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
@@ -523,6 +525,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
     <dt>View cube</dt><dd>aim at a face, an edge or a corner</dd>
     <dt>The face in front</dt><dd>turn over: top to underside</dd>
     <dt>H / F</dt><dd>home / fit</dd>
+    <dt>Hold Home</dt><dd>save this view. Reset in Display.</dd>
     <dt>O</dt><dd>orthographic or perspective</dd>
     <dt>E</dt><dd>explode</dd>
     <dt>Drag a moving part</dt><dd>move it on its joint, within its limits; pointing at it says how</dd>
@@ -594,6 +597,8 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <h2>Camera</h2>
   <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
   <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
+  <button id="home-set" type="button" class="sm">Set Home to this view</button>
+  <button id="home-reset" type="button" class="sm" disabled>Restore model home</button>
   <h2>Show</h2>
   <button type="button" id="o-grid" aria-pressed="true"><span class="dot"></span>Ground grid</button>
   <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
@@ -688,6 +693,7 @@ const markOpen = (el) => opened.set(el, ++openSeq);
 const NAME = document.title;                      // the viewer's own name, from <title>
 let KINDS = [];                // viewer.json's "kinds": a name, the parts it covers, and whether they start hidden
 let files = null, stlFolder = false;
+let modelKey = location.pathname;
 let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
 const Q = new URLSearchParams(location.search), SHOT = Q.has("shot") || Q.has("clashes");
@@ -701,6 +707,7 @@ async function chooseFolder() {
   OUT = "f/" + encodeURIComponent(cur.name) + "/"; FOLDER = cur.name;
   files = cur.files || null;
   stlFolder = !!cur.stls;
+  modelKey = cur.modelId || JSON.stringify([cur.path || cur.name, files && !stlFolder ? files[0] : null]);
   if (files) {
     store += "-" + cur.name;
     $("b-photos").hidden = true;
@@ -1009,6 +1016,7 @@ else ready.then(() => Promise.all([
   }
   if (!solids.length) throw new Error(`The active scene in ${files?.[0] || "assembly.glb"} contains no loadable triangle meshes`);
   for (const im of IMAGES.list) if (!nodes.has(im.part)) notes.push(`images: no part called "${im.part}" for ${im.file}`);
+  loadHome(notes);
   for (const n of notes) console.warn("viewer.json " + n);
   if (SHOT) await Promise.all(notes.map((n) => send("shot-note", n)));   // plynth shot prints them
   bounds = new THREE.Box3().setFromObject(model);
@@ -1018,7 +1026,8 @@ else ready.then(() => Promise.all([
   for (const r of roots) expanded.add(r.name);
   levelChoices();
   setOffNames(opts.hidden || []); startKinds(); renderTree(); changed();
-  setMode("edges"); applyLights(); view("home", false);
+  setMode("edges"); applyLights();
+  if (SHOT) aim(DIRS.home, false); else goHome(false);
   $("loading").hidden = true;
   if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
   const prints = fingerprints();
@@ -1206,7 +1215,8 @@ async function shotReady() {
   const dir = viewDir(Q.get("view")) || look || (plating ? PLATE_VIEW : DIRS.home);
   if (Q.has("frames")) return frameSheet(Math.max(2, Math.min(36, +Q.get("frames") || 9)), mo, dir);
   if (rendering) fitShadow();                          // round what shows now: exploded, posed or cut
-  aim(dir, false, visibleBox());
+  if (modelHome && !Q.has("view") && !look && !plating && !Q.has("isolate") && !Q.has("explode")) goHome(false);
+  else aim(dir, false, visibleBox());
   requestAnimationFrame(() => requestAnimationFrame(shotPicture));   // once two frames are drawn
 }
 // --frames N: N moments of the explode, or of a motion, in a grid on one picture an agent can read, each named by where
@@ -1583,7 +1593,7 @@ function endIsolate(restoreView = false) {
   if (picked) pick(picked);
   if (preIso) setOff(preIso.off); preIso = null; changed();
   if (restoreView && was) {                                 // the camera as it was before Isolate, even after orbiting the part
-    if (was.view) { settleCamera(); setOrtho(was.view.ortho); tween(was.view); } else view("home");
+    if (was.view) { settleCamera(); setOrtho(was.view.ortho); tween(was.view); } else goHome();
   }
   if (clash.iso >= 0) { clash.iso = -1; if (!clashPanel.hidden) showClashes(true); }
 }
@@ -1610,7 +1620,7 @@ function visibleBox() {
   for (const m of solids) if (shownRec(m.userData.rec)) b.expandByObject(m);
   return b.isEmpty() ? bounds.clone() : b;
 }
-function aim(dir, animate = true, box = null) {
+function framed(dir, box = null, zoom = 1, pan = null) {
   const fr = opts.frame && nodes.get(opts.frame);    // viewer.json's "frame": the node the standard views aim at
   const b = box || (fr && shownRec(fr) && !isolated && !plating ? new THREE.Box3().setFromObject(fr.obj) : visibleBox());
   const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.5;
@@ -1618,7 +1628,17 @@ function aim(dir, animate = true, box = null) {
   if (Math.abs(v.x) < 1e-6 && Math.abs(v.y) < 1e-6) v.y = -1e-3;   // straight up or down: keep Front at the bottom
   v.normalize();
   const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect);
-  const to = { pos: c.clone().addScaledVector(v, (r / Math.sin(Math.min(vf, hf))) * 0.9), target: c };
+  const d = (r / Math.sin(Math.min(vf, hf))) * 0.9 / zoom;
+  if (pan) {
+    const h = 2 * d * Math.tan(vf);
+    const basis = new THREE.Matrix4().lookAt(v, new THREE.Vector3(), camera.up);
+    c.add(new THREE.Vector3(pan[0] * h, pan[1] * h, 0).applyMatrix4(basis));
+  }
+  return { pos: c.clone().addScaledVector(v, d), target: c };
+}
+function aim(dir, animate = true, box = null) { moveCamera(framed(dir, box), animate); }
+function moveCamera(to, animate) {
+  anim = null;
   if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { place(to); push(); return; }
   tween(to);
 }
@@ -1638,10 +1658,67 @@ function facing(d) {
   const at = anim ? anim.to : { pos: camera.position, target: controls.target };
   return d.filter(Boolean).length === 1 && at.pos.clone().sub(at.target).normalize().dot(new THREE.Vector3(...d)) > 0.9998;
 }
-const view = (kind, animate = true) => aim(DIRS[kind], animate);
+// A saved camera is exact, while a direction in viewer.json fits the current frame.
+let localHome = null, modelHome = null;
+const homeKey = () => store + "-home-" + modelKey;
+function readHome(h) {
+  const tuple = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
+  if (!h || typeof h !== "object" || Array.isArray(h) || (h.ortho !== undefined && typeof h.ortho !== "boolean")) return null;
+  if ("position" in h || "target" in h) {
+    if (!tuple(h.position, 3) || !tuple(h.target, 3)) return null;
+    const pos = new THREE.Vector3(...h.position), target = new THREE.Vector3(...h.target);
+    const d = pos.distanceTo(target);
+    return d > 0 && Number.isFinite(d) ? { pos, target, ortho: !!h.ortho } : null;
+  }
+  const dir = typeof h.view === "string" ? viewDir(h.view) : h.view ?? DIRS.home;
+  const zoom = h.zoom ?? 1, pan = h.pan ?? [0, 0];
+  if (!tuple(dir, 3) || !Math.hypot(...dir) || !tuple(pan, 2) || !Number.isFinite(zoom) || zoom <= 0) return null;
+  return { dir, zoom, pan, ortho: !!h.ortho };
+}
+function loadHome(notes) {
+  modelHome = readHome(opts.home);
+  if (opts.home && !modelHome) notes.push("home: expected a view direction or camera position and target");
+  if (!SHOT) try { localHome = readHome(JSON.parse(localStorage.getItem(homeKey()))); } catch {}
+  $("home-reset").disabled = !localHome;
+}
+function goHome(animate = true) {
+  const h = !plating && (localHome || modelHome);
+  if (!h) return aim(DIRS.home, animate);
+  settleCamera();
+  setOrtho(h.ortho || (SHOT && Q.has("ortho")));
+  moveCamera(h.pos ? h : framed(h.dir, null, h.zoom, h.pan), animate);
+}
+function saveHome(reset = false) {
+  if (!$("loading").hidden || plating) return flash("Return to the model to set Home");
+  settleCamera();
+  const h = { position: camera.position.toArray(), target: controls.target.toArray(), ortho: orthoOn };
+  try {
+    if (reset) localStorage.removeItem(homeKey());
+    else localStorage.setItem(homeKey(), JSON.stringify(h));
+  } catch { return flash("Allow local storage to change Home"); }
+  localHome = reset ? null : readHome(h);
+  $("home-reset").disabled = reset;
+  if (reset) { if (!modelHome) setOrtho(false); goHome(); }
+  const note = reset ? "Model home restored" : "Home saved for this model";
+  $("home-status").textContent = note; flash(note);
+}
+const homeBtn = $("home");
+let homeTimer, heldHome = false;
+function cancelHold() { clearTimeout(homeTimer); }
+homeBtn.onpointerdown = (e) => {
+  if (e.button !== 0 || !e.isPrimary) return;
+  heldHome = false;
+  homeTimer = setTimeout(() => { heldHome = true; saveHome(); }, 650);
+};
+homeBtn.onpointerup = homeBtn.onpointerleave = homeBtn.onpointercancel = cancelHold;
+addEventListener("blur", cancelHold);
+homeBtn.oncontextmenu = (e) => e.preventDefault();
+homeBtn.onclick = (e) => { if (!heldHome || !e.detail) goHome(); heldHome = false; };
+$("home-set").onclick = () => { closePops(); dispBtn.focus(); saveHome(); };
+$("home-reset").onclick = () => { closePops(); dispBtn.focus(); saveHome(true); };
 function fit() { const v = camera.position.clone().sub(controls.target); aim([v.x, v.y, v.z], true, visibleBox()); }
 for (const b of document.querySelectorAll("[data-proj]")) b.onclick = () => setOrtho(b.dataset.proj === "ortho");
-$("t-fit").onclick = fit; $("home").onclick = () => view("home");
+$("t-fit").onclick = fit;
 
 // ---------- ground grid and origin axes ----------
 const ground = new THREE.Group(), axesG = new THREE.Group(); scene.add(ground, axesG);
@@ -2954,7 +3031,7 @@ const bU = $("b-undo"), bR = $("b-redo");
 const r1 = (a) => a.map((x) => Math.round(x * 10) / 10);
 function snap() {
   const at = plating ? plateBack : { pos: camera.position, target: controls.target };   // on a plate, the assembly's view
-  return { pos: r1(at.pos.toArray()), target: r1(at.target.toArray()),
+  return { pos: r1(at.pos.toArray()), target: r1(at.target.toArray()), ortho: orthoOn,
     off: hiddenPaths(), sec: { ...sec }, ex: ex.on ? ex.k : 0, exl: ex.lv };
 }
 function push() {
@@ -2970,6 +3047,7 @@ function applyState(s) {
   if (want) { ex.k = want; showK(); }
   if (ex.lv !== wantL) { if (ex.cur) setExplode(false, false); ex.lv = wantL; levelChoices(); }
   if (ex.on !== !!want || ex.cur !== want) setExplode(!!want, false);
+  setOrtho(!!s.ortho);
   anim = null; place({ pos: new THREE.Vector3(...s.pos), target: new THREE.Vector3(...s.target) });
   changed(); applySection();
 }
@@ -2986,7 +3064,7 @@ addEventListener("keydown", (e) => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "h") view("home"); else if (e.key === "f") fit(); else if (e.key === "o") setOrtho(!orthoOn); else if (e.key === "e") exBtn.click(); else if (e.key === "c") copyRef();
+  if (e.key === "h") goHome(); else if (e.key === "f") fit(); else if (e.key === "o") setOrtho(!orthoOn); else if (e.key === "e") exBtn.click(); else if (e.key === "c") copyRef();
 });
 
 // ---------- view cube: faces, edges and corners all aim the view; X red, Y green, Z blue off its corner ----------
@@ -3103,7 +3181,7 @@ setInterval(async () => {
 function keepForReload() {
   if (SHOT || !$("loading").hidden) return;     // no model on the page yet: nothing to keep
   try {
-    sessionStorage.setItem(store + "-restore", JSON.stringify({ s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
+    sessionStorage.setItem(store + "-restore", JSON.stringify({ modelKey, s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
       plates: !platePanel.hidden, expanded: [...expanded],
       pose: !jbar.hidden && !play && { shown: motion[pose.shown] && motion[pose.shown].label, vals: motion.map((m, i) => [m.label, pose.vals[i]]) },
       photos: !photoPanel.hidden, drawings: !drawPanel.hidden, sheet: drawing && { file: drawing.d.file, z: drawing.z, x: drawing.x, y: drawing.y, fitted: drawing.fitted } }));
@@ -3113,7 +3191,7 @@ addEventListener("pagehide", keepForReload);
 function restoreAfterReload() {
   let k = null;
   try { k = JSON.parse(sessionStorage.getItem(store + "-restore") || "null"); sessionStorage.removeItem(store + "-restore"); } catch {}
-  if (!k) return false;
+  if (!k || k.modelKey !== modelKey) return false;
   for (const n of k.expanded || []) expanded.add(n);
   applyState({ ...k.s, off: (k.s.off || []).filter((n) => allRecs().some((r) => pathOf(r) === n)) });
   setMode(k.mode || "edges");
