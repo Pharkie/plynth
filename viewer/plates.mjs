@@ -95,7 +95,7 @@ export function normalPrint(p) {
 }
 
 // ---------- the footprint of a part as laid: its outline from above ----------
-// the convex hull of its points, from x, y pairs; a box is enough to pack, the hull to turn it any amount
+// the convex hull of its points, from x, y pairs; used for placement and clearance checks
 export function hull2d(xy) {
   const pts = [];
   for (let i = 0; i < xy.length; i += 2) pts.push([xy[i], xy[i + 1]]);
@@ -167,6 +167,15 @@ export class Bin {
 // items [{key, w, d}] into as few bins as hold them: first fit, tried in several orders and with each way of choosing a
 // place, keeping the way that loses fewest, then uses fewest bins, then packs them tightest. newBin(i) makes bin i (the
 // first may come part-filled). Returns {bins, at: [{i, key, x, y, w, d, turned}], lost: [key]}
+function occupiedArea(at, count) {
+  let spread = 0;
+  for (let i = 0; i < count; i++) {
+    const mine = at.filter(a => a.i === i);
+    if (mine.length) spread += (Math.max(...mine.map(a => a.x + a.w)) - Math.min(...mine.map(a => a.x)))
+      * (Math.max(...mine.map(a => a.y + a.d)) - Math.min(...mine.map(a => a.y)));
+  }
+  return spread;
+}
 const ORDERS = [(a, b) => b.w * b.d - a.w * a.d, (a, b) => Math.max(b.w, b.d) - Math.max(a.w, a.d),
   (a, b) => Math.min(b.w, b.d) - Math.min(a.w, a.d), (a, b) => b.w - a.w, (a, b) => b.d - a.d];
 const WAYS = ["bssf", "blsf", "baf", "bl", "bssf-r", "bl-r"];
@@ -196,16 +205,191 @@ export function packAll(items, newBin, maxBins = Infinity, quick = false) {
       }
       if (!done) lost.push(it.key);
     });
-    let spread = 0;
-    for (let i = 0; i < bins.length; i++) {
-      const mine = at.filter((a) => a.i === i);
-      if (mine.length) spread += (Math.max(...mine.map((a) => a.x + a.w)) - Math.min(...mine.map((a) => a.x))) * (Math.max(...mine.map((a) => a.y + a.d)) - Math.min(...mine.map((a) => a.y)));
-    }
-    const score = [lost.length, bins.length, spread];
+    const score = [lost.length, bins.length, occupiedArea(at, bins.length)];
     if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2] - 1e-6))))
       best = { bins, at, lost, score };
   }
   return best || { bins: [], at: [], lost: [] };
+}
+
+// Coordinates in the print file are relative to the centre of the unturned
+// bounding box. In particular, a rotated asymmetric hull need not be centred.
+function outline(f, rot, x = 0, y = 0) {
+  const a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const w = f.w / 2, d = f.d / 2;
+  const pts = f.hull?.length >= 3 ? f.hull : [[-w, -d], [w, -d], [w, d], [-w, d]];
+  return pts.map(([u, v]) => [x + c * u - s * v, y + s * u + c * v]);
+}
+
+function paddedBounds(f, rot, x, y, pad) {
+  const hull = outline(f, rot, x, y);
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+  for (const [u, v] of hull) {
+    left = Math.min(left, u); right = Math.max(right, u);
+    bottom = Math.min(bottom, v); top = Math.max(top, v);
+  }
+  return { x: left - pad, y: bottom - pad, w: right - left + 2 * pad, d: top - bottom + 2 * pad };
+}
+
+// For convex polygons an edge separates the interiors iff every vertex of
+// the other polygon is outside it. For disjoint polygons the closest pair
+// includes a vertex and a point on the other boundary, possibly its end.
+function clearance(a, b) {
+  let separate = false, best = Infinity;
+  function edges(p, q) {
+    let [x, y] = p.at(-1);
+    for (const [u, v] of p) {
+      const dx = u - x, dy = v - y, len = dx * dx + dy * dy;
+      if (!len) continue;
+      let high = -Infinity;
+      for (const [px, py] of q) {
+        const ax = px - x, ay = py - y;
+        high = Math.max(high, dx * ay - dy * ax);
+        const t = Math.max(0, Math.min(1, (ax * dx + ay * dy) / len));
+        best = Math.min(best, (ax - t * dx) ** 2 + (ay - t * dy) ** 2);
+      }
+      if (high <= 1e-9) separate = true;
+      x = u; y = v;
+    }
+  }
+  edges(a, b); edges(b, a);
+  return separate ? Math.sqrt(best) : -1;
+}
+
+// Use a small set of support lines for the search. Separation on ANY one
+// axis proves the requested gap. Missing a direction can only miss a fit.
+// Include both signs so opposite supports work for asymmetric parts too.
+const axes = Array.from({ length: 32 }, (_, i) => {
+  const a = i * Math.PI / 16;
+  return [Math.cos(a), Math.sin(a)];
+});
+function supports(f, rot) {
+  const pts = outline(f, rot);
+  return axes.map(([u, v]) => {
+    let far = -Infinity;
+    for (const [x, y] of pts) far = Math.max(far, x * u + y * v);
+    return far;
+  });
+}
+
+// At a given X, each obstacle rules out one open interval of Y positions.
+// Intersect its support half-planes after expanding by the moving hull and
+// the gap. Keep-outs remain rectangular, with the same padding as MaxRects.
+function lowest(x, y, top, obstacles, shape, spacing) {
+  const intervals = [];
+  for (const ob of obstacles) {
+    const dx = x - ob.x;
+    let lo = -Infinity, hi = Infinity;
+    for (let i = 0; i < axes.length; i += ob.keep ? 8 : 1) {
+      const [u, v] = axes[i];
+      const limit = ob.support[i] + shape[(i + 16) % 32] + spacing - dx * u;
+      if (Math.abs(v) < 1e-9) { if (limit <= 1e-8) { hi = -Infinity; break; } }
+      else if (v > 0) hi = Math.min(hi, limit / v);
+      else lo = Math.max(lo, limit / v);
+      if (lo >= hi) break;
+    }
+    if (lo < hi) intervals.push([lo + ob.y, hi + ob.y]);
+  }
+  intervals.sort((a, b) => a[0] - b[0]);
+  for (const [lo, hi] of intervals) {
+    if (y <= lo + 1e-8) break;
+    if (y < hi) y = hi;
+  }
+  return y <= top + 1e-8 ? y : null;
+}
+
+// Keep the rectangular plan as a candidate. Try a bounded search along
+// the outlines, including runs with matching prints placed as aligned pairs.
+function packPrints(items, newBin, bed, exclude, spacing, fixed, quick = false) {
+  const max = quick ? 1 : Infinity;
+  let best = packAll(items, newBin, max, quick);
+  // Bound interactive planning time on large batches. Warnings always use the full hulls.
+  if (!items.length || items.length > 32 || (quick && !best.lost.length)) return best;
+  const families = new Map(), pairs = [];
+  for (const it of items) {
+    const f = it.fp, id = JSON.stringify([f.w, f.d, f.h, f.hull]);
+    if (!families.has(id)) families.set(id, []);
+    const family = families.get(id);
+    family.push(it);
+    if (!(family.length % 2)) pairs.push([family.at(-2), it]);
+    it.support = supports(f, 0);
+  }
+  const score = (result) => {
+    const places = new Map(result.at.map(a => [a.key, a]));
+    let apart = 0;
+    for (const [p, q] of pairs) {
+      const a = places.get(p.key), b = places.get(q.key);
+      if (!a || !b || a.i !== b.i || a.turned !== b.turned) { apart++; continue; }
+      const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+      if (Math.min(dx + Math.abs(dy - a.d), dy + Math.abs(dx - a.w)) > 0.01) apart++;
+    }
+    // Prefer pairs near one another, even if that costs a little bed area.
+    let reach = 0;
+    for (const family of families.values()) if (family.length > 2) {
+      const ps = family.map(p => places.get(p.key)).filter(Boolean);
+      if (!ps.length) continue;
+      reach += (new Set(ps.map(a => a.i)).size - 1) * (bed[0] + bed[1])
+        + Math.max(...ps.map(a => a.x + a.w)) - Math.min(...ps.map(a => a.x))
+        + Math.max(...ps.map(a => a.y + a.d)) - Math.min(...ps.map(a => a.y));
+    }
+    return [result.lost.length, result.bins.length, apart, reach, occupiedArea(result.at, result.bins.length)];
+  };
+  let rank = score(best);
+  if (!rank[0] && rank[1] === 1 && !rank[2] && (quick || !rank[3])) return best;
+  const keep = exclude.map(r => ({ x: r.x + r.w / 2, y: r.y + r.d / 2, support: supports(r, 0), keep: true }));
+  // Reserve three microns for rounding hull vertices and both centres to 0.001 mm.
+  const allowance = 0.003;
+  const paired = new Map(pairs);
+  const seconds = new Set(pairs.map(p => p[1]));
+  for (const axis of pairs.length && !quick ? ["y", "x", null] : [null]) {
+    const blocks = items.filter(p => !axis || !seconds.has(p)).map(p => {
+      const mate = axis && paired.get(p);
+      const dx = mate && axis === "x" ? p.w + allowance : 0, dy = mate && axis === "y" ? p.d + allowance : 0;
+      const support = p.support.map((s, i) => s + Math.abs(axes[i][0] * dx + axes[i][1] * dy) / 2);
+      return { p, mate, w: p.w + dx, d: p.d + dy, dx, dy, support,
+        turned: support.map((_, i) => support[(i + 24) % 32]) };
+    });
+    const orders = quick ? [ORDERS[0]] : ORDERS.slice(0, 3);
+    if (axis) orders.push((a, b) => Number(!!b.mate) - Number(!!a.mate) || ORDERS[0](a, b));
+    for (const order of orders) for (const right of [false, true]) {
+      const bins = fixed.length ? [keep.concat(fixed)] : [], at = [], lost = [];
+      const seq = blocks.slice().sort(order);
+      for (const b of seq) {
+        let place = null;
+        for (let i = 0; i <= bins.length && i < max && !place; i++) {
+          const obs = bins[i] || keep;
+          for (const turned of [false, true]) {
+            const w = turned ? b.d : b.w, d = turned ? b.w : b.d, support = turned ? b.turned : b.support;
+            const left = EDGE + allowance + (w - spacing) / 2, bottom = EDGE + allowance + (d - spacing) / 2;
+            const span = bed[0] - 2 * left, top = bed[1] - bottom;
+            if (span < -1e-8 || bottom > top + 1e-8) continue;
+            const steps = quick ? 32 : 96;
+            for (let j = 0; j <= steps; j++) {
+              const x = left + span * (right ? steps - j : j) / steps;
+              const y = lowest(x, bottom, top, obs, support, spacing + allowance);
+              if (y === null) continue;
+              const height = y + d / 2;
+              if (!place || height < place.height - 1e-8) place = { i, x, y, height, turned, support };
+              if (y <= bottom + 1e-8) break;
+            }
+          }
+        }
+        if (!place) { lost.push(b.p.key); if (b.mate) lost.push(b.mate.key); continue; }
+        const { i, x, y, turned, support } = place;
+        if (!bins[i]) bins.push(keep.slice());
+        bins[i].push({ x, y, support });
+        const w = turned ? b.p.d : b.p.w, d = turned ? b.p.w : b.p.d;
+        const dx = turned ? b.dy : b.dx, dy = turned ? b.dx : b.dy;
+        at.push({ i, key: b.p.key, x: x - (w + dx) / 2, y: y - (d + dy) / 2, w, d, turned });
+        if (b.mate) at.push({ i, key: b.mate.key, x: x - (w - dx) / 2, y: y - (d - dy) / 2, w, d, turned });
+      }
+      const result = { bins, at, lost }, next = score(result);
+      const diff = next.findIndex((v, i) => Math.abs(v - rank[i]) > 1e-6);
+      if (diff >= 0 && next[diff] < rank[diff]) { rank = next; best = result; }
+      if (quick && !best.lost.length) return best;
+    }
+  }
+  return best;
 }
 
 // ---------- the plan ----------
@@ -233,6 +417,14 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   const area = { x: EDGE - h, y: EDGE - h, w: bed[0] - 2 * EDGE + spacing, d: bed[1] - 2 * EDGE + spacing };
   const keepOut = exclude.map((r) => ({ x: r.x - h, y: r.y - h, w: r.w + spacing, d: r.d + spacing }));
   const fits = (f) => { const a = area.w - spacing, b = area.d - spacing; return (f.w <= a + 1e-9 && f.d <= b + 1e-9) || (f.d <= a + 1e-9 && f.w <= b + 1e-9); };
+
+  const item = (p) => {
+    const f = fp(p.name);
+    return { key: p.name, w: f.w + spacing, d: f.d + spacing, fp: f };
+  };
+  const pack = (parts, fixed = [], first = null, quick = false) => packPrints(parts.map(item),
+    i => !i && first ? first.clone() : new Bin(area, keepOut), bed, exclude, spacing,
+    fixed.map(p => ({ x: p.x, y: p.y, support: supports(fp(p.name), p.rot) })), quick);
 
   function newPlate(name, how, extra = {}) {
     const pl = { name, how, test: false, parts: [], filaments: [], settings: {}, warnings: [], note: null, ...extra };
@@ -280,15 +472,14 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
       if (!f) { pl.warnings.push(`${printName(p)}: ${missing(p)}`); continue; }
       if (pf.length) p.onPlate = pf;
       if (typeof it === "object" && Number.isFinite(+it.x) && Number.isFinite(+it.y)) {
-        const rot = Number.isFinite(+it.rot) ? +it.rot : 0, [w, d] = turnedSize(f, rot);
-        const r = { x: +it.x - w / 2 - h, y: +it.y - h - d / 2, w: w + spacing, d: d + spacing };
+        const rot = Number.isFinite(+it.rot) ? +it.rot : 0;
+        const r = paddedBounds(f, rot, +it.x, +it.y, h);
         pl.bin.take(r); addPart(pl, p, +it.x, +it.y, rot, f); pl.fixed = true;
       } else later.push(p);
     }
     // the rest packed round them; what does not fit goes on another plate like it, "Name 2"
     const first = pl.bin, extra = [];
-    const got = packAll(later.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })),
-      (i) => (i === 0 ? first.clone() : new Bin(area, keepOut)));
+    const got = pack(later, pl.parts, first);
     pl.bin = got.bins[0] || first;
     got.bins.forEach((b, i) => { if (i) { const q = newPlate(`${dp.name} ${i + 1}`, "declared", { note: dp.note || null, declaredSettings: sortObj(dp.settings), spillOf: dp.name }); q.bin = b; extra.push(q); } });
     for (const a of got.at) addPart(a.i ? extra[a.i - 1] : pl, byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
@@ -325,7 +516,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   }
   const order = { named: 0, grouped: 1, test: 2 };
   for (const g of [...groups.values()].sort((a, b) => order[a.how] - order[b.how])) {
-    const got = packAll(g.prints.map((p) => ({ key: p.name, w: fp(p.name).w + spacing, d: fp(p.name).d + spacing })), () => new Bin(area, keepOut));
+    const got = pack(g.prints);
     const mine = got.bins.map((b) => { const q = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); q.bin = b; return q; });
     for (const a of got.at) addPart(mine[a.i], byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
     if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; if (i) pl.spillOf = `${g.name} 1`; });
@@ -361,12 +552,19 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
       else if (!(k in s)) s[k] = v;
     }
     pl.settings = sortObj(s);
+    const outlines = pl.parts.map(p => outline(fp(p.name), p.rot, p.x, p.y));
     for (let i = 0; i < pl.parts.length; i++) for (let j = i + 1; j < pl.parts.length; j++) {
       const a = pl.parts[i], b = pl.parts[j];
-      if (meets(box(a), box(b))) pl.warnings.push(`Overlapping parts: ${a.label} and ${b.label}`);
+      // Footprints and placements are rounded to thousandths of a mm.
+      const tolerance = 0.002;
+      if (!(a.rot % 90 || b.rot % 90) && (Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + spacing + tolerance
+        || Math.abs(a.y - b.y) >= (a.d + b.d) / 2 + spacing + tolerance)) continue;
+      const gap = clearance(outlines[i], outlines[j]);
+      if (gap < 0) pl.warnings.push(`Overlapping parts: ${a.label} and ${b.label}`);
+      else if (gap + tolerance < spacing) pl.warnings.push(`Spacing: ${a.label} and ${b.label} are ${mm(gap)} mm apart, need ${mm(spacing)} mm`);
     }
     for (const a of pl.parts) {
-      const r = box(a);
+      const r = a.rot % 90 ? paddedBounds(fp(a.name), a.rot, a.x, a.y, 0) : box(a);
       if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > bed[0] + 1e-6 || r.y + r.d > bed[1] + 1e-6) pl.warnings.push(`${a.label}: off the bed`);
       for (const e of exclude) if (meets(r, e)) pl.warnings.push(`${a.label}: in a no-go area of the bed`);
     }
@@ -377,9 +575,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   // why each plate is a plate of its own, against the plates before it in the list
   const live = plates.filter((p) => p.parts.length);
   const fitsWith = (a, b) => {
-    const xs = [...a.parts, ...b.parts].map((x) => ({ key: x.name + "@" + (a.parts.includes(x) ? "a" : "b"), w: fp(x.name).w + spacing, d: fp(x.name).d + spacing }));
-    if (xs.reduce((t, x) => t + x.w * x.d, 0) > area.w * area.d) return false;
-    const got = packAll(xs, () => new Bin(area, keepOut), 1, true);
+    const got = pack([...a.parts, ...b.parts], [], null, true);
     return !got.lost.length;
   };
   live.forEach((a, i) => { a.why_separate = whySeparate(a, live.slice(0, i).filter((b) => !b.test), fitsWith); });

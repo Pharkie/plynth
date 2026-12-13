@@ -22,6 +22,17 @@ filament colour prints in the colour the model shows it in. At the top of
 the list, the totals for every plate: how long, how many grams and how
 much of a spool, with the print tests counted apart.
 
+The planner checks the convex outline of each print from above. This lets
+parts sit beside a curved edge even when their bounding boxes overlap.
+Holes and inward curves still count as solid. The plate flags overlaps and
+gaps smaller than the configured spacing separately.
+
+For groups of up to 32 prints the planner also tries placing matching
+footprints in adjacent pairs and fitting parts around curved outlines.
+It keeps the rectangular layout if the alternative would lose a print or
+need another plate. Positions and rotations supplied by the project stay
+fixed.
+
 At the bottom right, a card gives the plate's print time, its filament in
 grams, metres and share of a 1 kg spool, the filament it is meant for, and
 any special slicer settings, such as supports on one part only, each group

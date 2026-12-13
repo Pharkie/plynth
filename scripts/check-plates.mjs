@@ -107,6 +107,49 @@ plan = P.planPlates({ prints: Object.keys(v3).map((k) => ({ name: k, file: k + "
 check(plan.plates.length === 1 && plan.plates[0].parts.length === 5 && !plan.plates[0].warnings.length,
   `1: the V3 panel plate's five parts went on ${plan.plates.length} plates: ${plan.plates.map((p) => p.name + ": " + p.parts.map((x) => x.name).join(" ")).join("; ")}`);
 
+// Convex spacing, fixed constraints and repeated parts. A 40 mm disc in
+// each opposite corner fits a 78 mm bed, but two 40 mm squares do not.
+{
+  const disc = (diameter) => P.footprintOf(Array.from({ length: 80 }, (_, i) =>
+    [Math.cos(i * Math.PI / 40) * diameter / 2, Math.sin(i * Math.PI / 40) * diameter / 2, 0]).flat());
+  const circle = disc(40);
+  const pair = [{ name: "a", file: "a.stl" }, { name: "b", file: "b.stl" }];
+  const place = (parts, spacing = 5, exclude = []) => P.planPlates({
+    prints: pair, settings: { bed: [78, 78], spacing, exclude }, footprint: () => circle,
+    declared: parts ? [{ name: "Round", parts, settings: { layer_height: 0.12 } }] : [],
+  });
+  const anchor = { print: "a", x: 22, y: 22, rot: 45 };
+  const fixed = (x, y, gap) => place([anchor, { print: "b", x, y }], gap).plates[0];
+  check(!fixed(56, 56).warnings.length, "clear discs with overlapping boxes flagged");
+  check(fixed(53, 53).warnings.some(w => /Spacing/.test(w)), "sub-5 mm diagonal gap missed");
+  check(fixed(49, 49, 0).warnings.some(w => /Overlapping/.test(w)), "true overlap at zero spacing missed");
+  check(fixed(22, 22).warnings.some(w => /Overlapping/.test(w)), "coincident hulls missed");
+  for (const parts of [null, [anchor, "b"]]) {
+    const got = place(parts);
+    const [a, b] = got.plates[0].parts;
+    check(got.plates.length === 1 && b && Math.hypot(a.x - b.x, a.y - b.y) >= 44.998 &&
+      !got.plates[0].warnings.length, "discs did not share a plate at the requested clearance");
+    if (parts) check(a.x === 22 && a.y === 22 && a.rot === 45 && got.plates[0].settings.layer_height === 0.12,
+      "packing round a fixed part changed its place or plate settings");
+  }
+  const blocked = place([anchor, "b"], 5, [[[48, 48], [78, 78]]]);
+  check(blocked.plates.length === 2 && blocked.plates.every(p => p.parts.length === 1 && !p.warnings.length),
+    "no-go area violated or movable print lost instead of spilling");
+  const shapes = [disc(108), disc(106), disc(91), ...Array(4).fill(P.footprintOf(box(63, 27, 8)))];
+  const layout = () => P.planPlates({ prints: shapes.map((_, i) => ({ name: "part" + i, file: i + ".stl" })),
+    settings, footprint: n => shapes[+n.slice(4)] });
+  const packed = layout();
+  check(packed.plates.length === 1 && packed.plates[0].parts.length === 7 && !packed.plates[0].warnings.length,
+    "packing repeated prints cost a plate or violated spacing");
+  check(JSON.stringify(packed) === JSON.stringify(layout()), "layout varies across repeated runs");
+  for (const i of [3, 5]) {
+    const part = n => packed.plates[0].parts.find(p => p.name === "part" + n);
+    const a = part(i), b = part(i + 1);
+    check(a && b && a.rot === b.rot && ((a.x === b.x && Math.abs(Math.abs(a.y - b.y) - a.d - 5) < 0.005)
+      || (a.y === b.y && Math.abs(Math.abs(a.x - b.x) - a.w - 5) < 0.005)), "matching prints not paired");
+  }
+}
+
 // ---------- 7: one filament a plate, and why each plate is its own ----------
 {
   // bodies' heights: the two-filament cap's share its first layers; the sign's three are stacked; the parrot's eight
