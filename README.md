@@ -129,6 +129,11 @@ somewhere else, name its folder: `npx plynth path/to/out`. The folder holds an
 finishes and motions. Both files are described in
 [File formats](docs/file-formats.md).
 
+You can also open a file directly, for example `npx plynth lid.glb`.
+See [exporting from another app](docs/file-formats.md#opening-a-model-from-another-app)
+for glTF, STL, OBJ and 3MF, or [CAD files and live designs](docs/command-line.md#cad-files-and-live-designs)
+for STEP and SolidCraft.
+
 ### With an AI agent
 
 The agent needs no plugin or API: its build script writes the two files and

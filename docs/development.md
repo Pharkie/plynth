@@ -23,6 +23,11 @@ Before a release, run these checks:
 
 ```sh
 node scripts/check-cli.mjs
+node scripts/check-inputs.mjs
+node scripts/check-mesh-input.mjs
+node scripts/check-cad.mjs
+node scripts/check-bridge.mjs --viewer
+node scripts/check-photos.mjs
 node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
@@ -38,6 +43,13 @@ node scripts/check-shot.mjs
 node scripts/check-screenshots.mjs
 node scripts/check-syntax.mjs
 ```
+
+The inputs and mesh checks need Node 22 and Chromium. They cover named
+files, glTF resources, reloads, STL folders, OBJ groups and 3MF placement.
+The bridge check simulates SolidCraft on loopback. `--viewer` also verifies
+a live change through the CLI and the page. The CAD check uses stand-ins.
+For real conversions, put Dutchman and solidcraft-cli on PATH or set
+`DUTCHMAN_CLI` and `SOLIDCRAFT_CLI`, then run `node scripts/check-cad.mjs --real`.
 
 `check-cli` runs `plynth` with no folder, where there is a model, where only
 `./out` has one, and where neither has, and checks which folder it serves and

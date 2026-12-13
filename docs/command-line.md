@@ -9,6 +9,8 @@ print plates and open one in your slicer, and list the drawing sheets. `plynth -
 ```sh
 npx plynth                    # the model here, or in ./out
 npx plynth path/to/out        # the model in that folder
+npx plynth "lid.glb"          # a single file, also .gltf, .stl, .obj or .3mf
+npx plynth Base=base.glb Lid=lid.stl  # switch between files
 npx plynth V1=out V2=out/v2   # several folders, with a menu to switch
 PORT=8741 npx plynth out      # another port (the default is 8740)
 npx plynth --no-open out      # serve without opening a browser
@@ -28,10 +30,47 @@ It knows an agent runs it from the environment: `CLAUDECODE=1`, which Claude
 Code sets, or `GEMINI_CLI=1`, which Gemini CLI sets. `--open` opens the system
 browser anyway.
 
+The [file guide](file-formats.md#opening-a-model-from-another-app) covers
+export settings, units and companion files. Both `shot` and `clashes`
+accept files, too. For example, `plynth shot lid.stl --out lid.png` and
+`plynth clashes assembly.3mf --json`.
+
 A link can open the page on one part: add `?isolate=` and the part's name,
 label or tree path, such as `http://localhost:8740/?isolate=Components%20/%20Base`
 (`&f=NAME` first for several folders). It is as if you had picked the part and
 pressed Isolate.
+
+### CAD files and live designs
+
+```sh
+plynth part.step             # convert and display a snapshot
+plynth design.sc             # SolidCraft's own design
+plynth --solidcraft          # follow the active design
+plynth --solidcraft=7878     # choose a SolidCraft control port
+```
+
+For STEP and native CAD files, install [Dutchman](https://github.com/dutchman-cad/dutchman)
+and SolidCraft. Plynth looks for `dutchman` and `solidcraft-cli` on PATH
+and checks the usual Mac application folders for SolidCraft. You can set
+`DUTCHMAN_CLI` and `SOLIDCRAFT_CLI` to their executable paths.
+SolidCraft's own `.sc` and `.solidcraft` files need only the latter.
+
+Plynth asks Dutchman to convert files such as `.step`, `.stp`, `.f3d`,
+`.ipt`, `.sldprt`, `.FCStd` and `.scad` to a temporary design, then asks
+SolidCraft for a GLB. Open the original again to refresh it. Conversion
+depends on the file version, linked parts and what the installed converter
+can read. Check any warnings in the terminal and verify important dimensions
+in the source design. The temporary GLB is removed when Plynth exits normally.
+
+For live viewing, start SolidCraft with `--control 7878`, open a design
+with solid bodies and run `plynth --solidcraft`. Use the explicit port
+if more than one session is available. This is separate from Plynth's
+own web port. Plynth uses the [Dutchman Bridge protocol](https://github.com/dutchman-cad/bridge/blob/main/PROTOCOL.md)
+directly. It checks for design changes about once a second and reloads
+a temporary 3MF export when the geometry or appearance changes. Older
+versions without revision tracking export on every poll. Stop with Ctrl-C.
+If a connection drops, the last model stays on screen. Check the terminal
+for retry or stop messages.
 
 ## plynth shot
 

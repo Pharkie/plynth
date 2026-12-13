@@ -5,6 +5,46 @@ optionally `viewer.json`, with the names, finishes, motions and print files.
 `plynth.json` holds the project's own settings. This page is written for your
 agent as much as for you: point it here.
 
+## Opening a model from another app
+
+Give Plynth a file directly, for example `plynth "my design.glb"`. You can
+use the same path with `plynth shot` and `plynth clashes`. To use a project's
+`viewer.json`, pass its **folder** instead. Opening a single file ignores
+project settings, print lists and unrelated files beside it.
+
+### Exporting glTF
+
+Choose glTF 2.0 with triangle meshes. A binary GLB is easiest to move.
+For a separate `.gltf`, keep the referenced `.bin` and image files in their
+relative locations under the model folder. Plynth watches the selected
+model file. Write it last if you rebuild its resources.
+
+| App | How to get a file to open |
+|---|---|
+| SolidCraft | Run `solidcraft-cli run --in design.sc --out design.glb` to keep the component tree. Plynth can also [open the design directly](command-line.md#cad-files-and-live-designs). |
+| [FreeCAD](https://github.com/FreeCAD/FreeCAD/blob/main/src/Mod/Import/Init.py) | Select the parts, choose **File → Export**, then **glTF (.gltf or .glb)** and save as `design.glb`. The option depends on the [FreeCAD build](https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/GlTF.md). |
+| [Onshape](https://cad.onshape.com/help/Content/File/exporting_files.htm) | Right-click a Part Studio or Assembly tab, choose **Export**, set the format to **GLB** and download the file. |
+| [Blender](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html) | Choose **File → Export → glTF 2.0**, then **glTF Binary (.glb)**. Keep **+Y Up** enabled and compression off. |
+
+Name the parts before export. Use unique names to make selection and
+isolation unambiguous. The viewer converts glTF metres and Y-up to
+millimetres and Z-up. Check a known length when trying an exporter for the
+first time. Exporters differ in how they group parts. Plynth uses one
+finish per body and its own motion data. CAD constraints, glTF animation
+tracks and complex materials do not transfer through this workflow.
+
+### STL, OBJ and 3MF
+
+- STL and OBJ use millimetres and Z-up. Scale and orient them in the
+  exporting app. OBJ groups and objects can name separate bodies. External
+  MTL files and texture maps are ignored.
+- Pass a folder of STLs to see one part per file at its exported position.
+  The page watches for added, removed and changed STLs. Only the top level
+  is read. A project with `assembly.glb` takes precedence.
+- 3MF uses the file's units and build placements. Each mesh instance
+  becomes a body with one colour. Opening a 3MF here shows geometry.
+  Keep the original project for slicing, print settings and painted detail.
+
 ## assembly.glb
 
 Export a labelled, nested compound from build123d:
