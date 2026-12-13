@@ -2,7 +2,7 @@
 
 What Plynth does, one feature at a time, and its limits.
 
-![Plynth on the example model: the lid lifted in the motion bar, the screws picked, and Render on](screenshot.jpg)
+![Plynth on the example model: the lid lifted in the motion bar, the screws picked, and Studio Render on](screenshot.jpg)
 
 ## What it does
 
@@ -157,7 +157,10 @@ the model's own millimetres. For example
 Shaded, with visible or hidden edges, wireframe and X-ray. The grid and origin
 axes switch on and off, and the grid sits at a floor height you choose.
 
-### Render
+### Studio Render
+
+Studio Render uses shaded surfaces. Turn it off at the top of Display to
+restore your previous visual style and ground grid setting.
 
 Soft shadows and finished materials, which you assign by part name: metal,
 gold, glass, acrylic, clear plastic, circuit board, wood grain, woven fabric
@@ -172,7 +175,7 @@ part, and where: see [File formats](file-formats.md#viewerjson).
 
 ### Lights
 
-Choose a preset under Display → Lights to turn on Render. Studio gives
+Choose a preset under Display → Lights to turn on Studio Render. Studio gives
 balanced light from the left, Product lifts the shadows, Dramatic uses
 warm side lighting and Cool lights from the right. These four add
 screen-space ambient occlusion to bring out recesses in opaque parts on
@@ -181,7 +184,7 @@ sections and print plates. Default keeps the original lighting.
 
 The key, fill, ambient and colour temperature sliders let you fine-tune the
 light. Moving one switches to Custom. Reset lights restores Default.
-The browser remembers the lighting. With Render on, Save offline copy
+The browser remembers the lighting. With Studio Render on, Save offline copy
 includes a named preset. Custom adjustments stay in this browser.
 
 ### Play and pose
@@ -276,7 +279,7 @@ the camera button. These choices last until you reload the page.
 
 [`plynth shot`](command-line.md#plynth-shot) draws one
 from the command line, so an agent can check its own work, and a grid of
-moments to see the parts move. It takes what Display sets, Render, the grid,
+moments to see the parts move. It takes what Display sets, Studio Render, the grid,
 the axes and the theme, as well as a section, its flip and a plate.
 
 ### Follows the build

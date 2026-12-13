@@ -180,7 +180,7 @@ To show the agent a place on the model, click it, press C and paste.
   agent's prompt, saying where you clicked.
 - [**Visual styles**](docs/features.md#visual-styles): shaded, with edges,
   X-ray or wireframe.
-- [**Render**](docs/features.md#render): soft shadows and finished materials
+- [**Studio Render**](docs/features.md#studio-render): soft shadows and finished materials
   such as metal, glass and wood, under lights you set.
 - [**Play and pose**](docs/features.md#play-and-pose): the moving parts slide
   and turn as `viewer.json` sets them, or you move each joint by hand, within

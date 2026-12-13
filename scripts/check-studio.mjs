@@ -30,6 +30,28 @@ try {
   const { ev } = page;
   const state = () => ev(`[document.querySelector("#l-preset").value, document.querySelector("#t-render").ariaPressed]`);
   assert.deepEqual(await state(), ["default", "false"]);
+  const controls = () => ev(`[...document.querySelectorAll("[data-mode], #o-grid")].map(b =>
+    [b.dataset.mode || b.id, b.disabled, b.ariaPressed])`);
+  async function checkStudio(previous) {
+    const locked = await controls();
+    assert.equal(locked.length, 6);
+    assert(locked.every(([, disabled, pressed]) => disabled && pressed === "false"));
+    assert(await ev('!document.getElementById("style-note").hidden'));
+    await ev('document.querySelector("[data-mode=hidden]").click()');
+    await ev('document.getElementById("t-render").click()');
+    const restored = await controls();
+    assert(restored.every(([, disabled]) => !disabled));
+    assert.deepEqual(restored.filter(([, , pressed]) => pressed === "true").map(([id]) => id), [previous, "o-grid"]);
+    assert(await ev('document.getElementById("style-note").hidden'));
+  }
+  await ev('document.getElementById("t-display").click()');
+  assert(await ev(`document.querySelector("#dispPop h2").getBoundingClientRect().top >
+    document.getElementById("dispPop").getBoundingClientRect().top + 4`));
+  for (const style of ["hidden", "wire", "xray"]) {
+    await ev(`document.querySelector("[data-mode=${style}]").click()`);
+    await ev('document.getElementById("t-render").click()');
+    await checkStudio(style);
+  }
   for (const [name, setup] of Object.entries(presets)) {
     await ev(`{const m=document.getElementById("l-preset");m.value="${name}";m.dispatchEvent(new Event("change"))}`);
     await sleep(150);
@@ -44,6 +66,7 @@ try {
   await page.send("Page.navigate", { url });
   await until("shared preset", () => ev('location.href===' + JSON.stringify(url) + ' && !!document.querySelector("#loading")?.hidden').catch(() => false));
   assert.deepEqual(await state(), ["product", "true"]);
+  await checkStudio("edges");
   assert.deepEqual(page.log, []);
   page.stop(); page = null;
   const plain = snap("--render");

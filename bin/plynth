@@ -115,7 +115,7 @@ writes a PNG, so an agent can look at what it built:
     --hide NAME[,NAME]       hide those parts, groups or kinds (viewer.json's "kinds")
     --show NAME[,NAME]       show parts or kinds viewer.json hides, and the groups they are in
     --style S                shaded, edges (the default), hidden, xray or wireframe
-    --render                 Render, as in Display: soft shadows and finished materials,
+    --render                 Studio Render, as in Display: soft shadows and finished materials,
                              with no edge lines or ground grid
     --preset NAME            Render with default, studio, product, dramatic or cool lighting
     --no-grid                without the ground grid, as Display's Ground grid turned off

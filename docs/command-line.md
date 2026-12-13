@@ -81,7 +81,7 @@ plynth share out --preset studio --out studio.html
 ```
 
 **Save offline copy** in the viewer does the same for the selected model.
-With Render on, a named lighting preset travels in the copy. Manual slider
+With Studio Render on, a named lighting preset travels in the copy. Manual slider
 adjustments stay local. Use the same `--preset` names as for shots below.
 Open the HTML file directly in a current browser with WebGL. The recipient
 can explore the parts, take sections and play the motions without installing
@@ -158,9 +158,9 @@ take the name of one of viewer.json's `kinds` as well, such as
 starts hidden.
 `--style` is shaded, edges, hidden, xray or wireframe, as in Display.
 `--preset` takes `studio`, `product`, `dramatic`, `cool` or `default` and turns
-on Render. The default matches `--render` alone.
+on Studio Render. The default matches `--render` alone.
 
-`--render` turns on Display's Render: soft shadows and finished materials,
+`--render` turns on Display's Studio Render: soft shadows and finished materials,
 with no edge lines or ground grid. `--no-grid` and `--no-axes` turn off
 Display's Ground grid and Origin axes. `--theme` is light or dark, and light
 unless you say: a shot does not follow the machine's own setting, so the

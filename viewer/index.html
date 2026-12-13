@@ -193,9 +193,11 @@ input[type="number"] { font-family: var(--mono); }
 /* the Display menu: a popover above the toolbar, over the panels while it is open */
 #hud #dispPop { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(320px, calc(100vw - 24px)); }
 .pop { padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.pop.scroll::before, .pop.scroll::after { flex-shrink: 0; }
 .pop .seg { display: flex; gap: 2px; }
 .pop .seg button { flex: 1; justify-content: center; }
 .pop > h2 { margin: 8px 6px 2px; }
+#style-note { margin: 0 6px 4px; color: var(--muted); font-size: var(--fs-s); line-height: 1.45; }
 .pop button { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 0 6px; }
 .pop button.sm { align-self: flex-start; margin: 2px 6px; }
 .pop button .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
@@ -607,8 +609,9 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="toolrow">
 <div id="dispPop" class="panel pop scroll" aria-label="Display" hidden>
   <div class="ph"><h2>Display</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <button id="t-render" type="button" aria-pressed="false"><span class="dot"></span>Render: soft shadows and finished materials</button>
+  <button id="t-render" type="button" aria-pressed="false" title="Soft shadows and finished materials"><span class="dot"></span>Studio Render</button>
   <h2>Visual style</h2>
+  <div id="style-note" hidden>Turn off Studio Render to edit styles and grid.</div>
   <button type="button" data-mode="shaded"><span class="dot"></span>Shaded</button>
   <button type="button" data-mode="edges"><span class="dot"></span>Shaded with visible edges</button>
   <button type="button" data-mode="hidden"><span class="dot"></span>Shaded with hidden edges</button>
@@ -633,7 +636,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
   <button type="button" id="o-clash" aria-pressed="false" title="The clash list, the expected pairs too"><span class="dot"></span>Clashes</button>
   <h2>Lights</h2>
-  <label class="sl">Preset <select id="l-preset" title="Choose a preset to turn on Render"><option value="" disabled>Custom</option></select></label>
+  <label class="sl">Preset <select id="l-preset" title="Choose a preset to turn on Studio Render"><option value="" disabled>Custom</option></select></label>
   <label class="sl">Key <input id="l-key" type="range" min="0" max="4" step="0.05"></label>
   <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
   <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
@@ -644,7 +647,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 </div>
 <nav id="tools" class="panel" aria-label="Tools" data-no-close="the toolbar is always there">
   <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
-  <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span></button>
+  <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Studio Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span></button>
   <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
@@ -1307,7 +1310,7 @@ async function shotReady() {
   }
   if (Q.has("style")) { if (!STYLES[Q.get("style")]) return shotStatus(`--style is shaded, edges, hidden, xray or wireframe, not "${Q.get("style")}"`); setMode(STYLES[Q.get("style")]); }
   if (Q.has("preset")) selectPreset(Q.get("preset"));
-  else if (Q.has("render")) setRender(true);                // --render: Display's Render, shadows and finished materials
+  else if (Q.has("render")) setRender(true);                // --render: Display's Studio Render, shadows and finished materials
   if (Q.has("ortho")) setOrtho(true);
   // --motion NAME: a moment in one of Play's motions, ?at= in ms or as a share of it such as 50%; with --frames, all of it
   let mo = null;
@@ -1882,27 +1885,31 @@ function buildGround() {
 }
 function setAxes(on) { axesOn = on; axesG.visible = on; $("o-axes").setAttribute("aria-pressed", on); renderTree(); }
 $("o-axes").onclick = () => setAxes(!axesOn);
-function setGrid(on) { gridOn = on; ground.visible = on && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", on); }
+function setGrid(on) { gridOn = on; ground.visible = on && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", on && !rendering); }
 $("o-grid").onclick = () => setGrid(!gridOn);
 
 // ---------- visual style ----------
 let mode = "edges";
-function setMode(m) {
-  mode = m;
-  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === m);
+function setMode(preferred) {
+  mode = preferred;    // Restore the user's inspection style when Studio Render ends.
+  const m = rendering ? "shaded" : mode;
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    b.disabled = rendering;
+    b.setAttribute("aria-pressed", !rendering && b.dataset.mode === mode);
+  }
   const wire = m === "wire", xray = m === "xray";
   for (const mat of mats) {
     const u = mat.userData;
     mat.visible = !wire;
     mat.transparent = xray || u.transparent; mat.opacity = xray ? 0.16 : u.opacity; mat.depthWrite = !xray && u.depthWrite;
   }
-  const edges = m !== "shaded" && !rendering;
+  const edges = m !== "shaded";
   for (const s of solids) {
     s.userData.edge.visible = edges;
     if (m === "hidden" && !s.userData.hidden) {
       const h = new THREE.LineSegments(s.userData.edge.geometry, hiddenMat); h.renderOrder = 3; h.raycast = () => {}; s.add(h); s.userData.hidden = h;
     }
-    if (s.userData.hidden) s.userData.hidden.visible = m === "hidden" && !rendering;
+    if (s.userData.hidden) s.userData.hidden.visible = m === "hidden";
   }
   plateG.traverse((o) => { if (o.isLineSegments) o.visible = edges; });
   edgeMat.color.set(wire || xray ? css("--wire") : "#101215"); edgeMat.opacity = wire ? 0.9 : 0.55;
@@ -1956,7 +1963,11 @@ function setRender(on) {
   sun.castShadow = on; shadowCatch.visible = on; applyLights();
   for (const m of mats) m.needsUpdate = true;
   if (on) fitShadow();
-  ground.visible = gridOn && !on;
+  $("style-note").hidden = !on;
+  if (on) $("t-render").setAttribute("aria-describedby", "style-note");
+  else $("t-render").removeAttribute("aria-describedby");
+  $("o-grid").disabled = on;
+  setGrid(gridOn);
   setMode(mode);
 }
 $("t-render").onclick = () => setRender(!rendering);
