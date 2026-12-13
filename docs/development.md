@@ -38,6 +38,7 @@ node scripts/check-motions.mjs
 node scripts/check-joints.mjs
 node scripts/check-images.mjs
 node scripts/check-isolate.mjs
+node scripts/check-home.mjs
 node scripts/check-motion-bar.mjs
 node scripts/check-share.mjs
 node scripts/check-shot.mjs

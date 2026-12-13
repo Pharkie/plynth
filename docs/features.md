@@ -27,6 +27,13 @@ the view are under the cube. Orthographic, in Display or O, draws without
 perspective, so sizes read true across the view, and keeps the framing when
 you switch.
 
+Click Home or press H to return to the opening view. Hold Home until
+“Home saved for this model” to make the current camera, including pan,
+zoom and projection, your opening view in this browser. Display → Camera
+has **Set Home to this view** and **Restore model home**. The latter goes
+back to the [build's camera](file-formats.md#viewerjson) or the usual
+isometric view.
+
 ### Panels
 
 Panels keep clear of each other, even in a narrow pane beside the chat. The

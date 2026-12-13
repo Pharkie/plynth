@@ -127,6 +127,11 @@ npx plynth shot ./out --plate knob
 npx plynth shot ./out --drawing 1
 ```
 
+A plain shot uses [the model's Home](file-formats.md#viewerjson) if set.
+Personal Home views stay in the viewer. Pass an explicit `--view` to
+override the model's camera. Sections, plates, isolated and exploded
+views and frame sheets still fit their own subjects.
+
 `--view` is iso, front, back, left, right, top or underside, or a direction
 towards the camera such as `0,-0.64,0.77`, to look square at a tilted face
 (`0,-1,0` is front). `--explode` spreads every level of the tree and

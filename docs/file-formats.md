@@ -81,6 +81,7 @@ Every key is optional.
 | `finishes` | plastic | `[["pattern", "finish"], ...]`: the first regular expression to match a part's name sets its finish |
 | `kinds` | none | Kinds of part, each with an eye in a strip at the top of the Browser: see below |
 | `frame` | all that shows | The part the standard views aim at |
+| `home` | isometric | The opening camera, used by Home, H and a plain `plynth shot` |
 | `rotate_z` | 0 | Degrees to turn the model about Z, to put its front at the viewer's Front (-Y) |
 | `floor_z` | the model's bottom | Height of the grid in mm |
 | `play_hint` | "Play the moving parts" | The Play button's tooltip |
@@ -92,6 +93,30 @@ Every key is optional.
 | `clash_ok` | none | `[["pattern", "pattern"], ...]`: pairs of parts allowed to overlap, such as a bought part drawn in pieces; Clashes lists them as expected and does not count them |
 | `drawings` | none | The drawing sheets your build writes, for the Drawings panel: see below |
 | `images` | none | Pictures on parts, such as a dial's scale or a label: see below |
+
+For a view a little above and to the right of Front, zoomed in slightly:
+
+```json
+"home": {"view": [0.3, -1, 0.25], "zoom": 1.1, "pan": [0, 0.03], "ortho": false}
+```
+
+`view` points towards the camera in the displayed axes, after `rotate_z`.
+It also takes a standard view such as `"front"`, `"top"` or `"iso"`.
+The camera fits `frame` or what shows. `zoom` is a positive factor on that
+fit (2 doubles the size). `pan` moves the centre right and up by fractions
+of the view height after zooming. Defaults are iso, 1, [0, 0] and perspective.
+Use `"ortho": true` for orthographic.
+
+For an exact camera use two points in millimetres in those same axes instead:
+
+```json
+"home": {"position": [20, -200, 80], "target": [0, 0, 15], "ortho": true}
+```
+
+Holding Home saves this exact form for that model in local storage, scoped
+to the browser and address including port. It overrides the build's Home
+until **Display → Restore model home**. It leaves the files and agent shots
+alone. A reload keeps the current camera, so press H to see a new Home.
 
 `kinds` names kinds of part by name, so one eye in the Browser hides all of a
 kind, wherever its parts sit in the tree. Test prints are the usual one:
