@@ -112,3 +112,11 @@ open-source viewer for 3D models built in code by AI agents, beside the
 agent's chat. Never call it a browser viewer. Generate logos and the favicon
 with brand/logo.py. Releases go on GitHub. Publish to npm only at a major
 release.
+
+## Opening Bambu Studio
+
+When asked to open a print project, verify the intended Bambu project
+with `unzip -tq "$project"`, then use `open -a BambuStudio "$project"`
+on macOS with the absolute path to the prepared .3mf. Open the complete
+slicer project with its layout and settings. Leave starting the print to
+the user unless explicitly asked. If only the launch is confirmed, say so.
