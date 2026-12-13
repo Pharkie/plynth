@@ -38,8 +38,9 @@ fixture and keep project-specific geometry and private data out of this repo.
 
 ## Build and inspect
 
-- Use **Python 3.15** for Python work here. Verify the interpreter. Use
-  `uv run --python 3.15 --with-requirements requirements.txt python model.py`
+- Use **Python 3.14** for Python work here until the pinned Build123D stack
+  supports 3.15. Never use 3.13. Verify the interpreter. Use
+  `uv run --python 3.14 --with-requirements requirements.txt python model.py`
   in a model project with that entry point. Respect each project's pin.
   If a dependency lacks a compatible build, report it and continue with
   existing exports. Never silently change Python or upgrade Build123D.
@@ -51,7 +52,7 @@ fixture and keep project-specific geometry and private data out of this repo.
 ```sh
 scratch=$(mktemp -d)
 cp example/make_example.py example/requirements.txt "$scratch/"
-uv run --python 3.15 --with-requirements "$scratch/requirements.txt" python "$scratch/make_example.py"
+uv run --python 3.14 --with-requirements "$scratch/requirements.txt" python "$scratch/make_example.py"
 bin/plynth --no-open "$scratch/out"
 ```
 
