@@ -201,6 +201,28 @@ try {
   s = await state();
   check(!s.pressed && !s.off.length, `8: back from the print, a pick still isolates (${say(s)})`);
 
+  // A previously hidden chip stays hidden on exit, even if temporarily shown.
+  check(!p.log.length, "assembly console: " + p.log.join(", "));
+  p.stop(); p = null;
+  const nested = path.join(tmp, "nested");
+  fs.cpSync(new URL("../example/out", import.meta.url), nested, { recursive: true });
+  p = await open(nested);
+  await p.ev('__t.unfold("Box"); __t.unfold("Board"); __t.eye("Chip"); __t.pick("Box")');
+  const visibility = () => p.ev('__t.rows().filter(r => r.off).map(r => r.name)');
+  const before = await visibility();
+  const toggle = () => p.ev('document.getElementById("t-isolate").click()');
+  await toggle(); await settle();
+  for (const [name, hidden] of [["Circuit board", true], ["Circuit board", false], ["Chip", false], ["Board", true], ["Board", false]]) {
+    await p.ev(`__t.eye("${name}")`);
+    const after = await p.ev(STATE);
+    check(after.off.includes(name) === hidden, "eye did not toggle " + name);
+    check(after.pressed && after.off.includes("Knob") && after.picked.includes("Box"),
+      "descendant eye left isolation: " + say(after));
+  }
+  check(!(await visibility()).includes("Chip"), "the hidden child could not be shown in isolation");
+  await toggle(); await settle();
+  check(JSON.stringify(await visibility()) === JSON.stringify(before), "exit lost original visibility");
+
   // 9. the console
   check(!p.log.length, `9: the page logged:\n${p.log.map((l) => "      " + l).join("\n")}`);
 } catch (e) {

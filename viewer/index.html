@@ -1491,7 +1491,7 @@ function renderTree() {
     d.querySelector(".nm").textContent = label(rec);
     if (rec.kind) d.querySelector(".badge").textContent = rec.kind.badge;
     d.querySelector(".nm").onclick = () => pick(rec);
-    d.querySelector(".eye").onclick = () => { endIsolate(); rec.obj.visible = !rec.obj.visible; changed(); push(); };
+    d.querySelector(".eye").onclick = () => toggleEye(rec);
     if (group) d.querySelector(".car").onclick = () => { expanded.has(rec.name) ? expanded.delete(rec.name) : expanded.add(rec.name); renderTree(); };
     if (rec === picked) d.id = "picked-row";
     if (group && expanded.has(rec.name)) rec.kids.forEach(add);
@@ -1714,6 +1714,20 @@ const TAG_AT = { transform: "", whiteSpace: "", maxWidth: "", textAlign: "" };  
 function flash(text, ms = 1400) {               // a note in the middle of the view, wrapped when long
   Object.assign(tag.style, { left: "50%", top: "50%", transform: "translate(-50%, -50%)", whiteSpace: "normal", maxWidth: "min(560px, calc(100% - 32px))", textAlign: "center" });
   tag.textContent = text; tag.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { tag.hidden = true; }, ms);
+}
+function toggleEye(rec) {
+  // An eye below the isolated group edits only this inspection. Keep preIso
+  // intact and don't put the temporary isolation mask into normal undo history.
+  if (isolated && clash.iso < 0) {
+    for (let r = rec.parent; r; r = r.parent) if (r === isolated) {
+      rec.obj.visible = !rec.obj.visible;
+      changed();
+      return;
+    }
+  }
+  endIsolate();
+  rec.obj.visible = !rec.obj.visible;
+  changed(); push();
 }
 function isolate(rec) {
   isolated = rec;

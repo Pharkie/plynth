@@ -65,7 +65,9 @@ The assembly as you nested it, an eye on every row, and Isolate. Click a part
 or its row to pick it and see its size, surface area and volume, and a button
 for each motion that moves it. Isolate shows
 the picked part alone; pressed with nothing picked, it waits for you to pick
-one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
+one. Within an isolated group, use the eyes on its children to hide or show
+parts without moving the camera. Press Isolate again to restore the original
+view, including any parts you had hidden. Turning it off lets go of the pick, so
 the next press starts afresh. Groups start collapsed. Expand all, under the Browser's title, opens
 every group in the tree; once every group is open it reads Collapse all, which
 closes them so only the top level shows. Its chevron points as a row's does:
