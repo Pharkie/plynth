@@ -270,7 +270,7 @@ packed round them.
 ## plynth.json
 
 The project's own settings, which no build writes: the printer and how it
-prints. The cog by the view cube edits it, and so can the agent, directly or
+prints. **More → Project settings** edits it, and so can the agent, directly or
 with `plynth settings`. Plynth looks for it in the model's folder, then up
 to three folders above it within the project, so one file can serve every
 version of a project.

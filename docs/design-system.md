@@ -196,7 +196,7 @@ list stays short.
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; a picked part's motions in its details; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar; the motion bar's pause or play (an icon alone) |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| Floating | An 18 px icon on a panel's ground | Undo, redo, Save the view as PNG, Save offline copy, Project settings, Filament library, Photos, Part details and Help, under the view cube. One that shows a panel is a switch, pressed while the panel shows |
+| View tools | Labelled icons below the view cube | Fit, Display, PNG with a separate options arrow, Inspect and More |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
 | List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
@@ -228,9 +228,10 @@ plate above it: "Own plate: blue PETG", or "Own plate for its filament"
 where the name already says which. Its parts, when it is open, are
 indented under the name. The printer is at the foot.
 
-**The toolbar holds at most seven tools, and Plates and Drawings** when
-the build lists print files or drawing sheets, after one separator. A new
-tool goes in the Display menu, or replaces one.
+**The bottom toolbar holds model tools.** Group Isolate, Explode and Play,
+then Section and Measure. Add Plates and Drawings when available. Keep Fit
+and Display with the cube. More holds history, portable export, available
+project commands and Help.
 
 States, the same on every kind:
 
@@ -310,7 +311,7 @@ turn's arrow or a slide's; it opens the bar on that motion, stopped.
 
 **The part details** (the readout, while Measure is off) are the one panel
 whose × means "not this kind of panel": it hides the details for every pick,
-not only this one, until Part details under the view cube shows them again.
+not only this one, until Inspect under the view cube shows them again.
 A pick then only picks: the row lights in the Browser and the part in the
 model. The choice is remembered in the browser as the Browser's fold is. Esc
 still lets go of the pick, and leaves the details on. With them off, a
@@ -384,10 +385,10 @@ Every panel is planned for too much content, from a short window (1280 x
   `data-no-close`: the toolbar is always there, and the note closes itself
   after nine seconds, or on a click.
 - **Popovers** may overlay panels while they are open: the Display menu,
-  the hover tag and the short notes in the middle of the view. The Display
-  menu opens above the toolbar, closes on a click anywhere else, on Esc
-  (before any panel) or on Display again, and scrolls when the window is
-  short. Help is a panel, so it stays open beside the Display menu.
+  the hover tag and the short notes in the middle of the view. Display, PNG options,
+  Inspect guidance and More share one space below the view tools. Esc, ×,
+  a click outside or the same button closes the panel. Keep Display open
+  while orbiting or panning. Its tabs are View, Lighting, Camera and Theme.
 - **Presentation** hides the panels, toolbar, cube and hover label. Its one
   visible control, Exit presentation, sits 12 px from the top right, takes
   focus on entry and gives it back to Display on exit.
@@ -426,7 +427,7 @@ One icon per meaning, and one meaning per icon:
 | Two upright bars | Pause, on the motion bar |
 | A phone, upright, with its home bar | Photos: pictures taken with the iPhone. Never the camera, which saves the view |
 
-The toolbar's own icons (Fit, Isolate, Explode, Play, Section, Measure,
+The toolbar's own icons (Isolate, Explode, Play, Section, Measure,
 Plates, and Drawings' sheet with a dimension line and a title block) each
 mean their tool and appear nowhere else, but for Play's triangle on the
 motion bar's run button, which is Play's own control. The printer is boxed so

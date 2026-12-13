@@ -2,8 +2,8 @@
 
 The reels of filament you own, in one file that every project reads:
 `~/.config/plynth/filaments.json` (under `XDG_CONFIG_HOME` if you set it,
-`%APPDATA%\plynth` on Windows, or wherever `PLYNTH_FILAMENTS` points). The
-spool button by the view cube opens the Filaments panel, which lists the
+`%APPDATA%\plynth` on Windows, or wherever `PLYNTH_FILAMENTS` points).
+**More → Filament library** opens the Filaments panel, which lists the
 reels by material and edits them: how much is left, the details of each,
 adding a reel and removing one. Each plate's card says whether its filament
 is in the library. Your agent can read and edit the same file, directly or

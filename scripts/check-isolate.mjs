@@ -78,8 +78,10 @@ try {
   const [mx, my] = await ev("__t.canvasMiddle()");
   await p.clickAt(mx, my); await settle();
   s = await state();
-  check(isolatedOn(s, "Pod") && s.picked.includes("Pod"), `1: picking the pod in the model while Isolate waits does not isolate it (${say(s)})`);
-  await isolate();
+  check(isolatedOn(s, "Pod") && !s.picked.length && !s.readout, `1: picking the pod in the model while Isolate waits does not isolate it (${say(s)})`);
+  check(await ev('!document.getElementById("isoStatus").hidden'), "1: missing isolation status");
+  await ev('document.querySelector("#isoStatus button").click()');
+  check(await ev('document.getElementById("isoStatus").hidden'), "1: stale isolation status");
   s = await state();
   check(!s.pressed && !s.off.length, `1: Isolate pressed again does not bring every part back (${say(s)})`);
   check(!s.picked.length && !s.readout, `1: turning Isolate off leaves the pod picked (${say(s)})`);
@@ -96,7 +98,7 @@ try {
   check(!s.pressed && !s.off.length && s.picked.includes("Left"), `2: picking Left with Isolate off does more than pick it (${say(s)})`);
   await isolate(); await settle();
   s = await state();
-  check(isolatedOn(s, "Left") && s.tag !== ARMED, `2: Isolate pressed with Left picked does not isolate it at once (${say(s)})`);
+  check(isolatedOn(s, "Left") && !s.picked.length && !s.readout && s.tag !== ARMED, `2: Isolate pressed with Left picked does not isolate it at once (${say(s)})`);
   await isolate();
   s = await state();
   check(!s.pressed && !s.off.length && !s.picked.length, `2: Isolate off after pick-then-Isolate leaves a pick or a part hidden (${say(s)})`);
@@ -108,6 +110,7 @@ try {
   // 3. the pick panel's × hides the part details, and leaves the pick and Isolate as they are; Isolate off then lets
   // go of the pick, and the next press waits
   await isolate(); await ev(`__t.pick("Pod")`); await settle();
+  await ev(`__t.pick("Pod")`); // deliberately inspect again after the zoom
   await ev(`document.querySelector("#readout button.x").click()`);
   s = await state();
   check(isolatedOn(s, "Pod") && s.picked.includes("Pod") && !s.readout, `3: the pick panel's × ends Isolate or lets go of the pick (${say(s)})`);
@@ -117,7 +120,7 @@ try {
   await quiet(); await isolate();
   s = await state();
   check(armed(s), `3: Isolate after that does not wait for a pick (${say(s)})`);
-  await ev(`document.getElementById("b-info").click()`);           // the details back on, for the checks after
+  await ev(`document.getElementById("auto-details").click()`);           // the details back on, for the checks after
   await reset();
 
   // 4. the tree's eye ends Isolate: its pick goes with it
@@ -216,7 +219,7 @@ try {
     await p.ev(`__t.eye("${name}")`);
     const after = await p.ev(STATE);
     check(after.off.includes(name) === hidden, "eye did not toggle " + name);
-    check(after.pressed && after.off.includes("Knob") && after.picked.includes("Box"),
+    check(after.pressed && after.off.includes("Knob") && !after.picked.length,
       "descendant eye left isolation: " + say(after));
   }
   check(!(await visibility()).includes("Chip"), "the hidden child could not be shown in isolation");

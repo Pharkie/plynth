@@ -80,7 +80,7 @@ plynth share lid.gltf --out lid.html
 plynth share out --preset studio --out studio.html
 ```
 
-**Save offline copy** in the viewer does the same for the selected model.
+**More → Save portable HTML** in the viewer does the same for the selected model.
 With Studio Render on, a named lighting preset travels in the copy. Manual slider
 adjustments stay local. Use the same `--preset` names as for shots below.
 Open the HTML file directly in a current browser with WebGL. The recipient
@@ -307,7 +307,7 @@ keeps the saved paths on standard output and reports any failure or short
 count on standard error. The files are numbered, `-1`, `-2` and
 so on, so one session's photos sort together.
 
-The Photos panel on the page, under the view cube's Photos button, lists the
+The Photos panel under **More → iPhone photos** lists the
 same folder, newest first, as thumbnails that open large when you select
 them. Its Take photos button starts the same capture. A photo shows in the
 panel whichever started the capture, and only one capture runs at a time.

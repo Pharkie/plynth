@@ -79,7 +79,7 @@ body { background: var(--stage); color: var(--fg); font: var(--fs) var(--font); 
 #colR { grid-area: right; align-items: flex-end; }
 /* the panels in a column share it: each gets an equal part, and one that needs less gives the rest to the others */
 #colL > .panel, #colR > .panel { flex: 1 1 0; min-height: 40px; max-height: max-content; width: 100%; }
-#cubeRoom { flex: none; width: 152px; height: 186px; }       /* the view cube and its buttons, which stay where they are */
+#cubeRoom { flex: none; width: 152px; height: 212px; }       /* the view cube and its buttons, which stay where they are */
 #dock { grid-area: dock; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 0; min-width: 0; }
 #bars { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; max-width: 100%; }
 #toolrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; flex: none; max-width: 100%; }
@@ -175,23 +175,57 @@ input[type="number"] { font-family: var(--mono); }
 #home-status { position: absolute; clip-path: inset(50%); pointer-events: none; }
 #cube { width: 160px; height: 160px; cursor: pointer; display: block; }
 #home { touch-action: none; -webkit-touch-callout: none; position: absolute; top: 2px; left: 0; padding: 0; }
-#side { position: fixed; top: 166px; right: 14px; display: flex; gap: 6px; }
-#side button { position: static; padding: 6px; }
+#hud #side, #hud .pop { position: fixed; right: 12px; width: min(300px, calc(100vw - 24px)); z-index: 9; }
+#side { top: 166px; display: grid; grid-template-columns: .88fr 1.16fr .84fr 21px 1px 1.13fr .94fr; gap: 2px; padding: 5px; align-items: center; }
+#side button { font-size: var(--fs-s); font-weight: 500; padding: 5px 2px; min-width: 0; gap: 4px; }
+#side button svg.i { width: 17px; height: 17px; }
+#side .divider { width: 1px; height: 32px; background: var(--line); }
+#side #pngOpts { height: 46px; padding: 0; }
+#side #pngOpts svg { width: 14px; }
+#side button[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
+#t-display { position: relative; }
+#side #t-display .arrow { position: absolute; top: 4px; right: 1px; width: 12px; height: 12px; stroke-width: 2.5; }
+#side button[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+#hud #isoStatus { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); padding: 4px 5px 4px 12px; display: flex; gap: 12px; align-items: center; }
+#isoStatus span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#isoStatus button { flex: none; }
 
-/* the toolbar: at most seven tools, and Plates and Drawings, an icon over a label. The labels go when they do not all
+/* the toolbar: five model tools, and Plates and Drawings, an icon over a label. The labels go when they do not all
    fit across the window, which depends on the build's tools (fitTools), and always below 560 px */
 #tools { display: flex; align-items: stretch; gap: 2px; padding: 4px; flex: none; overflow-x: auto; }
 #tools .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
 #tools button { min-width: 58px; padding: 8px 6px 7px; }
 #tools svg.i { width: 22px; height: 22px; }
-#t-display .lb::after { content: "\a0▴"; font-size: var(--fs-s); color: var(--muted); }
-#t-display[aria-pressed="true"] .lb::after { color: inherit; }
 @media (max-width: 560px) { #tools .lb { display: none; } #tools button { min-width: 0; padding: 9px 8px; } }
 #tools.compact .lb { display: none; }
 #tools.compact button { min-width: 0; padding: 9px 8px; }
 
-/* the Display menu: a popover above the toolbar, over the panels while it is open */
-#hud #dispPop { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: max-content; max-width: min(320px, calc(100vw - 24px)); }
+/* The view panels share a single slot under their controls. */
+#hud .pop { top: 232px; max-height: calc(100dvh - 244px); padding: 11px; gap: 6px; }
+@media (max-height: 550px) {
+  #cubewrap { transform: scale(.6); transform-origin: top right; }
+  #side { top: 99px; }
+  #cubeRoom { height: 145px; }
+  #hud .pop { top: 164px; max-height: calc(100dvh - 176px); }
+}
+.pop > * { flex: none; }
+.pop p { font-size: var(--fs-s); color: var(--muted); margin: 2px 6px 6px; line-height: 1.5; }
+#pngBox #save-png { align-self: stretch; justify-content: center; background: var(--accent); color: var(--on-accent); margin: 6px 0 0; }
+#dispPop .tabs { background: var(--panel-2); padding: 3px; border-radius: var(--r-btn); display: flex; gap: 2px; }
+#dispPop .tabs button { flex: 1; justify-content: center; color: var(--muted); }
+#dispPop .tabs button[aria-selected="true"] { background: var(--panel); color: var(--fg); }
+#dispPop [role="tabpanel"] { display: flex; flex-direction: column; gap: 2px; }
+#dispPop [role="tabpanel"] > h2 { margin: 9px 6px 4px; }
+#dispPop button.sm { align-self: stretch; justify-content: center; margin: 2px 0; }
+#dispPop [role="tabpanel"] > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg); }
+#dispPop button[aria-pressed="true"] .dot { background: var(--accent); border-color: var(--accent); }
+#dispPop .sl { min-height: 34px; grid-template-columns: 78px 1fr auto; }
+#dispPop .sl input, #dispPop .sl select { min-width: 0; }
+#dispPop #o-grid { flex: 1.55; white-space: nowrap; }
+#dispPop #t-render { font-weight: 550; min-height: 36px; }
+#t-render::after { content: "Off"; margin-left: auto; font-size: var(--fs-s); padding: 0 4px; }
+#t-render[aria-pressed="true"]::after { content: "On"; }
+#t-render .dot { display: none; }
 .pop { padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .pop.scroll::before, .pop.scroll::after { flex-shrink: 0; }
 .pop .seg { display: flex; gap: 2px; }
@@ -489,19 +523,89 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <canvas id="cube" aria-label="View cube: click a face, an edge or a corner" title="Click a face, an edge or a corner. Click the face you are looking at to turn the model over"></canvas>
   <button id="home" type="button" title="Home view (H). Hold to save this view. Reset in Display." aria-label="Home view"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
 </div>
-<div id="side">
-  <button id="b-undo" class="panel" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
-  <button id="b-redo" class="panel" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
-  <button id="o-png" class="panel" type="button" aria-label="Save the view as PNG" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-  <button id="b-share" class="panel" type="button" aria-label="Save offline copy" title="Save an interactive HTML copy of the whole model, including hidden parts" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M7 12H4v9h16v-9h-3"/></svg></button>
-  <button id="b-set" class="panel" type="button" aria-label="Project settings" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg></button>
-  <button id="b-fil" class="panel" type="button" aria-label="Filament library" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg></button>
-  <button id="b-photos" class="panel" type="button" aria-label="Photos" title="Photos: take pictures of the real thing with your iPhone, to show your agent what to change" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
-  <button id="b-info" class="panel" type="button" aria-label="Part details" title="Hide the picked part's details" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg></button>
-  <button id="b-help" class="panel" type="button" aria-label="Help" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
-</div>
-
 <div id="hud">
+<nav id="side" class="panel" aria-label="View tools" data-no-close="Always visible with the cube">
+  <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
+  <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Studio Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span><svg class="i arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button id="o-png" type="button" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>PNG</button>
+  <button id="pngOpts" type="button" aria-expanded="false" aria-controls="pngBox" aria-label="PNG options" title="PNG options"><svg class="i arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="divider"></span>
+  <button id="b-info" type="button" title="Hide the picked part's details" aria-pressed="false" aria-expanded="false" aria-controls="inspectBox"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg>Inspect</button>
+  <button id="b-more" type="button" aria-expanded="false" aria-controls="morePop"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
+</nav>
+<div id="dispPop" class="panel pop scroll" aria-label="Display" hidden>
+  <div class="ph"><h2>Display</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="tabs" role="tablist" aria-label="Display settings">
+    <button type="button" role="tab" id="tab-View" aria-selected="true" tabindex="0" aria-controls="group-View">View</button>
+    <button type="button" role="tab" id="tab-Lighting" aria-selected="false" tabindex="-1" aria-controls="group-Lighting">Lighting</button>
+    <button type="button" role="tab" id="tab-Camera" aria-selected="false" tabindex="-1" aria-controls="group-Camera">Camera</button>
+    <button type="button" role="tab" id="tab-Theme" aria-selected="false" tabindex="-1" aria-controls="group-Theme">Theme</button>
+  </div>
+  <button id="t-render" type="button" aria-pressed="false" title="Soft shadows and finished materials"><span class="dot"></span>Studio Render</button>
+  <div role="tabpanel" id="group-View" aria-labelledby="tab-View">
+    <h2>Visual style</h2>
+    <div id="style-note" hidden>Turn off Studio Render to edit styles and grid.</div>
+    <button type="button" data-mode="shaded"><span class="dot"></span>Shaded</button>
+    <button type="button" data-mode="edges"><span class="dot"></span>Shaded with visible edges</button>
+    <button type="button" data-mode="hidden"><span class="dot"></span>Shaded with hidden edges</button>
+    <button type="button" data-mode="wire"><span class="dot"></span>Wireframe</button>
+    <button type="button" data-mode="xray"><span class="dot"></span>X-ray</button>
+    <h2>Show</h2>
+    <div class="seg" role="group" aria-label="Show">
+    <button type="button" id="o-grid" aria-pressed="true">Layout grid</button>
+    <button type="button" id="o-axes" aria-pressed="true">Axes</button>
+    <button type="button" id="o-clash" aria-pressed="false" title="The clash list, the expected pairs too">Clashes</button>
+    </div>
+  </div>
+  <div role="tabpanel" id="group-Lighting" aria-labelledby="tab-Lighting" hidden>
+    <p>Choosing a preset turns on Studio Render.</p>
+    <label class="sl">Preset <select id="l-preset" title="Choose a preset to turn on Studio Render"><option value="" disabled>Custom</option></select></label>
+    <label class="sl">Key <input id="l-key" type="range" min="0" max="4" step="0.05"></label>
+    <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
+    <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
+    <label class="sl">White temperature <input id="l-temp" type="range" min="2700" max="8000" step="100"><span id="l-tv"></span></label>
+    <button type="button" id="l-reset" class="sm">Reset lights</button>
+  </div>
+  <div role="tabpanel" id="group-Camera" aria-labelledby="tab-Camera" hidden>
+    <h2>Projection</h2>
+    <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
+    <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
+    <button id="home-set" type="button" class="sm">Set Home to this view</button>
+    <button id="home-reset" type="button" class="sm" disabled>Restore model home</button>
+    <button type="button" id="present" class="sm">Present model (P)</button>
+  </div>
+  <div role="tabpanel" id="group-Theme" aria-labelledby="tab-Theme" hidden>
+    <h2>Appearance</h2>
+    <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
+  </div>
+</div>
+<div id="pngBox" class="panel pop scroll" aria-label="Save PNG" hidden>
+  <div class="ph"><h2>Save PNG</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <h2>Long edge</h2>
+  <div class="seg" role="group" aria-label="Longer edge in pixels">
+    <button type="button" data-pixels="0" aria-pressed="true">Screen</button>
+    <button type="button" data-pixels="2048" aria-pressed="false">2048 px</button>
+    <button type="button" data-pixels="3840" aria-pressed="false">3840 px</button>
+  </div>
+  <button type="button" id="transparent" aria-pressed="false" title="Leave out the background, grid, axes and view cube"><span class="dot"></span>Transparent background</button>
+  <button type="button" id="save-png" class="sm">Save PNG</button>
+</div>
+<div id="inspectBox" class="panel pop scroll" aria-label="Inspect" hidden>
+  <div class="ph"><h2>Inspect</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p>Select a part in the model or Browser to see its dimensions, surface area and volume.</p>
+  <button type="button" id="auto-details" aria-pressed="true"><span class="dot"></span>Show details on selection</button>
+</div>
+<div id="morePop" class="panel pop scroll" aria-label="More" hidden>
+  <div class="ph"><h2>More</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <button id="b-undo" type="button" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span>Undo</span></button>
+  <button id="b-redo" type="button" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><span>Redo</span></button>
+  <button id="b-share" type="button" title="Save an interactive HTML copy of the whole model, including hidden parts" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M7 12H4v9h16v-9h-3"/></svg><span>Save portable HTML</span></button>
+  <button id="b-photos" type="button" title="Photos: take pictures of the real thing with your iPhone, to show your agent what to change" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>iPhone photos</span></button>
+  <button id="b-set" type="button" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg><span>Project settings</span></button>
+  <button id="b-fil" type="button" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg><span>Filament library</span></button>
+  <button id="b-help" type="button" title="Mouse and keys" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg><span>Help and shortcuts</span></button>
+</div>
+<div id="isoStatus" class="panel" data-no-close="Exit isolate restores the view" hidden><span></span><button type="button" class="sm">Exit isolate</button></div>
 <div id="colL">
 <section id="items" class="panel" aria-label="Browser">
   <div class="ph"><button id="b-fold" class="fold" type="button" aria-expanded="true" aria-controls="tree" aria-label="Fold the Browser" title="Fold the Browser to its title"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h2>Browser</h2><span id="ver"></span></div>
@@ -607,48 +711,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 </div>
 </div>
 <div id="toolrow">
-<div id="dispPop" class="panel pop scroll" aria-label="Display" hidden>
-  <div class="ph"><h2>Display</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <button id="t-render" type="button" aria-pressed="false" title="Soft shadows and finished materials"><span class="dot"></span>Studio Render</button>
-  <h2>Visual style</h2>
-  <div id="style-note" hidden>Turn off Studio Render to edit styles and grid.</div>
-  <button type="button" data-mode="shaded"><span class="dot"></span>Shaded</button>
-  <button type="button" data-mode="edges"><span class="dot"></span>Shaded with visible edges</button>
-  <button type="button" data-mode="hidden"><span class="dot"></span>Shaded with hidden edges</button>
-  <button type="button" data-mode="wire"><span class="dot"></span>Wireframe</button>
-  <button type="button" data-mode="xray"><span class="dot"></span>X-ray</button>
-  <h2>Camera</h2>
-  <button type="button" data-proj="persp" aria-pressed="true"><span class="dot"></span>Perspective</button>
-  <button type="button" data-proj="ortho" aria-pressed="false"><span class="dot"></span>Orthographic: sizes read true (O)</button>
-  <button id="home-set" type="button" class="sm">Set Home to this view</button>
-  <button id="home-reset" type="button" class="sm" disabled>Restore model home</button>
-  <button type="button" id="present" class="sm">Present model (P)</button>
-  <h2>PNG picture</h2>
-  <div class="seg" role="group" aria-label="Longer edge in pixels">
-    <button type="button" data-pixels="0" aria-pressed="true">Screen</button>
-    <button type="button" data-pixels="2048" aria-pressed="false">2048 px</button>
-    <button type="button" data-pixels="3840" aria-pressed="false">3840 px</button>
-  </div>
-  <button type="button" id="transparent" aria-pressed="false" title="Leave out the background, grid, axes and view cube"><span class="dot"></span>Transparent background</button>
-  <button type="button" id="save-png" class="sm">Save PNG</button>
-  <h2>Show</h2>
-  <button type="button" id="o-grid" aria-pressed="true"><span class="dot"></span>Ground grid</button>
-  <button type="button" id="o-axes" aria-pressed="true"><span class="dot"></span>Origin axes</button>
-  <button type="button" id="o-clash" aria-pressed="false" title="The clash list, the expected pairs too"><span class="dot"></span>Clashes</button>
-  <h2>Lights</h2>
-  <label class="sl">Preset <select id="l-preset" title="Choose a preset to turn on Studio Render"><option value="" disabled>Custom</option></select></label>
-  <label class="sl">Key <input id="l-key" type="range" min="0" max="4" step="0.05"></label>
-  <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
-  <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
-  <label class="sl">Colour <input id="l-temp" type="range" min="2700" max="8000" step="100"><span id="l-tv"></span></label>
-  <button type="button" id="l-reset" class="sm">Reset lights</button>
-  <h2>Theme</h2>
-  <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
-</div>
 <nav id="tools" class="panel" aria-label="Tools" data-no-close="the toolbar is always there">
-  <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
-  <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Studio Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span></button>
-  <span class="sep"></span>
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
   <button id="t-play" type="button" aria-pressed="false" title="Play the moving parts" disabled><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><span class="lb">Play</span></button>
@@ -1176,7 +1239,7 @@ function savePicture() {                       // "plynth-sofa-console-2026-12-0
   catch (e) { flash("Could not save this PNG. " + e.message); }
 }
 $("o-png").onclick = savePicture;
-$("save-png").onclick = () => { closePops(); dispBtn.focus(); savePicture(); };
+$("save-png").onclick = () => { closePops(); $("pngOpts").focus(); savePicture(); };
 $("b-share").onclick = async () => {
   const button = $("b-share");
   button.disabled = true;
@@ -1580,6 +1643,7 @@ function highlight(rec, on) {
   rec.obj.traverse((o) => { if (o.isMesh && o.userData.rec && !seen.has(o.material)) { seen.add(o.material); o.material.emissive.setHex(on ? PICK_TINT : restTint(o.material)); } });
 }
 function pick(rec, at = null) {
+  clearAfterFit = null;
   if (picked) highlight(picked, false);
   picked = rec === picked ? null : rec;
   spot = picked ? at : null; drawSpot();
@@ -1635,9 +1699,10 @@ function partProps(rec) {
   return { size: box.getSize(new THREE.Vector3()), area, vol: closed ? vol : null, bodies };
 }
 function showProps() {
+  infoShows();
   if (measuring()) return;
   readout.hidden = !picked || !details;
-  readout.querySelector("button.x").title = "Hide the part details for every pick, until the details button under the view cube shows them";
+  readout.querySelector("button.x").title = "Hide the part details for every pick, until you turn them back on with Inspect";
   if (readout.hidden) return;
   const p = partProps(picked); rlist.textContent = "";
   rhint.textContent = label(picked) + (p.bodies > 1 ? " · " + p.bodies + " parts" : ""); rhint.classList.add("part");
@@ -1729,8 +1794,13 @@ function toggleEye(rec) {
   rec.obj.visible = !rec.obj.visible;
   changed(); push();
 }
+let clearAfterFit = null;
+const isoStatus = $("isoStatus");
+isoStatus.querySelector("button").onclick = () => isoBtn.click();
 function isolate(rec) {
   isolated = rec;
+  isoStatus.hidden = false;
+  isoStatus.querySelector("span").textContent = "Isolated · " + label(rec);
   for (let r = rec; r; r = r.parent) {
     r.obj.visible = true;
     for (const s of r.parent ? r.parent.kids : roots) if (s !== r) s.obj.visible = false;
@@ -1743,6 +1813,7 @@ function isolate(rec) {
 function endIsolate(restoreView = false) {
   if (!isolated) return;
   const was = preIso;
+  isoStatus.hidden = true; clearAfterFit = null;
   isolated = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false");
   if (picked) pick(picked);
   if (preIso) setOff(preIso.off); preIso = null; changed();
@@ -1756,7 +1827,7 @@ function disarm() { if (!isoArmed) return; isoArmed = false; if (!isolated) isoB
 function startIsolate(fromLink = false) {
   isoArmed = false;
   preIso = beforeIso(!fromLink);
-  isoBtn.setAttribute("aria-pressed", "true"); isolate(picked); fit(); push();
+  isoBtn.setAttribute("aria-pressed", "true"); isolate(picked); clearAfterFit = picked; fit(); push();
 }
 isoBtn.onclick = () => {
   if (isolated) { endIsolate(true); push(); return; }
@@ -1956,16 +2027,58 @@ function setMode(preferred) {
   hiddenMat.color.set(css("--wire"));
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
-// Display is a popover: it opens over the toolbar and may cover the panels while it is open, so it closes on a click
-// anywhere else, on Esc, or on Display again. Help is a panel under the view cube, open until its ×, Esc or ? again
+// View panels share one slot. Help stays open in the column below it.
 const dispBtn = $("t-display"), dispPop = $("dispPop"), helpBtn = $("b-help"), helpPop = $("helpPop");
-function showDisplay(on) {
-  dispPop.hidden = !on; dispBtn.setAttribute("aria-pressed", on); dispBtn.setAttribute("aria-expanded", on);
-  if (on) fitDisplay();
+const viewPops = new Map([dispBtn, $("pngOpts"), $("b-info"), $("b-more")].map(b => [b, $(b.getAttribute("aria-controls"))]));
+let openTrigger = null;
+function closePops(focus = false) {
+  if (!openTrigger) return;
+  viewPops.get(openTrigger).hidden = true;
+  openTrigger.setAttribute("aria-expanded", "false");
+  dispBtn.setAttribute("aria-pressed", "false");
+  if (focus) openTrigger.focus();
+  openTrigger = null;
 }
-function fitDisplay() { dispPop.style.maxHeight = Math.max(160, $("tools").getBoundingClientRect().top - 18) + "px"; }   // up to the top of the window
-const closePops = () => showDisplay(false);
-dispBtn.onclick = () => showDisplay(dispPop.hidden);
+function togglePop(button) {
+  const panel = viewPops.get(button), opening = panel.hidden;
+  closePops();
+  if (!opening) return;
+  if (panel === $("morePop")) historyLabels();
+  openTrigger = button;
+  button.setAttribute("aria-expanded", "true");
+  if (button === dispBtn) button.setAttribute("aria-pressed", "true");
+  panel.hidden = false;
+  panel.scrollTop = 0;
+}
+for (const [button, panel] of viewPops) {
+  button.onclick = () => togglePop(button);
+  button.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey && !panel.hidden) {
+      e.preventDefault(); panel.querySelector("button.x").focus();
+    }
+  });
+}
+$("side").addEventListener("click", e => {
+  if (!viewPops.has(e.target.closest("button"))) closePops();
+});
+$("morePop").addEventListener("click", e => { if (e.target.closest("button")) closePops(); });
+const displayTabs = [...dispPop.querySelectorAll('[role="tab"]')];
+for (const tab of displayTabs) {
+  tab.onclick = () => {
+    for (const other of displayTabs) {
+      other.setAttribute("aria-selected", other === tab);
+      other.tabIndex = other === tab ? 0 : -1;
+      $(other.getAttribute("aria-controls")).hidden = other !== tab;
+    }
+  };
+  tab.onkeydown = e => {
+    const i = displayTabs.indexOf(tab), n = displayTabs.length;
+    const next = { ArrowLeft: (i+n-1)%n, ArrowRight: (i+1)%n, Home: 0, End: n-1 }[e.key];
+    if (next == null) return;
+    e.preventDefault(); e.stopPropagation();
+    displayTabs[next].focus(); displayTabs[next].click();
+  };
+}
 function present(on) {
   closePops();
   document.documentElement.classList.toggle("presenting", on);
@@ -1974,8 +2087,11 @@ function present(on) {
 }
 $("present").onclick = () => present(true);
 $("end-present").onclick = () => present(false);
-addEventListener("pointerdown", (e) => { if (!dispPop.hidden && !dispPop.contains(e.target) && !dispBtn.contains(e.target)) closePops(); }, true);
-addEventListener("resize", () => { if (!dispPop.hidden) fitDisplay(); });
+addEventListener("pointerdown", e => {
+  if (!openTrigger || openTrigger.contains(e.target) || viewPops.get(openTrigger).contains(e.target)) return;
+  if (openTrigger === dispBtn && e.button !== 0 && e.target === renderer.domElement) return;
+  closePops();
+}, true);
 function showHelp(on) { helpPop.hidden = !on; helpBtn.setAttribute("aria-pressed", on); }
 helpBtn.onclick = () => showHelp(helpPop.hidden);
 
@@ -2192,7 +2308,10 @@ const infoBtn = $("b-info");
 let details = true;
 try { details = localStorage.getItem("plynth-details") !== "off"; } catch {}
 function infoShows() {
-  infoBtn.setAttribute("aria-pressed", details);
+  $("auto-details").setAttribute("aria-pressed", details);
+  infoBtn.setAttribute("aria-pressed", !!picked && details);
+  if (!picked) { infoBtn.title = "How to inspect a part"; return; }
+  if (openTrigger === infoBtn) closePops();
   infoBtn.title = details ? "Hide the picked part's details" : "Show the picked part's details: its size, surface area and volume";
 }
 function showDetails(on) {
@@ -2201,7 +2320,12 @@ function showDetails(on) {
   if (measuring()) return;
   showProps(); if (on && picked) markOpen(readout);
 }
-infoBtn.onclick = () => showDetails(!details);
+$("auto-details").onclick = () => showDetails(!details);
+infoBtn.onclick = () => {
+  if (measuring()) { flash("Finish measuring to inspect a part"); return; }
+  if (!picked) { togglePop(infoBtn); return; }
+  closePops(); showDetails(!details);
+};
 infoShows();
 const mGroup = new THREE.Group(), selGroup = new THREE.Group(); scene.add(mGroup, selGroup);
 const HOV = mark("--accent-mark"), SEL = mark("--measure-mark");    // what a click would take; what it took
@@ -3257,6 +3381,19 @@ lvIn.addEventListener("change", () => push());
 
 // ---------- undo / redo: the view, what is showing, the section, the explode ----------
 const hist = [], fut = [];
+function historyLabels() {
+  const current = hist.at(-1);
+  function change(to) {
+    if (!to || !current) return "";
+    if (JSON.stringify(to.off) !== JSON.stringify(current.off)) return " visibility change";
+    if (to.ex !== current.ex || to.exl !== current.exl) return " explode change";
+    if (JSON.stringify(to.sec) !== JSON.stringify(current.sec)) return " section change";
+    if (to.ortho !== current.ortho) return " projection change";
+    return " camera move";
+  }
+  bU.querySelector("span").textContent = "Undo" + change(hist.at(-2));
+  bR.querySelector("span").textContent = "Redo" + change(fut.at(-1));
+}
 const bU = $("b-undo"), bR = $("b-redo");
 const r1 = (a) => a.map((x) => Math.round(x * 10) / 10);
 function snap() {
@@ -3271,6 +3408,7 @@ function push() {
 }
 function applyState(s) {
   if (isolated && picked) pick(picked);                 // undo ends Isolate: its pick goes with it, as endIsolate's does
+  isoStatus.hidden = true; clearAfterFit = null;
   isolated = null; preIso = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); clash.iso = -1; markClash();
   setOff(s.off); Object.assign(sec, s.sec);
   const want = s.ex || 0, wantL = s.exl ?? 1;
@@ -3287,11 +3425,12 @@ bU.onclick = undo; bR.onclick = redo;
 let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
 addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && openTrigger) return closePops(true);
   if (e.target.tagName === "INPUT") return;
   if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === "p" && !e.repeat) return present($("end-present").hidden);
   if (e.key === "Escape" && !$("end-present").hidden) return present(false);
   if (e.key === "Escape") {                   // picking a face, or a part to isolate: stop; else close the panel opened last
-    if (!dispPop.hidden) closePops(); else if (facePicking) facePick(false); else if (isoArmed) disarm(); else closeLast();   // a popover first
+    if (facePicking) facePick(false); else if (isoArmed) disarm(); else closeLast();   // a popover first
     return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -3760,6 +3899,7 @@ function isolatePair(i) {
   isoArmed = false;                            // the pair is what is isolated now, not a pick still to come
   if (!isolated) preIso = beforeIso(true);
   for (const r of allRecs()) r.obj.visible = keep.has(r);
+  isoStatus.hidden = true; clearAfterFit = null;
   isolated = c.a; clash.iso = i; isoBtn.setAttribute("aria-pressed", "true");
   changed(); fit(); push(); showClashes(true);
 }
@@ -4647,7 +4787,7 @@ function sheetTitle() {                              // its title, or with more 
   sel.onchange = () => { const d = sheets.find((x) => x.file === sel.value); if (d) openSheet(d); };
   t.append(sel);
 }
-const UNDER = ["hud", "side", "cubewrap"];           // what the sheet covers, out of reach of Tab while it is open
+const UNDER = ["hud", "cubewrap"];           // what the sheet covers, out of reach of Tab while it is open
 async function openSheet(d, keep = null) {
   closePops();
   const s = await stampOf(d);
@@ -4894,7 +5034,7 @@ const CLOSE = new Map([
   [exbar, () => { setExplode(false); push(); }],
   [jbar, closePose],
   [helpPop, () => showHelp(false)],
-  [dispPop, closePops],
+  ...[...viewPops.values()].map(panel => [panel, () => closePops(true)]),
   [$("changes"), () => { $("changes").hidden = true; }],
 ]);
 new MutationObserver((ms) => { for (const m of ms) if (!m.target.hidden) markOpen(m.target); })
@@ -4982,6 +5122,8 @@ function tickGlow(now) {                         // full for two seconds, then f
 renderer.setAnimationLoop((now) => {
   if (drawing) return;                              // a drawing covers the view
   if (anim) anim(now);
+  // Clear only the initiating pick. A deliberate selection during the zoom wins.
+  if (clearAfterFit && !anim && picked === clearAfterFit) pick(picked);
   if (ex.anim) ex.anim(now);
   if (play) tickPlay(now);
   if (glow) tickGlow(now);

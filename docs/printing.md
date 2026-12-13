@@ -50,7 +50,7 @@ match" with the closest reel you own when only a near colour is there.
 
 When the plate looks right, the green **Open in Bambu Studio** opens it
 there with its parts in place and its printer, process, filament and support
-settings already set. The cog by the view cube sets the printer and its bed
+settings already set. **More → Project settings** sets the printer and its bed
 for the project; the agent can set the same things.
 
 ## Where the plates come from

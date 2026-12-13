@@ -128,7 +128,7 @@ word coming from its label when that is one word ("Drag to turn or press")
 and from its kind when it is not, each word once; and that it says nothing
 over the post or in Measure, an Isolate waiting for its pick or
 Explode; and that the details' × keeps them closed for later picks and
-through a reload, until Part details shows them again. Given a folder,
+through a reload, until Inspect shows them again. Given a folder,
 `node scripts/check-motion-bar.mjs out/mb`, it keeps the model and a picture
 of each step there to look at, as the isolate check does. It needs a
 browser, and Node 22.

@@ -33,8 +33,9 @@ Offline HTML copies show just the model they contain.
 Right-drag rotates, middle-drag pans, scroll zooms to the cursor. The view
 cube's faces, edges and corners aim the view, and a click on the face you are
 already looking at turns the model over, so Top and Top again is the
-underside. Home is by the cube, Fit is in the toolbar, and undo and redo of
-the view are under the cube. Orthographic, in Display or O, draws without
+underside. Fit sits below the cube alongside Display, PNG, Inspect and More.
+More names the change you can undo or redo, such as a camera move or a
+visibility change. Orthographic, in Display → Camera or O, draws without
 perspective, so sizes read true across the view, and keeps the framing when
 you switch.
 
@@ -56,7 +57,7 @@ inside itself. Every panel has a × to close it, and Esc closes the one opened
 last. The Browser folds to its title, and the Display menu opens over the
 panels and closes when you click anywhere else. The picked part's details are
 the one panel whose × keeps it closed: picks after it only pick, until the
-Part details button (i) under the view cube shows them again, and your
+Inspect button shows them again, and your
 browser remembers which you chose, as it remembers the Browser's fold.
 
 ### Browser tree
@@ -65,7 +66,8 @@ The assembly as you nested it, an eye on every row, and Isolate. Click a part
 or its row to pick it and see its size, surface area and volume, and a button
 for each motion that moves it. Isolate shows
 the picked part alone; pressed with nothing picked, it waits for you to pick
-one. Within an isolated group, use the eyes on its children to hide or show
+one. Once the camera settles, the highlight clears so you can see the part’s
+colours. Pick again to inspect it. Within an isolated group, use the eyes on its children to hide or show
 parts without moving the camera. Press Isolate again to restore the original
 view, including any parts you had hidden. Turning it off lets go of the pick, so
 the next press starts afresh. Groups start collapsed. Expand all, under the Browser's title, opens
@@ -177,7 +179,7 @@ part, and where: see [File formats](file-formats.md#viewerjson).
 
 ### Lights
 
-Choose a preset under Display → Lights to turn on Studio Render. Studio gives
+Choose a preset under Display → Lighting to turn on Studio Render. Studio gives
 balanced light from the left, Product lifts the shadows, Dramatic uses
 warm side lighting and Cool lights from the right. These four add
 screen-space ambient occlusion to bring out recesses in opaque parts on
@@ -186,7 +188,7 @@ sections and print plates. Default keeps the original lighting.
 
 The key, fill, ambient and colour temperature sliders let you fine-tune the
 light. Moving one switches to Custom. Reset lights restores Default.
-The browser remembers the lighting. With Studio Render on, Save offline copy
+The browser remembers the lighting. With Studio Render on, More → Save portable HTML
 includes a named preset. Custom adjustments stay in this browser.
 
 ### Play and pose
@@ -229,8 +231,8 @@ the plate in Bambu Studio with all of that already set.
 ### Filament library
 
 The reels you own, kept in one file for every project, with each reel's
-colour, brand, price, link, date bought and how much is left. The spool button
-by the view cube opens it beside the plates, and each plate's card says
+colour, brand, price, link, date bought and how much is left. More → Filament library
+opens it beside the plates, and each plate's card says
 whether its filament is in stock. [Filament library](filaments.md) has the
 file and the command.
 
@@ -250,7 +252,7 @@ with `plynth shot --drawing`.
 ### Photos
 
 Show your agent what you want changed: photograph the real thing with your
-iPhone, from several angles and close up. The phone button by the view cube
+iPhone, from several angles and close up. More → iPhone photos
 opens the Photos panel, which lists the photos in the model's folder under
 `photos/` as thumbnails, newest first; pick one to see it large. Take photos
 opens the phone's camera through Continuity Camera. Stop clicking on the
@@ -265,7 +267,7 @@ Serve several folders at once and switch between them from a menu.
 
 ### Presenting the model
 
-Press P or choose **Present model** in Display to hide the panels, toolbar,
+Press P or choose **Present model** in Display → Camera to hide the panels, toolbar,
 view cube and hover labels. The camera stays where you put it. You can still
 orbit, pan and zoom, and any motion keeps playing. Press Esc or use **Exit
 presentation** to return to your panels.
@@ -273,7 +275,7 @@ presentation** to return to your panels.
 ### Pictures
 
 Save the view as a PNG with the camera button by the view cube, named after
-the model and the time. In Display, **PNG picture** lets you choose the
+the model and the time. The arrow beside **PNG** lets you choose the
 screen resolution or redraw at 2048 or 3840 pixels on the longer edge,
 keeping the same framing. **Transparent background** leaves out the
 background, ground grid, axes and view cube. Use **Save PNG** there or
