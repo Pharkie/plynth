@@ -62,7 +62,12 @@ try {
   model(tmp);
   p = await open(tmp);
   const { ev } = p, state = () => ev(STATE), settle = () => sleep(450);                     // past the 380 ms turn of the view
-  const reset = () => p.load();                                         // a fresh page for each check: none leans on the last
+  const reset = async () => {
+    // The page saves hidden parts on pagehide. Start each case with a fresh
+    // view so isolating Left in case 6 doesn't hide case 7's clashing pair.
+    await ev(`addEventListener("pagehide", () => sessionStorage.clear(), { once: true })`);
+    await p.load();
+  };
   const isolate = () => ev(`document.getElementById("t-isolate").click()`);
   const quiet = () => ev(`document.getElementById("tag").hidden = true`);  // the last note gone, so the next one is new
 

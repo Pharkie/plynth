@@ -99,7 +99,10 @@ them.
 ### Clashes
 
 Finds pairs of parts whose solids overlap by more than 0.05 mm, from
-intersecting triangles or one part inside another, and says how deep. Parts
+intersecting triangles or points inside the solids. Depth estimates how far
+a sampled surface point lies inside the other part. “Crossing” or “overlap”
+means the check found a clash without a measurable sample (zero depth in
+the JSON report). Sampling can miss small overlaps. Parts
 that only touch do not count. Both parts of each pair are tinted; click a pair
 to show only those two. A warning line above the toolbar says how many are
 left to check; click it, or Clashes in Display, to show or hide the list.

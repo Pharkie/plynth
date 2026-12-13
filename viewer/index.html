@@ -3242,17 +3242,41 @@ function clashSet() {
   const treeOf = (r) => { let t = tree.get(r); if (t instanceof Float64Array) tree.set(r, (t = triTree(t))); return t; };
   return { bodies, box, set, allowed, treeOf };
 }
+// A flush insert can have every corner on the other solid's faces. Sample the
+// interiors of triangles too, with a bounded ray budget per body during a sweep.
+function faceDepth(A, B, box) {
+  const T = A.T, p = new THREE.Vector3();
+  const best = { d: 0, p: null };
+  const stride = 9 * Math.max(1, Math.ceil(T.length / (9 * 24)));
+  for (let k = 0; k < T.length; k += stride) {
+    for (let i = 0; i < 3; i++) p.setComponent(i, (T[k + i] + T[k + i + 3] + T[k + i + 6]) / 3);
+    if (!box.containsPoint(p)) continue;
+    const point = p.toArray(), d = depthIn(point, B);
+    if (d > best.d) { best.d = d; best.p = point; }
+  }
+  return best;
+}
 function clashOf(S, A, B) {                    // {a, b, depth, at, inside?, json} when the two bodies clash as they stand, else null
   const both = S.box.get(A).clone().intersect(S.box.get(B)), json = S.allowed(A, B);
   if (both.isEmpty() || [0, 1, 2].some((k) => both.max.getComponent(k) - both.min.getComponent(k) < 0)) return null;
   const ta = S.treeOf(A), tb = S.treeOf(B), wide = both.clone().expandByScalar(CLASH_TOL);
   if (treesCross(ta, tb)) { const d = deeper(deepest(ta, tb, wide, 300), deepest(tb, ta, wide, 300)); return { a: A, b: B, depth: d.d, at: d.p, json }; }
   const d = deeper(deepest(ta, tb, wide, 8), deepest(tb, ta, wide, 8));   // no crossing: one may sit wholly inside the other
-  return d.d > CLASH_TOL ? { a: A, b: B, depth: d.d, at: d.p, inside: true, json } : null;
+  if (d.d > CLASH_TOL) return { a: A, b: B, depth: d.d, at: d.p, inside: true, json };
+  if (Math.min(...both.getSize(new THREE.Vector3()).toArray()) <= CLASH_TOL) return null;
+  const face = deeper(faceDepth(ta, tb, both), faceDepth(tb, ta, both));
+  if (face.d > CLASH_TOL) return { a: A, b: B, depth: face.d, at: face.p, json };
+
+  // Coincident solids need not put ANY surface point inside each other. Prove
+  // there is room for a ball over the tolerance across in both solids. Its
+  // diameter isn't a surface penetration depth, so leave the depth unmeasured.
+  const centre = both.getCenter(new THREE.Vector3()).toArray();
+  return depthIn(centre, ta) > CLASH_TOL / 2 && depthIn(centre, tb) > CLASH_TOL / 2
+    ? { a: A, b: B, depth: 0, at: null, overlap: true, json } : null;
 }
 // The parts where the build puts them, whatever the motion bar has posed: the pose has its own check, in the bar. As posed
 // only for plynth clashes --pose
-async function findClashes(asPosed = false) {  // [{a, b, depth}] for the bodies showing; depth 0 means they cross but no corner of one is inside the other
+async function findClashes(asPosed = false) {  // [{a, b, depth}] for the bodies showing; depth 0 means no penetration depth was measured
   await yieldNow();                            // let the page draw first
   if (!asPosed) { restAll(); model.updateMatrixWorld(true); }
   const S = clashSet(), out = []; let t0 = performance.now();
@@ -3346,7 +3370,7 @@ function showClashes(on) {
 // or expected; in a fresh headless browser nothing is marked, so expected is viewer.json's clash_ok
 // where a motion's contact is: "Lid at -72°", or for a joint swept through its limits "Knob, Press at -0.5 mm"
 const contactAt = (c) => (c.joint ? `${c.motion}, ${c.joint} at ${c.text}` : `${c.motion} at ${c.text}`);
-const clashDepth = (c) => (c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing");
+const clashDepth = (c) => (c.overlap ? "overlap" : c.inside ? `inside, ${c.depth.toFixed(2)} mm` : c.depth > CLASH_TOL ? c.depth.toFixed(2) + " mm deep" : "crossing");
 function clashReport() {
   const cent = (v) => Math.round(v * 100) / 100, check = toCheck(), ok = clash.pairs.filter(expected);
   const one = (c) => ({ a: c.a.name, b: c.b.name, names: pairName(c), status: expected(c) ? "expected" : "to check",
