@@ -923,7 +923,7 @@ function viewCam() {
   ortho.quaternion.copy(camera.quaternion); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld();
   return ortho;
 }
-function setOrtho(on) { orthoOn = on; for (const b of document.querySelectorAll("[data-proj]")) b.setAttribute("aria-pressed", (b.dataset.proj === "ortho") === on); }
+function setOrtho(on) { clearTurn(); orthoOn = on; for (const b of document.querySelectorAll("[data-proj]")) b.setAttribute("aria-pressed", (b.dataset.proj === "ortho") === on); }
 controls.enableDamping = true; controls.dampingFactor = 0.18;
 // Fusion's mouse: right-drag rotates, middle-drag pans, scroll zooms; left is for picking
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
@@ -935,8 +935,10 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.3); scene.add(sun); scene.add
 const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(160, -260, -420); scene.add(fill);   // from below and in front: the underside
 sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.radius = 4;
 
+let turnCache = null;
 let shotSize = null;                          // plynth shot's picture size, which the window does not decide
 function resize() {
+  clearTurn();
   if (shotSize || $("film-progress").open) return;
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;                       // a page opened hidden has no size yet; 0/0 would make the camera NaN
@@ -1688,6 +1690,7 @@ function renderKinds() {
 function setOff(paths) { const off = new Set(paths); for (const r of allRecs()) r.obj.visible = !off.has(pathOf(r)); }
 function setOffNames(names) { for (const r of allRecs()) r.obj.visible = !names.includes(r.name); }   // viewer.json names parts, not paths
 function changed() {
+  clearTurn();
   renderKinds(); renderTree(); buildGround(); if (sec.on) applySection(); if (rendering) fitShadow();
   pose.S = null; if (posed()) poseCheck();          // what shows may have changed: the pose's clashes, from what shows now
 }
@@ -1954,6 +1957,7 @@ function framed(dir, box = null, zoom = 1, pan = null) {
 }
 function aim(dir, animate = true, box = null) { moveCamera(framed(dir, box), animate); }
 function moveCamera(to, animate) {
+  clearTurn();
   anim = null;
   if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { place(to); push(); return; }
   tween(to);
@@ -2059,14 +2063,15 @@ function buildGround() {
   shadowCatch.position.set(0, 0, z); shadowCatch.scale.set(size * 2, size * 2, 1);
   if (plating) drawBed();
 }
-function setAxes(on) { axesOn = on; axesG.visible = on; $("o-axes").setAttribute("aria-pressed", on); renderTree(); }
+function setAxes(on) { clearTurn(); axesOn = on; axesG.visible = on; $("o-axes").setAttribute("aria-pressed", on); renderTree(); }
 $("o-axes").onclick = () => setAxes(!axesOn);
-function setGrid(on) { gridOn = on; ground.visible = on && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", on && !rendering); }
+function setGrid(on) { clearTurn(); gridOn = on; ground.visible = on && !rendering && !plating; $("o-grid").setAttribute("aria-pressed", on && !rendering); }
 $("o-grid").onclick = () => setGrid(!gridOn);
 
 // ---------- visual style ----------
 let mode = "edges";
 function setMode(preferred) {
+  clearTurn();
   mode = preferred;    // Restore the user's inspection style when Studio Render ends.
   const m = rendering ? "shaded" : mode;
   for (const b of document.querySelectorAll("[data-mode]")) {
@@ -2221,6 +2226,7 @@ for (const k of ["key", "fill", "amb"]) $("mute-" + k).onclick = () => {
   applyLights();
 };
 function applyLights() {
+  clearTurn();
   const col = kelvin(lights.temp);
   for (const l of [sun, fill, hemi]) l.color.copy(col);
   for (const k of ["key", "fill", "amb"]) {
@@ -5247,6 +5253,60 @@ function tickGlow(now) {                         // full for two seconds, then f
 // Turntable and Play have separate clocks. A camera drag takes over immediately.
 let spinTime = null, spinFrames = 0, spinElapsed = 0, spinLag = 0;
 const spinOffset = new THREE.Vector3();
+// Slow static turns only. Keep compressed angles in memory and decode just
+// ahead of the camera. Missing angles get a real render on subsequent laps.
+const replay = document.createElement("canvas");
+replay.hidden = true;
+replay.style.cssText = "position:absolute;inset:0;pointer-events:none";
+stage.appendChild(replay);
+const turnPreview = replay.getContext("2d");
+let cacheBlocked = false;
+function clearTurn() {
+  if (!turnCache) return;
+  replay.hidden = true;
+  for (const frame of turnCache.ready.values()) frame?.close();
+  turnCache = null;
+  replay.width = replay.height = 1;
+}
+function cachedTurn() {
+  const cache = turnCache;
+  const count = cache.frames.length;
+  const index = Math.round(cache.phase * count) % count;
+  for (const [i, bitmap] of cache.ready) {
+    if ((i - index + count) % count > 8) {
+      bitmap?.close();
+      cache.ready.delete(i);
+    }
+  }
+  for (let step = 0; step <= 8; step++) {
+    const i = (index + step) % count;
+    if (!cache.frames[i] || cache.ready.has(i)) continue;
+    cache.ready.set(i, null);
+    createImageBitmap(cache.frames[i]).then(bitmap => {
+      if (cache === turnCache && cache.ready.has(i)) cache.ready.set(i, bitmap);
+      else bitmap.close();
+    }).catch(() => { if (cache === turnCache) cacheBlocked = true; });
+  }
+  if (index === cache.last) return true;
+  cache.last = index;
+  const bitmap = cache.ready.get(index);
+  replay.hidden = !bitmap;
+  if (!bitmap) return false;
+  turnPreview.drawImage(bitmap, 0, 0, replay.width, replay.height);
+  return true;
+}
+function rememberTurn() {
+  const cache = turnCache, index = cache.last;
+  if (cache.frames[index] || cache.pending >= 3) return;
+  cache.pending++;
+  cv.toBlob(blob => {
+    if (turnCache !== cache) return;
+    cache.pending--;
+    if (!blob || (cache.bytes += blob.size) > 48 * 1024 * 1024) cacheBlocked = true;
+    else cache.frames[index] = blob;
+  }, "image/jpeg", 0.92);
+}
+
 // Only lower the live buffer after sustained missed frames. Leave small
 // viewports and fast GPUs alone, and always export at the requested size.
 function tuneSpin(elapsed) {
@@ -5255,16 +5315,24 @@ function tuneSpin(elapsed) {
   if (++spinFrames < 10) return;
   const average = spinElapsed / spinFrames;
   spinFrames = spinElapsed = 0;
-  if (average < 23) return;
+  if (average < 23 || turnCache) return;
   const ratio = renderer.getPixelRatio();
   const pixels = stage.clientWidth * stage.clientHeight;
   const next = Math.max(0.75, Math.min(ratio * 0.75, Math.sqrt(1500000 / pixels)));
-  if (next < ratio) renderer.setPixelRatio(next);
+  if (average > 45 && !cacheBlocked && typeof createImageBitmap === "function") {
+    // Use the slow-preview resolution throughout the lap so successive
+    // frames match, and keep the readback small on a Retina display.
+    renderer.setPixelRatio(Math.min(0.75, Math.sqrt(850000 / pixels)));
+    const count = Math.round(+speed.value * 24);
+    turnCache = { frames: new Array(count), ready: new Map(), last: -1, phase: 0, pending: 0, bytes: 0 };
+    replay.width = cv.width; replay.height = cv.height;
+  } else if (next < ratio) renderer.setPixelRatio(next);
 }
 document.addEventListener("visibilitychange", () => {
   if (!spinBar.hidden) spinTime = performance.now();
 });
 function spin(on) {
+  clearTurn(); cacheBlocked = false;
   spinBar.hidden = !on;
   $("t-turn").setAttribute("aria-pressed", on);
   spinTime = on ? performance.now() : null;
@@ -5281,17 +5349,20 @@ function tickSpin(now) {
   const elapsed = Math.max(0, now - spinTime);
   spinTime = now;
   if (anim || ex.anim || document.hidden) return;
-  tuneSpin(elapsed);
+  if (!play && jbar.hidden && !ex.on && !ex.cur && !sec.on && !measuring() && !picked && !glow && clashPanel.hidden) tuneSpin(elapsed);
   // Spread an uneven frame interval across its neighbours. Carry the
   // remainder forward so a slow frame never permanently changes the rate.
   spinLag += elapsed;
   const step = Math.max(spinLag * 0.6, spinLag - 65);
   spinLag -= step;
   spinOffset.copy(camera.position).sub(controls.target);
-  spinOffset.applyAxisAngle(AX.z, step * 2 * Math.PI / (1000 * +speed.value));
+  const fraction = step / (1000 * +speed.value);
+  if (turnCache) turnCache.phase = (turnCache.phase + fraction) % 1;
+  spinOffset.applyAxisAngle(AX.z, fraction * 2 * Math.PI);
   camera.position.copy(controls.target).add(spinOffset);
 }
 function updateSpeed(source) {
+  clearTurn();
   speed.value = $("movie-speed").value = source.value;
   $("spin-seconds").textContent = $("movie-seconds").textContent = source.value + " s";
 }
@@ -5342,6 +5413,7 @@ $("save-movie").onclick = async () => {
   const saved = { ...ex };
   const poses = rest.flat().map(({ o }) => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
   closePops();
+  clearTurn();
   recording = new AbortController();
   $("film-pct").textContent = "Preparing movie…";
   filmDialog.showModal();
@@ -5401,6 +5473,7 @@ renderer.setAnimationLoop((now) => {
   // Clear only the initiating pick. A deliberate selection during the zoom wins.
   if (clearAfterFit && !anim && picked === clearAfterFit) pick(picked);
   const movingParts = !!(ex.anim || exDrag || play || pose.drag);
+  if (turnCache && (cacheBlocked || movingParts || anim || ex.on || !jbar.hidden || picked || glow || sec.on || measuring() || !clashPanel.hidden)) clearTurn();
   if (ex.anim) ex.anim(now);
   if (play) tickPlay(now);
   if (!spinBar.hidden) tickSpin(now);
@@ -5412,9 +5485,13 @@ renderer.setAnimationLoop((now) => {
   if (giz.visible) giz.scale.setScalar(camera.position.distanceTo(giz.position) * 0.07);
   // A camera orbit leaves the light-space depth map unchanged. Keep the
   // last moving frame live too, when playback returns the joints to rest.
-  renderer.shadowMap.autoUpdate = spinBar.hidden || movingParts || sec.on;
-  cam = viewCam(); drawModel(cam);
-  renderer.shadowMap.autoUpdate = true;
+  cam = viewCam();
+  if (!turnCache || !cachedTurn()) {
+    renderer.shadowMap.autoUpdate = spinBar.hidden || movingParts || sec.on;
+    drawModel(cam);
+    renderer.shadowMap.autoUpdate = true;
+    if (turnCache) rememberTurn();
+  }
   cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2);
   cubeCam.lookAt(0, 0, 0);
   cubeR.render(cubeScene, cubeCam);
