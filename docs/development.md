@@ -53,6 +53,7 @@ node scripts/check-isolate.mjs
 node scripts/check-home.mjs
 node scripts/check-motion-bar.mjs
 node scripts/check-share.mjs
+node scripts/check-studio.mjs
 node scripts/check-shot.mjs
 node scripts/check-screenshots.mjs
 node scripts/check-syntax.mjs

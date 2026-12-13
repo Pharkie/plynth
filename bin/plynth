@@ -20,7 +20,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
     ${CMD} --open FOLDER              # open the browser even when an agent runs plynth
     ${CMD} --slicer APP FOLDER        # the app Plates' Open button opens files in
-    ${CMD} share FOLDER --out FILE.html   # write an interactive offline copy
+    ${CMD} share FOLDER --out FILE.html [--preset NAME]   # write an interactive offline copy
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
     ${CMD} clashes FOLDER [--json] [--motions] [--pose M=V]   # list the parts that overlap, and where the motions make more
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
@@ -117,6 +117,7 @@ writes a PNG, so an agent can look at what it built:
     --style S                shaded, edges (the default), hidden, xray or wireframe
     --render                 Render, as in Display: soft shadows and finished materials,
                              with no edge lines or ground grid
+    --preset NAME            Render with default, studio, product, dramatic or cool lighting
     --no-grid                without the ground grid, as Display's Ground grid turned off
     --no-axes                without the origin axes, as Display's Origin axes turned off
     --theme light|dark       the page's theme (default light, whatever the machine's own
@@ -459,9 +460,10 @@ function makeServer(folders, onPost = null, opens = null) {
     if (opens && where === "/share") {
       if (req.method !== "GET") return sendJSON(res, 405, { error: "Use GET to download a copy" });
       if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "Open the viewer locally to save a copy" });
-      const model = models.get(new URL(req.url, "http://x").searchParams.get("f"));
+      const query = new URL(req.url, "http://x").searchParams;
+      const model = models.get(query.get("f"));
       if (!model) return sendJSON(res, 404, { error: "Choose a model to share" });
-      return require("../lib/share").share(model).then(html => {
+      return require("../lib/share").share(model, query.get("preset")).then(html => {
         const name = slug(model.files ? path.parse(model.name).name : model.name, "model");
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(html),
           "Content-Disposition": 'attachment; filename="' + name + '.html"', "Cache-Control": "no-store" });
@@ -580,6 +582,8 @@ const slug = (t, fallback = "motion") => t.toLowerCase().replace(/[^a-z0-9]+/g, 
 const ran = (r) => !r.error && r.status === 0;               // spawnSync: a missing command has no status, only an error
 const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }));
 
+const readPreset = async name => (await import("../viewer/studio.mjs")).presetName(name);
+
 async function shot(args) {
   const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
     hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [],
@@ -603,6 +607,7 @@ async function shot(args) {
     else if (k === "--pose") o.pose.push(val());
     else if (k === "--flip") o.flip = true;
     else if (k === "--render") o.render = true;
+    else if (k === "--preset") { o.preset = val(); o.render = true; }
     else if (k === "--no-grid") o.grid = false;
     else if (k === "--no-axes") o.axes = false;
     else if (k === "--theme") o.theme = val();
@@ -665,6 +670,7 @@ async function shot(args) {
   if (o.pose.length) q.pose = o.pose.join(";");
   if (o.flip) q.flip = "";
   if (o.render) q.render = "";
+  if (o.preset !== undefined) q.preset = await readPreset(o.preset);
   if (!o.grid) q.grid = "0";
   if (!o.axes) q.axes = "0";
   // the page draws the model and posts the picture back, and with --mp4 the film's frames first, into a folder of their own
@@ -989,18 +995,20 @@ async function openCli(args) {
 
 async function shareCli(args) {
   if (args.includes("--help") || args.includes("-h")) return console.log(HELP);
-  let given, out;
+  let given, out, preset;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--out" && !out) out = args[++i];
     else if (a.startsWith("--out=") && !out) out = a.slice(6);
+    else if (a === "--preset" && !preset) preset = await readPreset(args[++i]);
+    else if (a.startsWith("--preset=") && !preset) preset = await readPreset(a.slice(9));
     else if (!given && !a.startsWith("-")) given = a;
     else fail("share: use " + CMD + " share FOLDER --out FILE.html");
   }
   if (!given || !/\.html?$/i.test(out || "")) fail("share: use " + CMD + " share FOLDER --out FILE.html");
   const resolve = p => path.resolve(p.replace(/^~(?=$|\/)/, os.homedir()));
   const model = await input(resolve(given), path.basename(resolve(given)) || "model");
-  const html = await require("../lib/share").share(model);
+  const html = await require("../lib/share").share(model, preset);
   fs.writeFileSync(resolve(out), html, { flag: "wx" });
   console.log(resolve(out));
 }

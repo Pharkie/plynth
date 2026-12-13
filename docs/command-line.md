@@ -77,9 +77,12 @@ for retry or stop messages.
 ```sh
 plynth share out --out box.html
 plynth share lid.gltf --out lid.html
+plynth share out --preset studio --out studio.html
 ```
 
 **Save offline copy** in the viewer does the same for the selected model.
+With Render on, a named lighting preset travels in the copy. Manual slider
+adjustments stay local. Use the same `--preset` names as for shots below.
 Open the HTML file directly in a current browser with WebGL. The recipient
 can explore the parts, take sections and play the motions without installing
 Plynth or running a server. The command requires a new output filename.
@@ -117,6 +120,7 @@ npx plynth shot ./out --section z=20 --flip
 npx plynth shot ./out --section face:knob=-2
 npx plynth shot ./out --hide box_lid --style xray
 npx plynth shot ./out --render --no-axes
+npx plynth shot ./out --preset product --no-axes --out product.png
 npx plynth shot ./out --no-grid --theme dark
 npx plynth shot ./out --spread 2 --levels 2
 npx plynth shot ./out --motion Lid --at 50%
@@ -147,6 +151,9 @@ take the name of one of viewer.json's `kinds` as well, such as
 `--hide "Test prints"`, and `--show "Test prints"` brings back a kind that
 starts hidden.
 `--style` is shaded, edges, hidden, xray or wireframe, as in Display.
+`--preset` takes `studio`, `product`, `dramatic`, `cool` or `default` and turns
+on Render. The default matches `--render` alone.
+
 `--render` turns on Display's Render: soft shadows and finished materials,
 with no edge lines or ground grid. `--no-grid` and `--no-axes` turn off
 Display's Ground grid and Origin axes. `--theme` is light or dark, and light
