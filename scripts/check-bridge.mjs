@@ -13,8 +13,9 @@ import { zip } from "../lib/mesh.js";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-bridge-test-"));
 process.env.SOLIDCRAFT_CONTROL_DIR = dir;
 const contents = name => zip([["3D/3dmodel.model", '<model><object name="' + name + '"/></model>']]);
-const a = process.argv[2] ? fs.readFileSync(process.argv[2]) : contents("A");
-const b = process.argv[3] ? fs.readFileSync(process.argv[3]) : contents("B");
+const samples = process.argv.slice(2).filter(a => a !== "--viewer");
+const a = samples[0] ? fs.readFileSync(samples[0]) : contents("A");
+const b = samples[1] ? fs.readFileSync(samples[1]) : contents("B");
 let mode, expectedToken = "fixture", data = a, revision = 1, tab = "first", exports = 0, checks = 0, live;
 const server = net.createServer(socket => {
   const lines = createInterface({ input: socket });
@@ -113,6 +114,25 @@ try {
   assert.equal(fs.statSync(live.file).mtimeMs, stamp, "unchanged model should not trigger reload");
   data = b;
   await until(() => fs.readFileSync(live.file).equals(b));
+  live.close();
+  if (process.argv.includes("--viewer")) {
+    const { open, until: waitFor } = await import("./drive-page.mjs");
+    const body = name => zip([["3D/3dmodel.model", `<model unit="millimeter"><resources>
+      <object id="1" name="${name}"><mesh><vertices>
+      <vertex x="0" y="0" z="0"/><vertex x="5" y="0" z="0"/><vertex x="0" y="5" z="5"/>
+      </vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>
+      </resources><build><item objectid="1"/></build></model>`]]);
+    mode = null;
+    data = body("first");
+    const page = await open("--solidcraft=" + port);
+    try {
+      assert.deepEqual(await page.ev("__t.rows().map(r=>r.name)"), ["First"]);
+      data = body("second");
+      revision++;
+      await waitFor("live design reload", () => page.ev('document.querySelector("#tree")?.textContent.includes("Second")').catch(() => false));
+      assert.deepEqual(page.log, []);
+    } finally { page.stop(); }
+  }
   console.log("check-bridge: ok");
 } finally {
   live?.close();

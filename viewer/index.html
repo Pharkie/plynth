@@ -687,6 +687,7 @@ const markOpen = (el) => opened.set(el, ++openSeq);
 // plynth serves each folder at f/<name>/ and lists them in folders.json; opened any other way, the folder is the page's own
 const NAME = document.title;                      // the viewer's own name, from <title>
 let KINDS = [];                // viewer.json's "kinds": a name, the parts it covers, and whether they start hidden
+let files = null, stlFolder = false;
 let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
 const Q = new URLSearchParams(location.search), SHOT = Q.has("shot") || Q.has("clashes");
@@ -698,6 +699,12 @@ async function chooseFolder() {
   const cur = folders.find((f) => f.name === want) || folders[0];
   if (!cur) return;
   OUT = "f/" + encodeURIComponent(cur.name) + "/"; FOLDER = cur.name;
+  files = cur.files || null;
+  stlFolder = !!cur.stls;
+  if (files) {
+    store += "-" + cur.name;
+    $("b-photos").hidden = true;
+  }
   const ver = $("ver");
   if (folders.length < 2) { ver.textContent = cur.name; return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
@@ -932,11 +939,19 @@ cap.renderOrder = 2; cap.visible = false; cap.onAfterRender = (r) => r.clearSten
 
 // ---------- load ----------
 let motion = [], floorZ = null;
+async function loadModel() {
+  const names = files || ["assembly.glb"];
+  if (!names.length) throw new Error("No STL files in this folder");
+  const urls = names.map(name => OUT + encodeURIComponent(name) + "?" + Date.now());
+  if (/\.gl(tf|b)$/i.test(names[0])) return new GLTFLoader().loadAsync(urls[0]);
+  const { loadMeshes } = await import("./mesh-input.mjs");
+  return loadMeshes(urls, names);
+}
 const ready = chooseFolder();
 if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotStatus("the page failed: " + ((e && e.message) || e)));
 else ready.then(() => Promise.all([
-  new GLTFLoader().loadAsync(OUT + "assembly.glb?" + Date.now()),
-  fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+  loadModel(),
+  files ? {} : fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
 ])).then(async ([g, mo]) => {
   applyOptions(mo);
   const notes = await loadImages();
@@ -992,7 +1007,7 @@ else ready.then(() => Promise.all([
     });
     rec.color = m ? (m.userData.kind === "wood" ? "#d6a56e" : "#" + m.color.getHexString()) : null;
   }
-  if (!solids.length) throw new Error("The active scene in assembly.glb contains no loadable triangle meshes");
+  if (!solids.length) throw new Error(`The active scene in ${files?.[0] || "assembly.glb"} contains no loadable triangle meshes`);
   for (const im of IMAGES.list) if (!nodes.has(im.part)) notes.push(`images: no part called "${im.part}" for ${im.file}`);
   for (const n of notes) console.warn("viewer.json " + n);
   if (SHOT) await Promise.all(notes.map((n) => send("shot-note", n)));   // plynth shot prints them
@@ -1012,7 +1027,7 @@ else ready.then(() => Promise.all([
   clashesOnLoad();
   push();
 }).catch((e) => {
-  const msg = "Could not load the model: " + ((e && e.message) || e) + ". Is there an assembly.glb in the folder yet?";
+  const msg = "Could not load the model: " + ((e && e.message) || e) + (files ? "" : ". Is there an assembly.glb in the folder yet?");
   $("loading").textContent = msg;
   if (SHOT) shotStatus(msg);
 });
@@ -3062,7 +3077,13 @@ new MutationObserver(paint).observe(document.documentElement, { attributes: true
 // a folder with no viewer.json is watched by its assembly.glb instead
 let builtAt;                                    // undefined until the folder is chosen; "" when it was empty
 async function builtStamp() {
-  for (const f of ["viewer.json", "assembly.glb"]) {
+  if (stlFolder) {
+    try {
+      const all = await (await fetch("folders.json", { cache: "no-store" })).json();
+      return all.find(f => f.name === FOLDER)?.stamp;
+    } catch { return null; }
+  }
+  for (const f of files ? [encodeURIComponent(files[0])] : ["viewer.json", "assembly.glb"]) {
     try { const r = await fetch(OUT + f, { method: "HEAD", cache: "no-store" }); if (r.ok) return f + " " + (r.headers.get("ETag") || r.headers.get("Last-Modified")); }
     catch { return null; }                        // the server is down: change nothing
   }
@@ -3931,7 +3952,7 @@ openBtn.onclick = () => { if (plating) openInSlicer(plating, openBtn); };
 // system's own for it, since a page cannot start an app. GET open says which app; with no plynth behind the page, there
 // is no button
 if (!SHOT) ready.then(async () => {
-  if (!FOLDER) return;
+  if (!FOLDER || files) return;
   try { const r = await fetch("open?f=" + encodeURIComponent(FOLDER), { cache: "no-store" }); if (r.ok) slicer = await r.json(); } catch {}
   if (slicer && plating) showCard();
 });

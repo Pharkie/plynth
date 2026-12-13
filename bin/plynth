@@ -14,6 +14,8 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
 
     ${CMD}                            # this folder, or ./out: the first with an assembly.glb
     ${CMD} FOLDER [FOLDER ...]
+    ${CMD} FILE                       # GLB, glTF, STL, OBJ, 3MF or supported CAD
+    ${CMD} --solidcraft[=PORT]        # follow a running SolidCraft design
     ${CMD} V1=out V3=out/v3           # name each folder for the page's switch
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
     ${CMD} --open FOLDER              # open the browser even when an agent runs plynth
@@ -27,7 +29,11 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} drawings FOLDER [--json]   # the build's drawing sheets, as the Drawings panel lists them
     ${CMD} photo FOLDER [--count N] [--timeout S] [--dry-run]   # photos from your iPhone's camera, saved in FOLDER/photos/
 
-Each folder holds an assembly.glb and, optionally, a viewer.json. With no
+shot and clashes also take a model file. A folder of STLs shows one part
+per file when there is no assembly.glb. CAD conversion needs SolidCraft
+and, for other CAD formats such as STEP, Dutchman.
+
+Each project folder holds an assembly.glb and, optionally, a viewer.json. With no
 folder, plynth serves this one if it holds an assembly.glb, else ./out. The
 page shows the first folder; with more than one, it has a menu to switch
 between them. PORT sets the port (default 8740). If a viewer on that port already
@@ -169,19 +175,17 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 function fail(msg) { console.error(`${CMD}: ${msg}`); process.exit(1); }
 
-function foldersFrom(args) {
+const { input, listing, allowed } = require("../lib/input");
+async function foldersFrom(args) {
   const out = [], seen = new Set();
   for (const a of args) {
-    const eq = a.indexOf("=");
+    const eq = fs.existsSync(a) ? -1 : a.indexOf("=");
     const given = eq < 0 ? a : a.slice(eq + 1);
     const p = path.resolve(given.replace(/^~(?=$|\/)/, process.env.HOME || "~"));
     const name = eq < 0 ? path.basename(p) || "model" : a.slice(0, eq);
-    if (fs.existsSync(p) && !fs.statSync(p).isDirectory()) fail(`not a folder: ${given}`);
     if (seen.has(name)) fail(`two folders called '${name}': name them, as NAME=FOLDER`);
     seen.add(name);
-    if (!fs.existsSync(path.join(p, "assembly.glb")))
-      console.error(`${CMD}: no assembly.glb in ${given} yet; the page loads it once it is built`);
-    out.push({ name, path: p });
+    out.push(await input(p, name, true));
   }
   return out;
 }
@@ -445,8 +449,8 @@ function serveFilaments(req, res) {
 // the page and the folders; onPost, if given, takes the POSTs (plynth shot's status); with opens, the Plates panel's
 // Open in slicer, the plates and the settings work, in the app opens.slicer names
 function makeServer(folders, onPost = null, opens = null) {
-  const byName = new Map(folders.map((f) => [f.name, f.path]));
-  const listing = JSON.stringify(folders);
+  const byName = new Map(folders.filter(f => !f.files && !f.stls).map(f => [f.name, f.path]));
+  const models = new Map(folders.map(f => [f.name, f]));
   return http.createServer((req, res) => {
     let where;
     try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
@@ -465,12 +469,16 @@ function makeServer(folders, onPost = null, opens = null) {
     try { parts = new URL(req.url, "http://x").pathname.split("/").slice(1).map(decodeURIComponent); }
     catch { res.writeHead(400); res.end(); return; }
     if (parts.length === 1 && parts[0] === "folders.json") {
-      res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(listing), "Cache-Control": "no-store" });
-      res.end(req.method === "HEAD" ? undefined : listing);
+      const data = JSON.stringify(folders.map(listing));
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data), "Cache-Control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : data);
       return;
     }
     // f/<name>/<file> comes from that folder; anything else from the page's own folder
-    if (parts[0] === "f" && parts.length > 2 && byName.has(parts[1])) return sendFile(req, res, within(byName.get(parts[1]), parts.slice(2)));
+    if (parts[0] === "f" && parts.length > 2 && models.has(parts[1])) {
+      const f = models.get(parts[1]), file = within(f.path, parts.slice(2));
+      return sendFile(req, res, allowed(f, file) ? file : null);
+    }
     if (parts.length === 1 && parts[0] === "") parts = ["index.html"];
     sendFile(req, res, within(PAGE, parts));
   });
@@ -505,7 +513,7 @@ function drive({ folder, query, size, timeout, onPost }) {
   return new Promise((resolve) => {
     let child = null, result = null, profile = null, timer = null;
     const finish = (r) => { if (!result) { result = r; if (child) child.kill(); else end(); } };
-    const server = makeServer([{ name: "model", path: folder }], (url, body) => {     // and its plates, for --plate
+    const server = makeServer([folder], (url, body) => {     // and its plates, for --plate
       if (url === "/shot-status") {
         let e = "the page sent a status plynth could not read";
         try { e = JSON.parse(body.toString()).error || "the page gave no picture"; } catch {}
@@ -551,8 +559,7 @@ function readArgs(args, cmd, o, take) {
   }
   if (!o.folder) fail(`${cmd}: which folder? ${CMD} ${cmd} FOLDER [options]`);
   const folder = path.resolve(o.folder.replace(/^~(?=$|\/)/, os.homedir()));
-  if (!fs.existsSync(path.join(folder, "assembly.glb"))) fail(`${cmd}: no assembly.glb in ${o.folder}`);
-  return folder;
+  return input(folder, "model");
 }
 const STYLES = ["shaded", "edges", "hidden", "xray", "wireframe"];
 const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "motion";
@@ -563,7 +570,7 @@ async function shot(args) {
   const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
     hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [],
     flip: false, render: false, grid: true, axes: true, theme: "light" };
-  const folder = readArgs(args, "shot", o, (k, v, val) => {
+  const folder = await readArgs(args, "shot", o, (k, v, val) => {
     if (k === "--view") o.view = val();
     else if (k === "--out") o.out = val();
     else if (k === "--size") o.size = val();
@@ -678,7 +685,7 @@ async function shot(args) {
 // ---------- plynth clashes: the Clashes panel's list, from the page's own check, run headless ----------
 async function clashes(args) {
   const o = { folder: null, hide: [], show: [], isolate: null, json: false, motions: false, pose: [] };
-  const folder = readArgs(args, "clashes", o, (k, v, val) => {
+  const folder = await readArgs(args, "clashes", o, (k, v, val) => {
     if (k === "--json") { o.json = true; return true; }
     if (k === "--motions") { o.motions = true; return true; }
     if (k === "--pose") { o.pose.push(val()); return true; }
@@ -965,7 +972,7 @@ async function openCli(args) {
   if (!r.dry) console.log(`Opened ${path.basename(p.file)} in ${slicerLabel(app) || "the app this computer opens it with"}`);
 }
 
-function main() {
+async function main() {
   let args = process.argv.slice(2);
   if (args[0] === "shot") return shot(args.slice(1));
   if (args[0] === "clashes") return clashes(args.slice(1));
@@ -982,18 +989,28 @@ function main() {
   args = args.filter((a) => a !== "--no-open" && a !== "--open");
   const slicer = slicerFlag(args);
   if (args[0] === "-h" || args[0] === "--help") { console.log(HELP); process.exit(0); }
-  const folders = foldersFrom(args.length ? args : [defaultFolder()]);
+  // Let the CAD and live session exit hooks remove their temporary snapshots.
+  for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => process.exit(0));
+  let folders;
+  if (args[0]?.startsWith("--solidcraft")) {
+    const match = /^--solidcraft(?:=(\d+))?$/.exec(args[0]);
+    if (!match || args.length !== 1 || (match[1] && (+match[1] < 1 || +match[1] > 65535)))
+      fail("use --solidcraft or --solidcraft=PORT on its own");
+    const live = await require("../lib/bridge").followSolidCraft(match[1] ? +match[1] : undefined);
+    folders = [await input(live.file, "SolidCraft")];
+  } else folders = await foldersFrom(args.length ? args : [defaultFolder()]);
   const port = parseInt(process.env.PORT || "8740", 10);
   const url = (name) => `http://localhost:${port}/?f=${encodeURIComponent(name)}`;
   const server = makeServer(folders, null, { slicer });
   // each folder's plates, kept current from the start: Bambu Studio slices them in the background, never on a click
-  const watchPlates = () => { for (const f of folders) try { if ((readOptions(f.path).prints || []).length) project().watch(f.path); } catch {} };
+  const watchPlates = () => { for (const f of folders) try { if (!f.files && !f.stls && (readOptions(f.path).prints || []).length) project().watch(f.path); } catch {} };
 
   server.on("error", async (e) => {
     if (e.code !== "EADDRINUSE") fail(`cannot listen on port ${port}: ${e.message}`);
     // another viewer may already be up: open it if it serves this folder
     const running = await getJSON(`http://127.0.0.1:${port}/folders.json`);
-    const match = Array.isArray(running) && running.find((f) => f && f.path === folders[0].path);
+    const match = Array.isArray(running) && running.find((f) => f && f.path === folders[0].path &&
+      !!f.stls === !!folders[0].stls && (f.stls || f.files?.[0] === folders[0].files?.[0]));
     if (!match) {
       const next = await freePort(port + 1);
       fail(`port ${port} is busy with something else; port ${next} is free: PORT=${next} ${CMD} ...`);
@@ -1012,4 +1029,4 @@ function main() {
   });
 }
 
-main();
+main().catch(e => fail(e.message));
