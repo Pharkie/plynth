@@ -791,6 +791,10 @@ const hiddenMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.22
 // viewer.json's "finishes": [pattern, kind] pairs, the first match wins; no match is plastic. A clear part is 45% opaque,
 // or less where its own colour's alpha is lower
 let FINISH = [];
+// A see-through part is pulled a step towards the viewer, where a solid one is pushed back. A clear foot's flat face lies
+// on its recess's floor in the base; both pushed back the same, the two fight for the pixel and the dome shows blotches
+// and stripes that crawl as the view moves. Pulled forward, the clear part always wins the contact, and nothing else changes
+const NEAR = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
 function finish(name, src) {
   let kind = (FINISH.find(([re]) => re.test(name)) || [, "plastic"])[1];
   const p = { color: src.color.clone(), side: THREE.DoubleSide, clippingPlanes: clips,
@@ -801,7 +805,7 @@ function finish(name, src) {
     gold: () => new THREE.MeshStandardMaterial({ ...p, metalness: 1, roughness: 0.3 }),
     pcb: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
     acrylic: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
-    clear: () => new THREE.MeshPhysicalMaterial({ ...p, roughness: 0.08, clearcoat: 1, transparent: true, opacity: src.transparent ? Math.min(src.opacity, 0.45) : 0.45, depthWrite: false }),
+    clear: () => new THREE.MeshPhysicalMaterial({ ...p, ...NEAR, roughness: 0.08, clearcoat: 1, transparent: true, opacity: src.transparent ? Math.min(src.opacity, 0.45) : 0.45, depthWrite: false }),
     fabric: () => new THREE.MeshPhysicalMaterial({ ...p, map: TEX.fabric(), bumpMap: TEX.fabric(), bumpScale: 1.5, roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xdedbd2) }),
     wood: () => new THREE.MeshPhysicalMaterial({ ...p, color: 0xffffff, map: TEX.wood(), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
     foam: () => new THREE.MeshStandardMaterial({ ...p, roughness: 1 }),
@@ -809,7 +813,7 @@ function finish(name, src) {
   };
   if (!M[kind]) kind = "plastic";
   const m = M[kind]();
-  if (src.transparent && kind !== "clear") { m.transparent = true; m.opacity = src.opacity; m.depthWrite = false; }
+  if (src.transparent && kind !== "clear") { Object.assign(m, NEAR); m.transparent = true; m.opacity = src.opacity; m.depthWrite = false; }
   m.userData = { kind, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
   mats.push(m); return m;
 }
