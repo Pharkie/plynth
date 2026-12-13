@@ -27,6 +27,7 @@ node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
+node scripts/check-roots.mjs
 node scripts/check-clashes.mjs
 node scripts/check-motions.mjs
 node scripts/check-joints.mjs
@@ -49,6 +50,8 @@ and, where Bambu Studio is installed, Bambu Studio reading them.
 `check-filaments` checks the filament library on a made-up one: importing orders once each,
 edits that never overwrite someone else's, and stock that is never a
 guess.
+The roots check loads standalone meshes and assemblies with and without a
+wrapper, checking the part tree, console and a clash. It needs Node 22 and a browser.
 The clashes check uses boxes to test depths in millimetres, flush inserts,
 coincident solids, partial overlaps and faces that only touch. It needs a browser.
 The motions check builds a made-up model, an arm that turns into a post, a

@@ -25,7 +25,7 @@ const FACES = [[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0,
   [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [-1, 0, 0]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1], [1, 0, 0]]];   // corners counter-clockwise from outside, then the normal
 export const box = (x, y, z) => FACES.map((f) => ({ pts: f.slice(0, 4).map(([i, j, k]) => [x[i], y[j], z[k]]), n: f[4] }));
 const yUp = ([x, y, z], s = 1) => [x * s, z * s, -y * s];
-export function glb(parts) {                    // [{name, box, colour}] to a GLB; colour [r, g, b], 0 to 1, else a grey
+export function glb(parts, { wrap = true } = {}) {                    // [{name, box, colour}] to a GLB; colour [r, g, b], 0 to 1, else a grey
   let bin = Buffer.alloc(0); const views = [], accs = [], meshes = [], nodes = [], materials = [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.7, 1] } }];
   const add = (arr, Type, target) => {
     const b = Buffer.from(new Type(arr).buffer);
@@ -44,7 +44,9 @@ export function glb(parts) {                    // [{name, box, colour}] to a GL
     });
     meshes.push({ primitives: prims }); nodes.push({ name: p.name, mesh: meshes.length - 1 });
   });
-  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: "model", children: nodes.map((_, i) => i) }], meshes,
+  const partsAt = nodes.map((_, i) => i);
+  const roots = wrap ? [nodes.push({ name: "model", children: partsAt }) - 1] : partsAt;
+  const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: roots }], nodes, meshes,
     materials, accessors: accs, bufferViews: views, buffers: [{ byteLength: bin.length }] }));
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, c)]);
   const J = pad(json, 0x20), B = pad(bin, 0), h = Buffer.alloc(12), c = Buffer.alloc(8);

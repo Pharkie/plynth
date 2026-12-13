@@ -947,19 +947,30 @@ else ready.then(() => Promise.all([
   model.rotation.z = THREE.MathUtils.degToRad(+opts.rotate_z || 0);   // which side of the model is the viewer's Front
   model.updateMatrixWorld(true);
   const assoc = g.parser.associations, json = g.parser.json;
-  const nodeName = (o) => { const a = assoc.get(o); return a && a.nodes !== undefined ? json.nodes[a.nodes].name : null; };
+  const nodeDef = (o) => json.nodes?.[assoc.get(o)?.nodes];
+  const reserved = new Set((json.nodes || []).map((n) => n.name));
   function walk(obj, parent, depth) {
     for (const ch of obj.children) {
-      const name = nodeName(ch);
-      if (!name) continue;
+      const def = nodeDef(ch);
+      if (!def) continue;                     // a primitive of a mesh, not a separate glTF node
+      let name = def.name;
+      if (!name) {
+        if (parent) continue;                 // unnamed geometry belongs to its named body
+        if (def.mesh === undefined) { walk(ch, null, depth); continue; }
+        name = "Part " + (assoc.get(ch).nodes + 1);
+        while (reserved.has(name)) name += "_";
+      }
       const rec = { obj: ch, name, parent, kids: [], depth };
       nodes.set(name, rec); ch.userData.rec = rec;
       (parent ? parent.kids : roots).push(rec);
       walk(ch, rec, depth + 1);
     }
   }
-  const top = root.children.find((c) => nodeName(c)) || root;
-  walk(top, null, 0);
+  // Skip only the single assembly wrapper. A standalone mesh may itself
+  // look like a group in Three.js when it has several material primitives.
+  const only = root.children.length === 1 && root.children[0];
+  const wrapper = only && nodeDef(only)?.mesh === undefined && only.children.some((c) => nodeDef(c)?.name);
+  walk(wrapper ? only : root, null, 0);
   for (const rec of allRecs()) {
     if (rec.kids.length) continue;            // a body: give its meshes one finished material
     let m = null;
@@ -981,6 +992,7 @@ else ready.then(() => Promise.all([
     });
     rec.color = m ? (m.userData.kind === "wood" ? "#d6a56e" : "#" + m.color.getHexString()) : null;
   }
+  if (!solids.length) throw new Error("The active scene in assembly.glb contains no loadable triangle meshes");
   for (const im of IMAGES.list) if (!nodes.has(im.part)) notes.push(`images: no part called "${im.part}" for ${im.file}`);
   for (const n of notes) console.warn("viewer.json " + n);
   if (SHOT) await Promise.all(notes.map((n) => send("shot-note", n)));   // plynth shot prints them

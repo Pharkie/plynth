@@ -14,6 +14,9 @@ export_gltf(assembly, "out/assembly.glb", binary=True)
 ```
 
 - Each `Compound(label=..., children=[...])` is a group in the tree.
+  A single outer assembly wrapper is omitted. Several top-level parts
+  and a standalone mesh also work. An unnamed top-level mesh gets a
+  label such as "Part 1" from its glTF node number.
 - Names are unique, and a child's name starts with its parent's: `box`,
   `box_lid`, `box_lid_screws`. The tree drops the prefix, so the last shows
   as "Screws".
