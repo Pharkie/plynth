@@ -80,6 +80,8 @@ function model(dir) {
     { name: "post", box: box(POST.x, POST.y, [0, 2]) },
     { name: "far_post", box: box(FAR.x, FAR.y, [0, 2]) },
     { name: "near_post", box: box(NEAR.x, NEAR.y, [0, 2]) },
+    { name: "lever", box: box([81, 91], DOOR.y, [0, 2]) },
+    { name: "lever_post", box: box([85, 87], POST.y, [0, 2]) },
     { name: "key", box: box([30, 34], [0, 4], [2, 4]) },
     { name: "floor", box: box([28, 36], [-2, 6], [-1, 0.45]) },           // the key's bottom reaches it 1.55 mm down
     { name: "short_key", box: box([40, 44], [0, 4], [2, 4]) },
@@ -94,7 +96,9 @@ function model(dir) {
     title: "Joints check", frame: "door",
     motions: [
       { label: "Door", nodes: ["door"], joints: [{ turn: [0, 0, 1], at: [0, 0, 0], min: -15, max: 60 }], frames: [[0, 0], [500, 20], [1000, 0]] },
-      { label: "Key", nodes: ["key"], joints: [{ slide: [0, 0, 1], min: -3, max: 0 }], frames: [[0, 0], [300, -1], [600, 0]] },
+      { label: "Key", nodes: ["key"],
+        followers: [{ node: "lever", turn: [0, 0, 1], at: [80, 0, 0], samples: [[-3, 60], [-1, 40], [0, 0]] }],
+        joints: [{ slide: [0, 0, 1], min: -3, max: 0 }], frames: [[0, 0], [300, -1], [600, 0]] },
       { label: "Short key", nodes: ["short_key"], joints: [{ slide: [0, 0, 1], min: -1, max: 0 }], frames: [[0, 0], [300, -1], [600, 0]] },
       { label: "Knob", nodes: ["knob"], joints: [{ turn: [0, 0, 1], at: [52, 2, 0] }, { slide: [0, 0, 1], min: -0.5, max: 0, label: "Press" }],
         frames: [[0, 0, 0], [500, 90, 0], [1000, 0, 0]] },
@@ -173,6 +177,10 @@ try {
   check(pair(pd, "door", "post"), `8: the door posed at ${past} degrees does not clash with the post`);
   check(!pair(run(tmp), "door", "post"), "8: the door clashes with the post where the build puts it");
   check(pd.posed && pd.posed.length === 1 && pd.posed[0].motion === "Door" && pd.posed[0].value === past, "8: the list does not say the door is posed");
+  // At -1 mm the lever turns 40 degrees, passing the same post as the door.
+  const lever = find("lever", "lever_post");
+  check(lever && Math.abs(-40 * lever.values[0] - want) <= 1.5, "a linked turn missed its post during Play");
+  check(pair(run(tmp, "--pose", "Key=-1"), "lever", "lever_post"), "a posed key does not turn its lever");
   const pp = run(tmp, "--pose", "Knob:Press=-0.5");
   check(pair(pp, "knob", "pad") && pp.posed && pp.posed.length === 1 && pp.posed[0].joint === "Press", "8: Knob:Press=-0.5 does not press the knob into the pad");
   const out = refused("clashes", tmp, "--pose", "Door=70");

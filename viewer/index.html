@@ -2319,9 +2319,18 @@ let play = null, paused = null, rest = [], playTitle = playBtn.title;
 // rest; touched: the motions moved since S was read; the live check's hits and the materials it tints
 const pose = { vals: [], shown: 0, S: null, touched: new Set(), hits: [], mats: new Set(), busy: false, again: false, cand: null, drag: null };
 function motionObjs(m) {
-  return (m.nodes || []).map((n) => nodes.get(n)).filter(Boolean).map((r) => {
+  const followers = new Map();
+  for (const f of m.followers || []) {
+    const a = f.samples, vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+    if (m.joints.length !== 1 || !nodes.has(f.node) || followers.has(f.node) || m.nodes?.includes(f.node)
+        || !vector(f.turn) || !Math.hypot(...f.turn) || !vector(f.at) || !Array.isArray(a) || a.length < 2
+        || !a.every((v, i) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && (!i || v[0] > a[i - 1][0]))
+        || !a.some(([x, y]) => x === 0 && y === 0)) throw new Error("Invalid motion follower: " + f.node);
+    followers.set(f.node, f);
+  }
+  return [...(m.nodes || []), ...followers.keys()].map((n) => nodes.get(n)).filter(Boolean).map((r) => {
     const o = r.obj; o.updateMatrixWorld(true);
-    return { o, w0: o.matrixWorld.clone(), pinv: o.parent.matrixWorld.clone().invert(), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() };
+    return { o, rec: r, follower: followers.get(r.name), w0: o.matrixWorld.clone(), pinv: o.parent.matrixWorld.clone().invert(), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() };
   });
 }
 function readRest() {                          // once the model is loaded, before anything has moved it
@@ -2357,10 +2366,23 @@ function jointMatrix(j, v) {                   // one joint at value v, in the w
     .multiply(new THREE.Matrix4().makeRotationAxis(ax, THREE.MathUtils.degToRad(v)))
     .multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
 }
+// A linked turn is driven by joint position, including when posed by hand.
+function followerAngle(samples, value) {
+  if (value <= samples[0][0]) return samples[0][1];
+  for (let i = 1; i < samples.length; i++) {
+    const [x, a] = samples[i - 1], [y, b] = samples[i];
+    if (value <= y) return a + (b - a) * (value - x) / (y - x);
+  }
+  return samples.at(-1)[1];
+}
 function poseVals(m, vals) {                   // m's parts with its joints at these values; the first joint carries the rest, as a pan carries a tilt
   const M = new THREE.Matrix4();
   m.joints.forEach((j, n) => M.multiply(jointMatrix(j, vals[n] || 0)));
-  for (const it of m.objs) { it.o.matrix.copy(it.pinv).multiply(M).multiply(it.w0); it.o.matrix.decompose(it.o.position, it.o.quaternion, it.o.scale); }
+  for (const it of m.objs) {
+    const f = it.follower, transform = f ? jointMatrix(f, followerAngle(f.samples, vals[0])) : M;
+    it.o.matrix.copy(it.pinv).multiply(transform).multiply(it.w0);
+    it.o.matrix.decompose(it.o.position, it.o.quaternion, it.o.scale);
+  }
 }
 const poseAt = (m, t) => poseVals(m, motionValues(m, t));
 const unpose = (m) => { for (const it of m.objs) { it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); } };
@@ -2495,7 +2517,7 @@ async function poseCheck() {
       pose.again = false;
       if (jbar.hidden || play || !posed()) { poseTint([]); break; }
       if (!pose.S) { restAll(); model.updateMatrixWorld(true); pose.S = clashSet(); applyPose(); pose.touched = new Set(pose.vals.flatMap((v, i) => (v.some((x) => x) ? [i] : []))); }
-      const S = pose.S, under = (i) => { const keep = new Set((motion[i].nodes || []).map((n) => nodes.get(n)).filter(Boolean));
+      const S = pose.S, under = (i) => { const keep = new Set(rest[i].map((it) => it.rec));
         return S.bodies.filter((r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; }); };
       for (const i of pose.touched) for (const r of under(i)) S.set(r);   // as they stand now, or back at rest
       const moving = [...new Set(pose.vals.flatMap((v, i) => (v.some((x) => x) ? under(i) : [])))], mv = new Set(moving), hits = [];
@@ -2536,7 +2558,7 @@ function poseSaid() {                          // in the bar: what the pose clas
 const canPose = () => rest.length && !plating && !ex.cur && !ex.anim && !measuring() && !facePicking && !isoArmed;
 function motionAt(rec) {                       // the motion that moves rec, the one nearest it in the tree: {i, it}
   for (let x = rec; x; x = x.parent) for (let i = motion.length - 1; i >= 0; i--) {
-    const it = (rest[i] || []).find((o) => o.o === x.obj);
+    const it = (rest[i] || []).find((o) => !o.follower && o.o === x.obj);
     if (it && motion[i].joints.some((_, k) => { const [lo, hi] = rangeOf(motion[i], k); return hi > lo; })) return { i, it };
   }
   return null;
@@ -3419,11 +3441,20 @@ function isolatePair(i) {
 // swept on its own, the motion's other joints where the build puts them: from 0 to its max, then from 0 to its min, so a
 // contact Play never reaches, but a hand can, is found too. A pair already met in the motion is not reported again
 const STEP_TURN = 1, STEP_SLIDE = 0.25;       // degrees, mm
+function sweepStep(m, joint) {
+  let step = joint.slide ? STEP_SLIDE : STEP_TURN;
+  // A short slide can turn a linked part many degrees. Respect both step sizes.
+  for (const { samples } of m.followers || []) for (let i = 1; i < samples.length; i++) {
+    const [x, a] = samples[i - 1], [y, b] = samples[i];
+    if (a !== b) step = Math.min(step, STEP_TURN * (y - x) / Math.abs(b - a));
+  }
+  return step;
+}
 function motionSweep(m) {                      // {label, steps: [{t, vals}]}, in time order, held stretches left out
   const F = framesOf(m) || [], steps = [];
   for (let i = 0; i + 1 < F.length; i++) {
     const f0 = F[i], f1 = F[i + 1];
-    const n = Math.ceil(Math.max(0, ...m.joints.map((j, k) => (1.5 * Math.abs(f1[k + 1] - f0[k + 1])) / (j.slide ? STEP_SLIDE : STEP_TURN))));
+    const n = Math.ceil(Math.max(0, ...m.joints.map((j, k) => (1.5 * Math.abs(f1[k + 1] - f0[k + 1])) / sweepStep(m, j))));
     for (let s = 1; s <= n; s++) { const t = f0[0] + ((f1[0] - f0[0]) * s) / n; steps.push({ t, vals: motionValues(m, t) }); }
   }
   return { label: m.label || "Motion", steps };
@@ -3431,7 +3462,7 @@ function motionSweep(m) {                      // {label, steps: [{t, vals}]}, i
 function jointSweeps(m) {                      // [{label, joint, steps: [{vals}]}]: each joint with limits, through them
   return m.joints.flatMap((j, k) => {
     const L = limitsOf(j); if (!L) return [];
-    const step = j.slide ? STEP_SLIDE : STEP_TURN, from = Math.min(L[1], Math.max(L[0], 0)), steps = [];
+    const step = sweepStep(m, j), from = Math.min(L[1], Math.max(L[0], 0)), steps = [];
     const at = (v) => { const vals = m.joints.map(() => 0); vals[k] = v; return { vals }; };
     if (from !== 0) steps.push(at(from));      // the build puts it outside its limits: from the nearer one
     for (const end of [L[1], L[0]]) {
@@ -3451,7 +3482,7 @@ async function findMotionClashes(standing) {   // [{motion, a, b, at, depth, val
   let t0 = performance.now(), atRest = false;
   for (let i = 0; i < motion.length; i++) {
     const m = restOf(i); if (!m.objs.length) continue;
-    const keep = new Set(m.nodes.map((n) => nodes.get(n)).filter(Boolean));
+    const keep = new Set(m.objs.map((it) => it.rec));
     const moves = (r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; };
     const mine = S.bodies.filter(moves), done = new Set();
     for (const sweep of [motionSweep(m), ...jointSweeps(m)]) for (const st of sweep.steps) {

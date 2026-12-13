@@ -107,6 +107,23 @@ by what a hand does to it: Open, Press, Tilt. A longer label leaves the tag
 saying turn or slide. `frames` is optional: a motion with none is posed by
 hand and swept through its limits, and Play leaves it out.
 
+For a single joint, `followers` can turn other parts as the joint moves.
+Here pressing the key 1 mm turns the lever 40 degrees about its pivot.
+
+```json
+{"label": "Press", "nodes": ["key"],
+ "joints": [{"slide": [0, 0, -1], "min": 0, "max": 3}],
+ "followers": [{"node": "lever", "turn": [0, 0, 1], "at": [80, 0, 0],
+                "samples": [[0, 0], [1, 40], [3, 60]]}],
+ "frames": [[0, 0], [300, 3], [600, 0]]}
+```
+
+Give each follower a unique part name outside the moving group. Each sample
+is [joint value, angle in degrees]. Put the values in increasing order,
+include [0, 0] and cover the travel. Play, hand poses and clash checks
+interpolate linearly between samples and hold the end angles beyond them.
+Drag the key or use its slider to move both.
+
 `prints` lists the files you print, and says what each is printed in:
 
 ```json
