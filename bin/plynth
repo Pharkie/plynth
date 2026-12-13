@@ -134,6 +134,9 @@ writes a PNG, so an agent can look at what it built:
                              for each of the motion's joints in turn ("Knob=-90,-0.5"),
                              or MOTION:JOINT=V for one; a joint with limits stays within
                              them. Repeat it for several motions
+    --turntable S            one full turn in 10–60 seconds, with --frames
+    --play                   run all motions in order, repeating while turning
+    --cycle                  explode and return during the film
     --frames N               N moments of --explode, or of --motion NAME, in a grid
                              in one PNG, each named by its time (2 to 36)
     --mp4                    with --frames, a film of it as well, beside the PNG, at
@@ -614,6 +617,9 @@ async function shot(args) {
     else if (k === "--levels") o.levels = val();
     else if (k === "--motion") o.motion = val();
     else if (k === "--at") o.at = val();
+    else if (k === "--turntable") o.turn = val();
+    else if (k === "--play") o.play = true;
+    else if (k === "--cycle") { o.cycle = true; o.explode ??= ""; }
     else if (k === "--frames") o.frames = val();
     else if (k === "--mp4") o.mp4 = true;
     else if (k === "--plate") o.plate = val();
@@ -643,7 +649,9 @@ async function shot(args) {
   if (o.levels !== null && !/^([1-9]\d*|all)$/i.test(o.levels)) fail("shot: --levels is a number of tree levels, or all");
   if (o.levels !== null && o.explode !== null && o.explode !== "") fail("shot: give the levels once, as --levels or --explode=N");
   const exploding = o.explode !== null || o.spread !== null || o.levels !== null;
-  if (o.motion !== null && exploding) fail("shot: a motion plays on the assembled model, so --motion does not go with --explode, --spread or --levels");
+  if (o.turn !== undefined && !/^(?:[1-5]\d(?:\.\d)?|60(?:\.0)?)$/.test(o.turn)) fail("shot: --turntable takes 10 to 60 seconds, in tenths");
+  if ((o.turn || o.play || o.cycle) && o.frames === null) fail("shot: add --frames N to sample the animation");
+  if (o.play && o.motion !== null) fail("shot: choose --play or a single --motion");
   if (o.at !== null && o.motion === null) fail("shot: --at is a moment in a motion: give --motion NAME as well");
   if (o.transparent && (o.frames !== null || o.drawing !== null)) fail("shot: --transparent needs a single model view");
   if (o.at !== null && o.frames !== null) fail("shot: --frames shows the whole motion; leave --at out");
@@ -651,18 +659,18 @@ async function shot(args) {
   if (o.at !== null && !at) fail("shot: --at is a time in the motion, in ms (500), seconds (0.5s) or as a share of it (50%)");
   if (o.motion !== null && o.at === null && o.frames === null) fail("shot: --motion needs --at T for a moment, or --frames N for the whole of it");
   if (o.frames !== null && !(/^\d+$/.test(o.frames) && +o.frames >= 2 && +o.frames <= 36)) fail("shot: --frames is how many moments, from 2 to 36");
-  if (o.frames !== null && !exploding && o.motion === null) fail("shot: --frames shows a transition: give --explode or --motion NAME as well");
+  if (o.frames !== null && !exploding && !o.turn && !o.play && o.motion === null) fail("shot: --frames shows a transition: give --explode or --motion NAME as well");
   if (o.mp4 && o.frames === null) fail("shot: --mp4 makes a film of the transition --frames shows: give --frames N as well");
   if (o.mp4 && !hasFfmpeg()) fail("shot: --mp4 needs ffmpeg on the PATH, and there is none; leave --mp4 out for the picture alone");
-  if (o.plate !== null && (exploding || o.motion !== null || o.section !== null || o.isolate))
-    fail("shot: a plate is drawn on its own bed, so --plate does not go with --explode, --motion, --section or --isolate");
+  if (o.plate !== null && (o.turn || o.play || exploding || o.motion !== null || o.section !== null || o.isolate))
+    fail("shot: a plate is drawn on its own bed, so --plate does not go with an animation, --explode, --motion, --section or --isolate");
   for (const p of o.pose) if (!/^[^=]+=.+$/.test(p)) fail(`shot: --pose is MOTION=VALUE, such as "Lid=-40", not "${p}"`);
   if (o.pose.length && (exploding || o.motion !== null || o.frames !== null || o.plate !== null))
     fail("shot: --pose sets joints by hand on the assembled model, so it does not go with --explode, --motion, --frames or --plate");
   if (o.drawing !== null && (exploding || o.motion !== null || o.section !== null || o.isolate || o.plate !== null || o.view !== null
     || o.style !== null || o.ortho || o.frames !== null || o.hide.length || o.show.length || o.pose.length || o.render || !o.grid || !o.axes))
     fail("shot: a drawing is a sheet of its own, so --drawing takes only --size, --out and --theme");
-  const name = o.drawing !== null ? `drawing-${slug(o.drawing)}` : o.frames !== null ? (o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
+  const name = o.drawing !== null ? `drawing-${slug(o.drawing)}` : o.frames !== null ? (o.turn ? "turntable" : o.play ? "play" : o.motion !== null ? `motion-${slug(o.motion)}` : "explode") + "-frames"
     : o.motion !== null ? `motion-${slug(o.motion)}` : o.plate !== null ? `plate-${slug(o.plate)}` : o.pose.length ? `pose-${slug(o.pose[0].split(/[:=]/)[0])}`
     : o.view || (o.section !== null ? "section" : "iso");
   const out = path.resolve(o.out || `plynth-${name}.png`), film = o.mp4 ? out.replace(/\.png$/i, "") + ".mp4" : null;
@@ -680,6 +688,9 @@ async function shot(args) {
   if (o.motion !== null) q.motion = o.motion;
   if (at) q.at = at[2] === "%" ? at[1] + "%" : String(+at[1] * (/^s$/i.test(at[2] || "") ? 1000 : 1));
   if (o.frames !== null) q.frames = o.frames;
+  if (o.turn) q.turntable = o.turn;
+  if (o.play) q.play = "";
+  if (o.cycle) q.cycle = "";
   if (film) q.mp4 = "";
   if (o.plate !== null) q.plate = o.plate;
   if (o.drawing !== null) q.drawing = o.drawing;
@@ -695,7 +706,7 @@ async function shot(args) {
   let got = 0;
   const notes = [];                                    // what the page could not do, such as a picture it could not put on
   try { fs.unlinkSync(out); } catch {}
-  const r = await drive({ folder, query: q, size: `${m[1]}x${m[2]}`, timeout: film ? 600000 : 120000, onPost: (url, body) => {
+  const r = await drive({ folder, query: q, size: `${m[1]}x${m[2]}`, timeout: film ? Math.max(600000, (o.turn || 0) * 90000) : 120000, onPost: (url, body) => {
     if (url === "/shot-note") { notes.push(body.toString()); return null; }
     const f = /^\/frame\/(\d{4})\.png$/.exec(url);
     if (f && frames) { fs.writeFileSync(path.join(frames, f[1] + ".png"), body); got++; return null; }
@@ -707,7 +718,7 @@ async function shot(args) {
   console.log(out);
   if (!film) process.exit(0);
   // 30 frames a second, held half a second at the start and a second at the end, so a person sees where it starts and ends
-  const vf = "scale=trunc(iw/2)*2:trunc(ih/2)*2,tpad=start_mode=clone:start_duration=0.5:stop_mode=clone:stop_duration=1";
+  const vf = o.turn ? "scale=trunc(iw/2)*2:trunc(ih/2)*2" : "scale=trunc(iw/2)*2:trunc(ih/2)*2,tpad=start_mode=clone:start_duration=0.5:stop_mode=clone:stop_duration=1";
   const enc = (codec) => spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "30", "-i", path.join(frames, "%04d.png"), "-vf", vf,
     ...codec, "-pix_fmt", "yuv420p", "-movflags", "+faststart", film], { encoding: "utf8" });
   let e = enc(["-c:v", "libx264", "-crf", "20"]);

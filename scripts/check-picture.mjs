@@ -21,7 +21,7 @@ try {
   const click = id => ev('document.getElementById("' + id + '").click()');
   const visible = id => ev('!!document.getElementById("' + id + '").getClientRects().length');
   assert.deepEqual(await ev('[...document.querySelectorAll("#side button")].map(b => b.id)'),
-    ["t-fit", "t-display", "o-png", "pngOpts", "b-info", "b-more"]);
+    ["t-fit", "t-display", "pngOpts", "b-info", "b-more"]);
   await click("b-info");
   assert(await visible("inspectBox"));
   await click("b-more");
@@ -70,10 +70,10 @@ try {
   await click("pngOpts");
   await click("transparent");
   await setSize(2048);
-  assert.deepEqual(await download("o-png"), [2048, 1365, 255, 255]);
+  assert.deepEqual(await download("save-png"), [2048, 1365, 255, 255]);
   await click("pngOpts");
   await setSize(0);
-  assert.deepEqual(await download("o-png"), [1440, 960, 255, 255]);
+  assert.deepEqual(await download("save-png"), [1440, 960, 255, 255]);
   assert.deepEqual(page.log, []);
   console.log("check-picture: ok");
 } finally {

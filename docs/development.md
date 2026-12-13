@@ -55,6 +55,7 @@ node scripts/check-isolate.mjs
 node scripts/check-home.mjs
 node scripts/check-motion-bar.mjs
 node scripts/check-picture.mjs
+node scripts/check-movie.mjs
 node scripts/check-share.mjs
 node scripts/check-studio.mjs
 node scripts/check-shot.mjs
@@ -64,6 +65,8 @@ node scripts/check-syntax.mjs
 
 The picture check reads back the camera and CLI PNGs to verify their size
 and transparency, and enters and exits presentation mode.
+The movie check switches individual lights, combines the three model animations,
+cancels a capture and decodes an MP4. It needs Chromium with H.264 encoding.
 The share check opens exported HTML directly in an offline Chromium session,
 checks for external requests and verifies that project settings stay out.
 The inputs and mesh checks need Node 22 and Chromium. They cover named

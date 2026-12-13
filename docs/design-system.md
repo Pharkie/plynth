@@ -196,7 +196,7 @@ list stays short.
 | Small | A row of an icon or chip and words, 1 px `--line` border, 32 px tall; or an icon alone, 32 px square | Flat, Front, Side, Face, Flip, Pick another, Copy reference, Reset lights, Slice all plates again; a picked part's motions in its details; Zoom out, Zoom in (icons alone) and Fit, on an open drawing's bar; the motion bar's pause or play (an icon alone) |
 | Primary | An 18 px icon and words in 600 weight, centred, on `--go` in `--on-go`, 40 px tall, its edges 14 px in from the panel's like the text above it | Open in slicer, on the plate card: the only one on the page |
 | Close and fold | A 14 px icon in a 32 px target, in `--muted` | The top right of a panel; the Browser's fold at its top left |
-| View tools | Labelled icons below the view cube | Fit, Display, PNG with a separate options arrow, Inspect and More |
+| View tools | Labelled icons below the view cube | Fit, Display, Capture, Inspect and More |
 | Menu row | A dot and words, full width | The Display menu |
 | Segmented | Equal buttons side by side, one pressed | Theme |
 | List row | Words left, a number right | Clashes, Plates, Filaments; a plate's parts under it, indented 16 px more. A row may take a second line in `--muted` at 11 px: why a plate is its own, a reel's brand. Its numbers then stack on the right |
@@ -228,7 +228,7 @@ plate above it: "Own plate: blue PETG", or "Own plate for its filament"
 where the name already says which. Its parts, when it is open, are
 indented under the name. The printer is at the foot.
 
-**The bottom toolbar holds model tools.** Group Isolate, Explode and Play,
+**The bottom toolbar holds model tools.** Group Isolate, Explode, Play and Turntable,
 then Section and Measure. Add Plates and Drawings when available. Keep Fit
 and Display with the cube. More holds history, portable export, available
 project commands and Help.
@@ -385,7 +385,7 @@ Every panel is planned for too much content, from a short window (1280 x
   `data-no-close`: the toolbar is always there, and the note closes itself
   after nine seconds, or on a click.
 - **Popovers** may overlay panels while they are open: the Display menu,
-  the hover tag and the short notes in the middle of the view. Display, PNG options,
+  the hover tag and the short notes in the middle of the view. Display, Capture,
   Inspect guidance and More share one space below the view tools. Esc, ×,
   a click outside or the same button closes the panel. Keep Display open
   while orbiting or panning. Its tabs are View, Lighting, Camera and Theme.
@@ -427,7 +427,7 @@ One icon per meaning, and one meaning per icon:
 | Two upright bars | Pause, on the motion bar |
 | A phone, upright, with its home bar | Photos: pictures taken with the iPhone. Never the camera, which saves the view |
 
-The toolbar's own icons (Isolate, Explode, Play, Section, Measure,
+The toolbar's own icons (Isolate, Explode, Play, Turntable, Section, Measure,
 Plates, and Drawings' sheet with a dimension line and a title block) each
 mean their tool and appear nowhere else, but for Play's triangle on the
 motion bar's run button, which is Play's own control. The printer is boxed so

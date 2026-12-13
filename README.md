@@ -193,8 +193,9 @@ To show the agent a place on the model, click it, press C and paste.
   as a part's dimensioned views, to zoom into and read.
 - [**Versions**](docs/features.md#versions): several folders at once, with a
   menu to switch.
-- [**Pictures**](docs/features.md#pictures): save the view as a PNG, or have
-  the agent draw one with `plynth shot`.
+- [**Capture**](docs/features.md#pictures) saves PNGs and MP4s. Combine a
+  turntable rotation with moving parts and an exploded view, in the viewer
+  or through `plynth shot`.
 - [**Shows what changed**](docs/features.md#shows-what-changed): after a
   rebuild, the parts that changed glow for a few seconds.
 - [**Light and dark**](docs/features.md#light-and-dark) themes, following

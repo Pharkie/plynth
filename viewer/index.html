@@ -176,15 +176,13 @@ input[type="number"] { font-family: var(--mono); }
 #cube { width: 160px; height: 160px; cursor: pointer; display: block; }
 #home { touch-action: none; -webkit-touch-callout: none; position: absolute; top: 2px; left: 0; padding: 0; }
 #hud #side, #hud .pop { position: fixed; right: 12px; width: min(300px, calc(100vw - 24px)); z-index: 9; }
-#side { top: 166px; display: grid; grid-template-columns: .88fr 1.16fr .84fr 21px 1px 1.13fr .94fr; gap: 2px; padding: 5px; align-items: center; }
+#side { top: 166px; display: grid; grid-template-columns: .88fr 1.18fr 1.28fr 1px 1.08fr .84fr; gap: 2px; padding: 5px; align-items: center; }
 #side button { font-size: var(--fs-s); font-weight: 500; padding: 5px 2px; min-width: 0; gap: 4px; }
 #side button svg.i { width: 17px; height: 17px; }
 #side .divider { width: 1px; height: 32px; background: var(--line); }
-#side #pngOpts { height: 46px; padding: 0; }
-#side #pngOpts svg { width: 14px; }
 #side button[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
-#t-display { position: relative; }
-#side #t-display .arrow { position: absolute; top: 4px; right: 1px; width: 12px; height: 12px; stroke-width: 2.5; }
+#t-display, #pngOpts { position: relative; }
+#side #t-display .arrow, #side #pngOpts .arrow { position: absolute; top: 4px; right: 1px; width: 12px; height: 12px; stroke-width: 2.5; }
 #side button[aria-expanded="true"] .arrow { transform: rotate(180deg); }
 #hud #isoStatus { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); padding: 4px 5px 4px 12px; display: flex; gap: 12px; align-items: center; }
 #isoStatus span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -210,7 +208,14 @@ input[type="number"] { font-family: var(--mono); }
 }
 .pop > * { flex: none; }
 .pop p { font-size: var(--fs-s); color: var(--muted); margin: 2px 6px 6px; line-height: 1.5; }
-#pngBox #save-png { align-self: stretch; justify-content: center; background: var(--accent); color: var(--on-accent); margin: 6px 0 0; }
+#spinbar, #film-progress[open] { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; }
+#spinbar input { min-width: 0; }
+#spin-seconds { min-width: 48px; }
+#film-progress { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); color: var(--fg); font: var(--fs) var(--font); }
+#film-progress::backdrop { background: transparent; }
+#pngBox .options { display: flex; flex-direction: column; gap: 6px; }
+#pngBox .sl input { min-width: 0; }
+#pngBox #save-movie, #pngBox #save-png { align-self: stretch; justify-content: center; background: var(--accent); color: var(--on-accent); margin: 6px 0 0; }
 #dispPop .tabs { background: var(--panel-2); padding: 3px; border-radius: var(--r-btn); display: flex; gap: 2px; }
 #dispPop .tabs button { flex: 1; justify-content: center; color: var(--muted); }
 #dispPop .tabs button[aria-selected="true"] { background: var(--panel); color: var(--fg); }
@@ -220,6 +225,10 @@ input[type="number"] { font-family: var(--mono); }
 #dispPop [role="tabpanel"] > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg); }
 #dispPop button[aria-pressed="true"] .dot { background: var(--accent); border-color: var(--accent); }
 #dispPop .sl { min-height: 34px; grid-template-columns: 78px 1fr auto; }
+#dispPop .sl button { padding: 0 3px; gap: 5px; background: transparent; color: var(--muted); }
+#dispPop .sl button[aria-pressed="true"] { color: var(--fg); }
+#dispPop .sl button:hover { background: var(--panel-2); }
+#dispPop .sl input:disabled { opacity: .4; }
 #dispPop .sl input, #dispPop .sl select { min-width: 0; }
 #dispPop #o-grid { flex: 1.55; white-space: nowrap; }
 #dispPop #t-render { font-weight: 550; min-height: 36px; }
@@ -238,7 +247,7 @@ input[type="number"] { font-family: var(--mono); }
 .pop button[aria-pressed="true"] .dot { background: currentColor; }
 .sl { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 8px; padding: 0 6px; }
 .sl input { width: 100%; }
-.sl span { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 46px; text-align: right; }
+.sl > span:not(.dot) { font: var(--fs-s) var(--mono); color: var(--muted); min-width: 46px; text-align: right; }
 
 /* Help */
 #helpPop { padding: 8px; line-height: 1.6; }
@@ -514,6 +523,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <dialog id="preview" aria-label="Dropped model">
   <header><span role="status"></span><small>Preview · not watched</small><button type="button" class="sm">Back to model</button></header>
 </dialog>
+<dialog id="film-progress" aria-label="Saving movie"><span id="film-pct" role="status"></span><button class="sm" type="button" id="cancel-film">Cancel</button></dialog>
 <div id="stage"></div>
 <div id="loading">Loading the model…</div>
 <button id="end-present" type="button" class="panel sm" hidden>Exit presentation (Esc)</button>
@@ -527,8 +537,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <nav id="side" class="panel" aria-label="View tools" data-no-close="Always visible with the cube">
   <button id="t-fit" type="button" title="Fit what is showing (F)"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></button>
   <button id="t-display" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dispPop" title="Studio Render, visual style, camera, lights and theme"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Display</span><svg class="i arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-  <button id="o-png" type="button" title="Save the view as PNG"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>PNG</button>
-  <button id="pngOpts" type="button" aria-expanded="false" aria-controls="pngBox" aria-label="PNG options" title="PNG options"><svg class="i arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button id="pngOpts" type="button" aria-expanded="false" aria-controls="pngBox" title="Save a still or movie"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Capture<svg class="i arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <span class="divider"></span>
   <button id="b-info" type="button" title="Hide the picked part's details" aria-pressed="false" aria-expanded="false" aria-controls="inspectBox"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></svg>Inspect</button>
   <button id="b-more" type="button" aria-expanded="false" aria-controls="morePop"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
@@ -560,9 +569,9 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <div role="tabpanel" id="group-Lighting" aria-labelledby="tab-Lighting" hidden>
     <p>Choosing a preset turns on Studio Render.</p>
     <label class="sl">Preset <select id="l-preset" title="Choose a preset to turn on Studio Render"><option value="" disabled>Custom</option></select></label>
-    <label class="sl">Key <input id="l-key" type="range" min="0" max="4" step="0.05"></label>
-    <label class="sl">Fill <input id="l-fill" type="range" min="0" max="3" step="0.05"></label>
-    <label class="sl">Ambient <input id="l-amb" type="range" min="0" max="2.5" step="0.05"></label>
+    <div class="sl"><button type="button" id="mute-key" aria-pressed="true"><span class="dot"></span>Key</button><input id="l-key" aria-label="Key intensity" type="range" min="0" max="4" step="0.05"></div>
+    <div class="sl"><button type="button" id="mute-fill" aria-pressed="true"><span class="dot"></span>Fill</button><input id="l-fill" aria-label="Fill intensity" type="range" min="0" max="3" step="0.05"></div>
+    <div class="sl"><button type="button" id="mute-amb" aria-pressed="true"><span class="dot"></span>Ambient</button><input id="l-amb" aria-label="Ambient intensity" type="range" min="0" max="2.5" step="0.05"></div>
     <label class="sl">White temperature <input id="l-temp" type="range" min="2700" max="8000" step="100"><span id="l-tv"></span></label>
     <button type="button" id="l-reset" class="sm">Reset lights</button>
   </div>
@@ -579,8 +588,10 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
     <div class="seg"><button type="button" data-theme-set="">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
   </div>
 </div>
-<div id="pngBox" class="panel pop scroll" aria-label="Save PNG" hidden>
-  <div class="ph"><h2>Save PNG</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="pngBox" class="panel pop scroll" aria-label="Capture" hidden>
+  <div class="ph"><h2>Capture</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="seg"><button type="button" id="capture-still" aria-pressed="true">Still · PNG</button><button type="button" id="capture-movie" aria-pressed="false">Movie · MP4</button></div>
+  <div class="options" id="still-options">
   <h2>Long edge</h2>
   <div class="seg" role="group" aria-label="Longer edge in pixels">
     <button type="button" data-pixels="0" aria-pressed="true">Screen</button>
@@ -589,6 +600,16 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   </div>
   <button type="button" id="transparent" aria-pressed="false" title="Leave out the background, grid, axes and view cube"><span class="dot"></span>Transparent background</button>
   <button type="button" id="save-png" class="sm">Save PNG</button>
+  </div>
+  <div class="options" id="movie-options" hidden>
+    <button type="button" id="movie-turn" aria-pressed="true"><span class="dot"></span>One full rotation</button>
+    <label class="sl" id="movie-duration">Duration <input id="movie-speed" type="range" min="10" max="60" step="0.1" value="30"><span id="movie-seconds">30 s</span></label>
+    <button type="button" id="movie-play" aria-pressed="false"><span class="dot"></span>Play motions</button>
+    <button type="button" id="movie-cycle" aria-pressed="false"><span class="dot"></span>Explode and return</button>
+    <label class="sl">Size <select id="movie-size"><option value="1080">1080p</option><option value="2160">4K</option></select></label>
+    <p id="movie-note"></p>
+    <button type="button" id="save-movie" class="sm">Save MP4</button>
+  </div>
 </div>
 <div id="inspectBox" class="panel pop scroll" aria-label="Inspect" hidden>
   <div class="ph"><h2>Inspect</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -687,6 +708,10 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   </div>
   <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
+<div id="spinbar" class="panel" hidden>
+  <label for="spin-speed">Time per turn</label><input id="spin-speed" type="range" min="10" max="60" step="0.1" value="30"><span id="spin-seconds">30 s</span>
+  <button class="x" type="button" aria-label="Stop turntable" title="Stop turntable (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
 <div id="jointbar" class="panel" hidden>
   <div class="body">
   <span class="grp"><label for="j-pick">Motion</label><select id="j-pick"></select><button id="j-run" class="sm ic" type="button" aria-label="Pause" title="Pause: the parts stay where they are, to move by hand"><svg class="i" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></span>
@@ -715,6 +740,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button id="t-isolate" type="button" aria-pressed="false" title="Show only the picked part"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lb">Isolate</span></button>
   <button id="t-explode" type="button" aria-pressed="false" title="Move the parts apart (E)"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M6.5 6.5 3 3M3 7V3h4M17.5 6.5 21 3M17 3h4v4M6.5 17.5 3 21M3 17v4h4M17.5 17.5 21 21M21 17v4h-4"/></svg><span class="lb">Explode</span></button>
   <button id="t-play" type="button" aria-pressed="false" title="Play the moving parts" disabled><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><span class="lb">Play</span></button>
+  <button id="t-turn" type="button" aria-pressed="false" title="Rotate the view around the model"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v8m0 7v3M8 7C-1 8 0 16 12 16s13-8 4-9M5 12l-2 4-2-4"/></svg><span class="lb">Turntable</span></button>
   <span class="sep"></span>
   <button id="t-section" type="button" aria-pressed="false" title="Cut the model with a plane"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 16l9 5 9-5"/></svg><span class="lb">Section</span></button>
   <button id="t-measure" type="button" aria-pressed="false" title="Click two points"><svg class="i" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="m7 17 2 2M10 14l2 2M13 11l2 2M16 8l2 2"/></svg><span class="lb">Measure</span></button>
@@ -771,6 +797,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { encodeMovie } from "./movie.mjs";
 import { presets, occlusion } from "./studio.mjs";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Line2 } from "three/addons/lines/Line2.js";
@@ -857,7 +884,10 @@ function applyOptions(o) {
   if (!SHOT && !shared) try {
     const saved = JSON.parse(localStorage.getItem(store + "-lights"));
     if (saved) {
-      if (Object.hasOwn(presets, saved.preset)) loadPreset(saved.preset);
+      if (Object.hasOwn(presets, saved.preset)) {
+        loadPreset(saved.preset);
+        for (const k of ["keyOff", "fillOff", "ambOff"]) lights[k] = !!saved[k];
+      }
       else { Object.assign(lights, saved); activePreset = ""; }
     }
   } catch {}
@@ -906,7 +936,7 @@ sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normal
 
 let shotSize = null;                          // plynth shot's picture size, which the window does not decide
 function resize() {
-  if (shotSize) return;
+  if (shotSize || $("film-progress").open) return;
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;                       // a page opened hidden has no size yet; 0/0 would make the camera NaN
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -1238,14 +1268,13 @@ function savePicture() {                       // "plynth-sofa-console-2026-12-0
   try { picture(download, pngPixels, pngTransparent); }
   catch (e) { flash("Could not save this PNG. " + e.message); }
 }
-$("o-png").onclick = savePicture;
 $("save-png").onclick = () => { closePops(); $("pngOpts").focus(); savePicture(); };
 $("b-share").onclick = async () => {
   const button = $("b-share");
   button.disabled = true;
   flash("Preparing the whole model, including hidden parts…");
   try {
-    const response = await fetch("share?f=" + encodeURIComponent(FOLDER) + (rendering && activePreset ? "&preset=" + activePreset : ""), { cache: "no-store" });
+    const response = await fetch("share?f=" + encodeURIComponent(FOLDER) + (rendering && activePreset && !mutedLights() ? "&preset=" + activePreset : ""), { cache: "no-store" });
     if (!response.ok) throw new Error((await response.json()).error || "Export failed");
     const link = document.createElement("a");
     link.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] || "plynth.html";
@@ -1380,10 +1409,6 @@ async function shotReady() {
   if (Q.has("motion")) {
     mo = motionNamed(Q.get("motion"));
     if (!mo) return shotStatus(motion.length ? `no motion called "${Q.get("motion")}"; the motions are: ${motion.map((m) => m.label).join(", ")}` : "viewer.json has no motions");
-    if (Q.has("at")) {
-      const at = Q.get("at"), pc = /^(\d+(?:\.\d+)?)%$/.exec(at), t = pc ? (mo.dur * +pc[1]) / 100 : +at;
-      poseAt(mo, Math.min(mo.dur, Math.max(0, t))); model.updateMatrixWorld(true); changed();
-    }
   }
   // --explode, all levels or N of them (?explode= is the levels, as --levels; empty opens one level, "all" opens every level); ?spread= how far
   if (Q.has("explode")) {
@@ -1391,6 +1416,10 @@ async function shotReady() {
     ex.lv = /^\d+$/.test(lv) && +lv < lvTop ? +lv : 0;
     if (Q.has("spread")) ex.k = Math.min(3, Math.max(0, +Q.get("spread") || 0));      // 0 to 3, as the slider
     setExplode(true, false);
+  }
+  if (mo && Q.has("at")) {
+    const at = Q.get("at"), pc = /^(\d+(?:\.\d+)?)%$/.exec(at), t = pc ? (mo.dur * +pc[1]) / 100 : +at;
+    poseAt(mo, Math.min(mo.dur, Math.max(0, t))); model.updateMatrixWorld(true); changed();
   }
   // --section x=10, y=-5 or z=2 cuts at that plane; face:NAME at the part's largest flat face, face:NAME=-2 2 mm into it
   let look = null, error = null;
@@ -1425,11 +1454,25 @@ async function shotReady() {
 // it is; with --mp4, every 30th of a second as well, for plynth to make a film of. The camera stays put, framed on
 // everything the parts pass through
 async function frameSheet(n, mo, dir) {
-  const k = ex.k, dur = mo ? mo.dur : 650;            // explode takes 650 ms, as on the screen
+  renderer.setAnimationLoop(null); // the exporter drives every frame
+  const turn = +Q.get("turntable"), sequence = Q.has("play") ? playSequence() : null;
+  if (sequence && !sequence.total) return shotStatus("The model has no playable motions");
+  const k = ex.k, dur = turn * 1000 || sequence?.total || mo?.dur || (Q.has("cycle") ? 3000 : 650);
+  let start, centre;
   // the moment t of the way through, 0 to 1, and what it is called: a motion by its time; the explode by how far, in even
   // steps on the sheet, and on the film eased in time as the screen moves it
   const at = (t, film = false) => {
-    if (mo) { poseAt(mo, dur * t); model.updateMatrixWorld(true); return `${mo.label} · ${Math.round(dur * t)} ms`; }
+    if (turn && start) orbitAt(start, centre, t);
+    if (Q.has("cycle")) spread(k * explodeCycle(t));
+    if (sequence) {
+      sequenceAt(sequence, t * dur); model.updateMatrixWorld(true);
+      return "Play · " + (dur * t / 1000).toFixed(1) + " s";
+    }
+    if (mo) { poseAt(mo, turn ? dur * t % (mo.dur + 250) : dur * t); model.updateMatrixWorld(true); return `${mo.label} · ${Math.round(dur * t)} ms`; }
+    if (turn || Q.has("cycle")) {
+      model.updateMatrixWorld(true);
+      return turn ? Math.round(t * 360) + "°" : "Explode · " + ex.cur.toFixed(2) + "×";
+    }
     const f = k * (film ? smooth(t) : t);
     spread(f); model.updateMatrixWorld(true); return `Explode · ${f.toFixed(2)}×`;
   };
@@ -1445,6 +1488,25 @@ async function frameSheet(n, mo, dir) {
   // of parts leaves them small, and here the camera cannot follow them
   const fill = () => {
     aim(dir, false, box);
+    if (turn) {
+      centre = box.getCenter(new THREE.Vector3());
+      start = camera.position.clone();
+      // Fit the whole orbit once so that the camera never pumps between angles.
+      let extent = 0;
+      const sample = new THREE.Vector3();
+      for (let j = 0; j < 32; j++) {
+        orbitAt(start, centre, j / 32);
+        camera.updateMatrixWorld();
+        const lens = viewCam(); lens.updateMatrixWorld();
+        for (const p of pts) {
+          sample.copy(p).project(lens);
+          extent = Math.max(extent, Math.abs(sample.x), Math.abs(sample.y));
+        }
+      }
+      start.sub(centre).multiplyScalar(Math.max(0.65, extent / 0.86)).add(centre);
+      orbitAt(start, centre, 0);
+      return;
+    }
     const q = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
     for (let it = 0; it < 6; it++) {
       const c = viewCam(); camera.updateMatrixWorld(); c.updateMatrixWorld();
@@ -1465,17 +1527,18 @@ async function frameSheet(n, mo, dir) {
   const size = (w, h) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); fill(); };
   const draw = () => {                                 // as the page's own loop draws, with the view cube turned to match
     controls.update(); const d = camera.position.distanceTo(controls.target);
+    if (!rendering) { sun.position.copy(camera.position).add(new THREE.Vector3(200, 200, 600)); sun.target.position.copy(controls.target); }
     updateDepth(d); cam = viewCam(); drawModel(cam);
     cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2); cubeCam.lookAt(0, 0, 0);
   };
   const frames = (c) => new Promise((r) => c.toBlob(r, "image/png"));
   if (Q.has("mp4")) {                                  // the film first, at the full size, each frame as the page would save it
     size(W, H);
-    const F = Math.min(600, Math.max(2, Math.round((dur / 1000) * 30) + 1)), c = document.createElement("canvas"), g = c.getContext("2d");
+    const F = turn ? Math.round(30 * turn) : Math.min(1800, Math.max(2, Math.round((dur / 1000) * 30) + 1)), c = document.createElement("canvas"), g = c.getContext("2d");
     c.width = W; c.height = H;
     for (let i = 0; i < F; i++) {
-      at(i / (F - 1), true); draw(); cubeR.render(cubeScene, cubeCam);
-      g.drawImage(renderer.domElement, 0, 0); g.drawImage(cubeCanvas, W - 164, 4, 160, 160);
+      at(i / (turn ? F : F - 1), true); draw();
+      g.drawImage(renderer.domElement, 0, 0);
       const r = await fetch(`frame/${String(i).padStart(4, "0")}.png`, { method: "POST", body: await frames(c) }).catch(() => null);
       if (!r) return shotStatus("plynth stopped taking the film's frames");
     }
@@ -2044,6 +2107,7 @@ function togglePop(button) {
   closePops();
   if (!opening) return;
   if (panel === $("morePop")) historyLabels();
+  if (panel === $("pngBox")) prepareCapture();
   openTrigger = button;
   button.setAttribute("aria-expanded", "true");
   if (button === dispBtn) button.setAttribute("aria-pressed", "true");
@@ -2135,7 +2199,7 @@ const presetMenu = $("l-preset");
 for (const name of Object.keys(presets)) presetMenu.add(new Option(name[0].toUpperCase() + name.slice(1), name));
 function loadPreset(name) {
   const { key, fill, amb, temp } = presets[name];
-  Object.assign(lights, { key, fill, amb, temp });
+  Object.assign(lights, { key, fill, amb, temp, keyOff: false, fillOff: false, ambOff: false });
   activePreset = name;
 }
 function selectPreset(name) { loadPreset(name); setRender(true); }
@@ -2148,15 +2212,27 @@ function kelvin(k) {               // a colour temperature as RGB (Tanner Hellan
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
   return new THREE.Color().setRGB(c(r), c(g), c(b), THREE.SRGBColorSpace);
 }
+const mutedLights = () => lights.keyOff || lights.fillOff || lights.ambOff;
+for (const k of ["key", "fill", "amb"]) $("mute-" + k).onclick = () => {
+  lights[k + "Off"] = !lights[k + "Off"];
+  applyLights();
+};
 function applyLights() {
   const col = kelvin(lights.temp);
   for (const l of [sun, fill, hemi]) l.color.copy(col);
-  sun.intensity = lights.key * (rendering ? 1.7 : 1); fill.intensity = lights.fill;
-  hemi.intensity = 0.45 * lights.amb * (rendering ? 0.6 : 1);
-  for (const m of mats) m.envMapIntensity = lights.amb;
+  for (const k of ["key", "fill", "amb"]) {
+    $("l-" + k).disabled = !!lights[k + "Off"];
+    $("mute-" + k).setAttribute("aria-pressed", !lights[k + "Off"]);
+  }
+  const ambient = lights.ambOff ? 0 : lights.amb;
+  sun.intensity = lights.keyOff ? 0 : lights.key * (rendering ? 1.7 : 1);
+  fill.intensity = lights.fillOff ? 0 : lights.fill;
+  shadowCatch.visible = rendering && sun.intensity > 0;
+  hemi.intensity = 0.45 * ambient * (rendering ? 0.6 : 1);
+  for (const m of mats) m.envMapIntensity = ambient;
   $("l-key").value = lights.key; $("l-fill").value = lights.fill; $("l-amb").value = lights.amb; $("l-temp").value = lights.temp;
   $("l-tv").textContent = lights.temp + " K";
-  presetMenu.value = activePreset;
+  presetMenu.value = mutedLights() ? "" : activePreset;
   if (!SHOT && !shared) try { localStorage.setItem(store + "-lights", JSON.stringify({ ...lights, preset: activePreset })); } catch {}
 }
 for (const [id, k] of [["l-key", "key"], ["l-fill", "fill"], ["l-amb", "amb"], ["l-temp", "temp"]])
@@ -2829,10 +2905,11 @@ function poseVals(m, vals) {                   // m's parts with its joints at t
     const f = it.follower, transform = f ? jointMatrix(f, followerAngle(f.samples, vals[0])) : M;
     it.o.matrix.copy(it.pinv).multiply(transform).multiply(it.w0);
     it.o.matrix.decompose(it.o.position, it.o.quaternion, it.o.scale);
+    addSpread(it.o);
   }
 }
 const poseAt = (m, t) => poseVals(m, motionValues(m, t));
-const unpose = (m) => { for (const it of m.objs) { it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); } };
+const unpose = (m) => { for (const it of m.objs) { it.o.position.copy(it.p); addSpread(it.o); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s); } };
 const restAll = () => motion.forEach((_, i) => unpose(restOf(i)));
 const posed = () => pose.vals.some((v) => v.some((x) => x));
 function applyPose() {                         // the parts as posed by hand, every other one where the build puts it
@@ -2934,15 +3011,28 @@ function resumePlay() {                        // on from the moment the pause t
 }
 function startPlay() {
   pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); pose.S = null; poseTint([]); restAll();
+  const { list, total } = playSequence();
+  play = { list, start: performance.now(), total }; paused = null;
+  showBar(true);
+}
+function playSequence() {
   const list = motion.map((m, i) => ({ ...restOf(i), dur: framesOf(m) ? framesOf(m).at(-1)[0] : 0 })).filter((m) => m.objs.length && framesOf(m));
   let t = 0; for (const m of list) { m.t0 = t; t += m.dur + 250; }
-  play = { list, start: performance.now(), total: t }; paused = null;
-  showBar(true);
+  return { list, total: t };
+}
+function sequenceAt(sequence, ms) {
+  restAll();
+  const t = ms % sequence.total;
+  for (const m of sequence.list) if (t >= m.t0) poseAt(m, Math.min(m.dur, t - m.t0));
+}
+function orbitAt(start, centre, fraction) {
+  camera.position.copy(start).sub(centre).applyAxisAngle(AX.z, fraction * 2 * Math.PI).add(centre);
+  controls.target.copy(centre);
+  controls.update();
 }
 playBtn.onclick = () => {
   if (!jbar.hidden) { closePose(); return; }
   if (measuring()) measureOn(false);
-  if (ex.on || ex.cur) { setExplode(false, true, startPlay); push(); return; }   // the motions are for the assembled model
   startPlay();
 };
 function tickPlay(now) {
@@ -2962,7 +3052,7 @@ async function poseCheck() {
   try {
     do {
       pose.again = false;
-      if (jbar.hidden || play || !posed()) { poseTint([]); break; }
+      if (jbar.hidden || play || ex.on || ex.cur || !posed()) { poseTint([]); break; }
       if (!pose.S) { restAll(); model.updateMatrixWorld(true); pose.S = clashSet(); applyPose(); pose.touched = new Set(pose.vals.flatMap((v, i) => (v.some((x) => x) ? [i] : []))); }
       const S = pose.S, under = (i) => { const keep = new Set(rest[i].map((it) => it.rec));
         return S.bodies.filter((r) => { for (let x = r; x; x = x.parent) if (keep.has(x)) return true; return false; }); };
@@ -2974,7 +3064,7 @@ async function poseCheck() {
         if (performance.now() - t0 > 30) { await yieldNow(); t0 = performance.now(); }
         const c = clashOf(S, A, B); if (c && !expected(c)) hits.push(c);
       }
-      if (!pose.again) poseTint(jbar.hidden || play || !posed() ? [] : hits);
+      if (!pose.again) poseTint(jbar.hidden || play || ex.on || ex.cur || !posed() ? [] : hits);
     } while (pose.again);
   } finally { pose.busy = false; }
 }
@@ -3043,7 +3133,6 @@ function poseMotion(i) {                       // the motion bar on motion i, st
   if (measuring()) measureOn(false);
   disarm();
   const go = () => { if (play) pausePlay(); if (jbar.hidden) showBar(true); showJoint(i); };
-  if (ex.on || ex.cur) { setExplode(false, true, go); push(); return; }   // the motions are for the assembled model
   go();
 }
 function screenOf(p) {                         // a world point on the canvas, in px
@@ -3128,7 +3217,17 @@ function piecesOf(r) {
   const groups = new Map(); ms.forEach((m, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); });
   return (r.pieces = [...groups.values()]);
 }
+// Keep translations separate from joint matrices so each pose starts from
+// the assembled part and receives the current exploded offset exactly once.
+function addSpread(o) {
+  const offset = ex.base?.offsets.get(o);
+  if (offset) o.position.add(offset);
+}
 function explodeBase() {              // from the assembled model: where each body starts and which way it goes
+  model.updateMatrixWorld(true);
+  for (const group of rest) for (const it of group) {
+    it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s);
+  }
   model.updateMatrixWorld(true);
   const b = visibleBox(), C = b.getCenter(new THREE.Vector3()), L = ex.lv || Infinity, wp = new THREE.Vector3();
   const items = [], units = [], d = new Map(), pd = new Map(), centres = new Map(), zero = new THREE.Vector3();
@@ -3160,7 +3259,7 @@ function explodeBase() {              // from the assembled model: where each bo
     }
   }
   const vis = solids.filter((m) => shownRec(m.userData.rec));     // and where the showing solids are, together, for the view
-  return { items, units, d, pd, z0: b.min.z, vis, pts0: corners(vis) };
+  return { items, units, d, pd, offsets: new Map(), z0: b.min.z, vis, pts0: corners(vis) };
 }
 function exOffset(rec, mesh = null) { // how far a body, or one piece of it, has moved, in world mm
   const v = new THREE.Vector3();
@@ -3170,15 +3269,22 @@ function exOffset(rec, mesh = null) { // how far a body, or one piece of it, has
   if (p) v.addScaledVector(p, ex.cur);
   return v;
 }
+function explodeCycle(t) { return smooth(Math.min(1, 3 * Math.min(t, 1 - t))); }
 function spread(f) {
   ex.cur = f; if (!ex.base) return;
   let low = Infinity; for (const u of ex.base.units) if (u.shown) low = Math.min(low, u.bz + f * u.dz);
   ex.lift = isFinite(low) ? Math.max(0, ex.base.z0 - low) : 0;
-  for (const it of ex.base.items) it.o.position.copy(it.p0).addScaledVector(it.dl, f).addScaledVector(it.ul, ex.lift);
+  for (const it of ex.base.items) {
+    const offset = it.offset ??= new THREE.Vector3();
+    offset.copy(it.dl).multiplyScalar(f).addScaledVector(it.ul, ex.lift);
+    ex.base.offsets.set(it.o, offset);
+    it.o.position.copy(it.p0).add(offset);
+  }
+  if (!play && posed()) applyPose();
 }
 function settled() {                  // the parts have stopped: refit the ground and section, forget measure's cached positions
   model.updateMatrixWorld(true);
-  if (!ex.cur) { ex.base = null; exView.own = null; }    // together, the view is the person's own again
+  if (!ex.cur && !ex.on) { ex.base = null; exView.own = null; if (posed()) poseCheck(); }    // together, the view is the person's own again
   edgeCache.clear(); for (const s of solids) CAD.clearFace(s);
   if (spot) { spot = null; drawSpot(); showProps(); }      // the spot stayed where the part was
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
@@ -3186,7 +3292,7 @@ function settled() {                  // the parts have stopped: refit the groun
 }
 const exTime = (animate) => (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 650 : 0);
 function setExplode(on, animate = true, done = null) {
-  if (play || !jbar.hidden) closePose();
+  pose.S = null; poseTint([]);
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }   // the picks would be left behind
   if (on && !ex.cur && !ex.glide) ex.base = explodeBase();
   ex.on = on; exBtn.setAttribute("aria-pressed", on); exbar.hidden = !on;
@@ -3207,10 +3313,19 @@ function setExplode(on, animate = true, done = null) {
 // it sits assembled, and a part the new level groups or splits sets off from where it is, not from home
 const STAY = new THREE.Vector3();
 function glideTo(to, D, done = null, look = follow) {
+  restAll();
   const c0 = ex.cur, from = ex.base.items.map((it) => it.o.position.clone());
-  spread(to);                                          // where each one is going, then each back where it is, in one task
+  spread(to); restAll();                               // where each one is going, then each back where it is, in one task
   const path = ex.base.items.map((it, i) => [it.o, from[i], it.o.position.clone()]);
-  path.forEach(([o, a]) => o.position.copy(a));
+  function interpolate(t) {
+    path.forEach(([o, a, b], i) => {
+      o.position.lerpVectors(a, b, t);
+      const it = ex.base.items[i];
+      it.offset.copy(o.position).sub(it.p0);
+    });
+    if (!play && posed()) applyPose();
+  }
+  interpolate(0);
   ex.cur = c0; look();
   if (path.every(([, a, b]) => a.distanceToSquared(b) < 1e-10)) {   // nothing to move, as at spread 0: change nothing
     ex.cur = to; ex.glide = false; ex.anim = null;
@@ -3218,13 +3333,13 @@ function glideTo(to, D, done = null, look = follow) {
     if (done) done();
     return;
   }
-  if (play || !jbar.hidden) closePose();
+  pose.S = null; poseTint([]);
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
   const t0 = performance.now();
   ex.glide = true;
   ex.anim = (now) => {
     const k = D ? Math.min(1, Math.max(0, now - t0) / D) : 1, e = smooth(k);
-    for (const [o, a, b] of path) o.position.lerpVectors(a, b, e);
+    interpolate(e);
     ex.cur = c0 + (to - c0) * e; look();
     if (k >= 1) { ex.anim = null; ex.glide = false; spread(to); settled(); if (D) keepView(); if (done) done(); }
   };
@@ -3232,12 +3347,14 @@ function glideTo(to, D, done = null, look = follow) {
 }
 function relevel() {                  // the level changed: where each part goes at the new level, and the glide there
   if (!ex.base) return;               // together and still: the next spread works out the new level's places
+  restAll();
   const old = ex.base.items, at = old.map((it) => it.o.position.clone());
   old.forEach((it) => it.o.position.copy(it.p0));      // together for a moment, in this one task, so it is never drawn
   const base = explodeBase(), mine = new Set(base.items.map((it) => it.o));
   // a part or piece the old level moved and the new one does not: it glides home, and stays in the base so a spread keeps it there
   for (const it of old) if (!mine.has(it.o)) base.items.push({ o: it.o, p0: it.p0, dl: STAY, ul: STAY });
   old.forEach((it, i) => it.o.position.copy(at[i]));
+  for (const it of base.items) base.offsets.set(it.o, it.o.position.clone().sub(it.p0));
   ex.base = base; freshView();
   glideTo(ex.on ? ex.k : 0, exTime(true));
 }
@@ -3425,6 +3542,7 @@ bU.onclick = undo; bR.onclick = redo;
 let settle = 0;
 controls.addEventListener("end", () => { clearTimeout(settle); settle = setTimeout(push, 700); });
 addEventListener("keydown", (e) => {
+  if (recording) return;
   if (e.key === "Escape" && openTrigger) return closePops(true);
   if (e.target.tagName === "INPUT") return;
   if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === "p" && !e.repeat) return present($("end-present").hidden);
@@ -3569,7 +3687,7 @@ function restoreAfterReload() {
   if (k.rendering) setRender(true);
   setOrtho(!!k.ortho);
   renderTree();
-  if (k.pose && !ex.on) {                       // the motion bar, and the pose: by each motion's label, within its range now
+  if (k.pose) {                       // the motion bar, and the pose: by each motion's label, within its range now
     const by = new Map(k.pose.vals || []);
     motion.forEach((m, i) => { const v = by.get(m.label); if (v) m.joints.forEach((_, n) => { const [lo, hi] = rangeOf(m, n); pose.vals[i][n] = Math.min(hi, Math.max(lo, +v[n] || 0)); }); });
     pose.shown = Math.max(0, motion.findIndex((m) => m.label === k.pose.shown));
@@ -4136,6 +4254,8 @@ async function showPlate(pl, { frame = true } = {}) {
   plating = pl; partOn = null; model.visible = !pl; showCard();
   for (const b of [isoBtn, secBtn, mBtn, exBtn, $("o-clash")]) b.disabled = !!pl;
   clashPill();
+  $("t-turn").disabled = !!pl;
+  if (pl && !spinBar.hidden) spin(false);
   playBtn.disabled = !!pl || !motion.length;
   plateG.clear();
   for (const m of plateMats) { const i = mats.indexOf(m); if (i >= 0) mats.splice(i, 1); m.dispose(); }
@@ -5016,6 +5136,7 @@ for (const el of document.querySelectorAll(".scroll")) {
 
 // ---------- closing panels: each has a ×, and Esc closes the one opened last ----------
 // a panel counts as opened when it appears; the readout also with each new pick, and when Measure starts
+const spinBar = $("spinbar"), speed = $("spin-speed");
 const CLOSE = new Map([
   [readout, (esc) => {                          // the pick: × turns its details off, Esc lets go of it; Measure: Esc first lets go of what is measured
     if (!measuring()) { if (!esc) showDetails(false); else if (picked) pick(picked); return; }
@@ -5032,6 +5153,7 @@ const CLOSE = new Map([
   [sheetEl, closeSheet],
   [secbar, () => { sec.on = false; applySection(); push(); }],
   [exbar, () => { setExplode(false); push(); }],
+  [spinBar, () => spin(false)],
   [jbar, closePose],
   [helpPop, () => showHelp(false)],
   ...[...viewPops.values()].map(panel => [panel, () => closePops(true)]),
@@ -5118,14 +5240,134 @@ function tickGlow(now) {                         // full for two seconds, then f
   if (k === 0) glow = null;
 }
 
+// Turntable and Play have separate clocks. A camera drag takes over immediately.
+let spinTime = null;
+function spin(on) {
+  spinBar.hidden = !on;
+  $("t-turn").setAttribute("aria-pressed", on);
+  spinTime = on ? performance.now() : null;
+  if (!on) push();
+}
+$("t-turn").onclick = () => spin(spinBar.hidden);
+controls.addEventListener("start", () => { if (!spinBar.hidden) spin(false); });
+function tickSpin(now) {
+  const elapsed = Math.max(0, now - spinTime);
+  spinTime = now;
+  if (anim || ex.anim || document.hidden) return;
+  orbitAt(camera.position.clone(), controls.target, Math.min(elapsed, 250) / (1000 * +speed.value));
+}
+function updateSpeed(source) {
+  speed.value = $("movie-speed").value = source.value;
+  $("spin-seconds").textContent = $("movie-seconds").textContent = source.value + " s";
+}
+speed.oninput = () => updateSpeed(speed);
+$("movie-speed").oninput = () => updateSpeed($("movie-speed"));
+
+const filmDialog = $("film-progress"), moviePlay = $("movie-play"), movieTurn = $("movie-turn"), movieCycle = $("movie-cycle");
+const pressed = button => button.getAttribute("aria-pressed") === "true";
+function movieOptions() {
+  $("movie-duration").hidden = !pressed(movieTurn);
+  $("save-movie").disabled = plating || ![movieTurn, moviePlay, movieCycle].some(pressed);
+  $("movie-note").textContent = plating ? "Return to the assembly to capture a movie." :
+    (pressed(movieCycle) ? "Opens and closes at the selected spread and level." :
+    ex.on ? "Keeps the current exploded view." : "Fits the visible model in a clean 16:9 view.");
+}
+function captureMode(movie) {
+  $("still-options").hidden = movie;
+  $("movie-options").hidden = !movie;
+  $("capture-still").setAttribute("aria-pressed", !movie);
+  $("capture-movie").setAttribute("aria-pressed", movie);
+  movieOptions();
+}
+$("capture-still").onclick = () => captureMode(false);
+$("capture-movie").onclick = () => captureMode(true);
+for (const button of [movieTurn, moviePlay, movieCycle]) button.onclick = () => {
+  button.setAttribute("aria-pressed", !pressed(button)); movieOptions();
+};
+function prepareCapture() {
+  moviePlay.disabled = !playSequence().total;
+  moviePlay.setAttribute("aria-pressed", !moviePlay.disabled && !!play);
+  movieTurn.setAttribute("aria-pressed", !spinBar.hidden || !play);
+  movieCycle.setAttribute("aria-pressed", "false");
+  captureMode(!spinBar.hidden || !!play);
+}
+let recording = null;
+$("cancel-film").onclick = () => recording?.abort();
+filmDialog.oncancel = e => { e.preventDefault(); recording?.abort(); };
+$("save-movie").onclick = async () => {
+  if (anim || ex.anim) return flash("Wait for the view to settle before recording.");
+  const turn = pressed(movieTurn), cycle = pressed(movieCycle), seq = pressed(moviePlay) ? playSequence() : null;
+  const duration = turn ? +speed.value * 1000 : seq?.total || 3000;
+  const count = Math.max(2, Math.round(duration * 30 / 1000));
+  const h = +$("movie-size").value, w = h * 16 / 9;
+  const ratio = renderer.getPixelRatio(), before = performance.now();
+  settleCamera();
+  const view = { pos: camera.position.clone(), target: controls.target.clone() };
+  const hidden = [ground, axesG, spotGroup, mGroup, selGroup, giz, faceHov, clashMark].filter(o => o.visible);
+  const saved = { ...ex };
+  const poses = rest.flat().map(({ o }) => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+  closePops();
+  recording = new AbortController();
+  $("film-pct").textContent = "Preparing movie…";
+  filmDialog.showModal();
+  let message;
+  try {
+    for (const o of hidden) o.visible = false;
+    if (picked) highlight(picked, false);
+    renderer.setDrawingBufferSize(w, h, 1);
+    if (cv.width !== w || renderer.getContext().drawingBufferWidth !== w) throw Error("Choose a smaller movie size.");
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (cycle && !ex.base) ex.base = explodeBase();
+    if (!seq && play) restAll();
+    const sample = t => {
+      if (cycle) spread(ex.k * explodeCycle(t));
+      if (seq) sequenceAt(seq, t * duration);
+      model.updateMatrixWorld(true);
+    };
+    const box = new THREE.Box3();
+    for (let i = 0; i <= 24; i++) { sample(i / 24); box.union(visibleBox()); }
+    const { pos, target } = framed(view.pos.clone().sub(view.target).toArray(), box, 0.8);
+    if (rendering) fitShadow(box);
+    const blob = await encodeMovie(cv, count, i => {
+      const t = i / (turn ? count : count - 1);
+      sample(t);
+      orbitAt(pos, target, turn ? t : 0);
+      updateDepth(camera.position.distanceTo(target));
+      if (!rendering) { sun.position.copy(camera.position).add(new THREE.Vector3(200, 200, 600)); sun.target.position.copy(target); }
+      cam = viewCam(); drawModel(cam);
+      $("film-pct").textContent = "Rendering MP4 · " + Math.floor(100 * (i + 1) / count) + "%";
+    }, recording.signal);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "plynth-" + Date.now() + ".mp4";
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    message = "Saved " + a.download;
+  } catch (e) {
+    message = recording.signal.aborted ? "Movie cancelled" : "Movie failed. " + e.message;
+  } finally {
+    if (cycle && ex.base) spread(saved.cur);
+    Object.assign(ex, saved);
+    for (const [o, p, q, s] of poses) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
+    model.updateMatrixWorld(true);
+    for (const o of hidden) o.visible = true;
+    if (picked) highlight(picked, true);
+    recording = null; filmDialog.close();
+    renderer.setPixelRatio(ratio); resize(); place(view);
+    if (rendering) fitShadow();
+    if (play) play.start += performance.now() - before;
+    if (spinTime !== null) spinTime = performance.now();
+    $("pngOpts").focus(); flash(message, 4500);
+  }
+};
+
 // ---------- loop ----------
 renderer.setAnimationLoop((now) => {
-  if (drawing) return;                              // a drawing covers the view
+  if (drawing || recording) return;
   if (anim) anim(now);
   // Clear only the initiating pick. A deliberate selection during the zoom wins.
   if (clearAfterFit && !anim && picked === clearAfterFit) pick(picked);
   if (ex.anim) ex.anim(now);
   if (play) tickPlay(now);
+  if (!spinBar.hidden) tickSpin(now);
   if (glow) tickGlow(now);
   controls.update();
   const dist = camera.position.distanceTo(controls.target);

@@ -33,7 +33,7 @@ Offline HTML copies show just the model they contain.
 Right-drag rotates, middle-drag pans, scroll zooms to the cursor. The view
 cube's faces, edges and corners aim the view, and a click on the face you are
 already looking at turns the model over, so Top and Top again is the
-underside. Fit sits below the cube alongside Display, PNG, Inspect and More.
+underside. Fit sits below the cube alongside Display, Capture, Inspect and More.
 More names the change you can undo or redo, such as a camera move or a
 visibility change. Orthographic, in Display → Camera or O, draws without
 perspective, so sizes read true across the view, and keeps the framing when
@@ -186,8 +186,9 @@ screen-space ambient occlusion to bring out recesses in opaque parts on
 WebGL 2. It uses surfaces visible to the camera and switches off for
 sections and print plates. Default keeps the original lighting.
 
-The key, fill, ambient and colour temperature sliders let you fine-tune the
-light. Moving one switches to Custom. Reset lights restores Default.
+Switch Key, Fill or Ambient off and on by clicking its label. Each light
+keeps its intensity while off. White temperature applies to all three.
+Adjusting the lighting selects Custom. Reset lights restores Default.
 The browser remembers the lighting. With Studio Render on, More → Save portable HTML
 includes a named preset. Custom adjustments stay in this browser.
 
@@ -217,6 +218,15 @@ every part back. Limits come from
 viewer.json: see [File formats](file-formats.md#viewerjson). The agent poses
 joints with [`plynth shot --pose`](command-line.md#plynth-shot) and lists what
 clashes in a pose with `plynth clashes --pose`.
+
+### Turntable
+
+Turntable rotates around the current camera target. A full turn takes 30
+seconds by default. Set it anywhere from 10 to 60 seconds. Drag to orbit
+manually or close the bar to stop. Turntable works with Play and Explode
+in either order. You can leave groups spread at level one and run their
+motions. Return to the assembled view for dragging joints and checking
+clashes in a pose.
 
 ### Plates
 
@@ -274,14 +284,22 @@ presentation** to return to your panels.
 
 ### Pictures
 
-Save the view as a PNG with the camera button by the view cube, named after
-the model and the time. The arrow beside **PNG** lets you choose the
-screen resolution or redraw at 2048 or 3840 pixels on the longer edge,
-keeping the same framing. **Transparent background** leaves out the
-background, ground grid, axes and view cube. Use **Save PNG** there or
-the camera button. These choices last until you reload the page.
+Open **Capture** below the cube. **Still** saves a PNG at screen resolution
+or redraws it at 2048 or 3840 pixels on the longer edge. **Transparent
+background** leaves out the background, grid, axes and view cube.
 
-[`plynth shot`](command-line.md#plynth-shot) draws one
+**Movie** exports a silent 16:9 MP4 at 30 fps in 1080p or 4K. Choose one
+or more of **One full rotation**, **Play motions** and **Explode and return**.
+The last option uses the current spread and level. Leave it off to keep an
+already exploded view fixed. A rotation sets the duration and Play repeats
+as needed. Without rotation, Play runs once. An explosion alone takes three
+seconds. Capture fits the visible model and hides the interface, selection
+and grid. On completion or cancellation your view returns.
+
+Movie export needs a browser with WebCodecs H.264 encoding at the chosen
+resolution. Try 1080p or the command line if the encoder is unavailable.
+
+[`plynth shot`](command-line.md#plynth-shot) draws a PNG or movie
 from the command line, so an agent can check its own work, and a grid of
 moments to see the parts move. It takes what Display sets, Studio Render, the grid,
 the axes and the theme, as well as a section, its flip and a plate.

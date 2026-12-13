@@ -191,7 +191,17 @@ of it to watch yourself; it needs ffmpeg.
 ```sh
 npx plynth shot ./out --explode --frames 9
 npx plynth shot ./out --motion Lid --frames 9 --mp4
+npx plynth shot ./out --turntable 30 --play --cycle --levels 1 --spread 0.6 \
+  --preset product --no-grid --no-axes --size 1920x1080 --frames 9 --mp4
 ```
+
+Use `--turntable S` for one full rotation in 10 to 60 seconds, to a tenth
+of a second. Add `--play` for all motions in order or `--motion NAME` for
+one. Playback repeats to fill the rotation. Add `--explode` to keep the
+parts apart during rotation or playback, or `--cycle` to spread them and
+bring them back. Both use level one unless you choose another level.
+The PNG samples the animation. The MP4 renders at 30 fps without the view
+cube, and a full rotation omits the duplicate final frame and end holds.
 
 ## plynth clashes
 
