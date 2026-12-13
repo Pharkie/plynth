@@ -450,6 +450,12 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 #units { position: fixed; right: 14px; bottom: 18px; font: var(--fs-s) var(--font); color: var(--muted); }
 #tag { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: var(--r-sm); background: var(--panel); border: 1px solid var(--line);
   transform: translate(12px, -130%); white-space: nowrap; z-index: 6; }
+#preview { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  padding: 0; border: 0; color: var(--fg); background: var(--stage); }
+#preview header { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; background: var(--panel); }
+#preview span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#preview small { color: var(--muted); font: var(--fs-s) var(--font); }
+#preview iframe { position: absolute; inset: 44px 0 0; width: 100%; height: calc(100% - 44px); border: 0; }
 #tag .hint { display: block; color: var(--muted); }
 .presenting #hud, .presenting #side, .presenting #cubewrap, .presenting #units, .presenting #tag { display: none !important; }
 #end-present { top: 12px; right: 12px; }
@@ -469,6 +475,9 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 }
 </style>
 
+<dialog id="preview" aria-label="Dropped model">
+  <header><span role="status"></span><small>Preview · not watched</small><button type="button" class="sm">Back to model</button></header>
+</dialog>
 <div id="stage"></div>
 <div id="loading">Loading the model…</div>
 <button id="end-present" type="button" class="panel sm" hidden>Exit presentation (Esc)</button>
@@ -525,6 +534,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <section id="helpPop" class="panel" aria-label="Mouse and keys" hidden>
   <div class="ph"><h2>Mouse and keys</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="scroll"><dl>
+    <dt id="drop-help">Drop a file</dt><dd>preview GLB, glTF, STL, 3MF or OBJ</dd>
     <dt>Right-drag</dt><dd>rotate</dd>
     <dt>Middle-drag</dt><dd>pan</dd>
     <dt>Scroll</dt><dd>zoom to the cursor</dd>
@@ -704,6 +714,7 @@ import * as PL from "./plates.mjs";
 import * as PD from "./drawings.mjs";
 import * as IM from "./images.mjs";
 import * as CAD from "./surfaces.mjs";
+import * as Drop from "./drop.mjs";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -718,17 +729,21 @@ let files = null, stlFolder = false;
 let modelKey = location.pathname;
 let OUT = "./", FOLDER = null, opts = {}, store = NAME.toLowerCase().replace(/\W+/g, "-");
 // plynth shot opens the page with ?shot and the view, explode and isolate it wants; plynth clashes with ?clashes
-const shared = window.PLYNTH_SHARE;
+const dropped = window.frameElement?.plynthDrop;
+const shared = window.PLYNTH_SHARE || dropped;
 const Q = new URLSearchParams(location.search), SHOT = !shared && (Q.has("shot") || Q.has("clashes"));
 if (SHOT) document.documentElement.classList.add("shot");
 async function chooseFolder() {
   if (shared) {
     files = shared.files;
-    store += "-offline-" + shared.name;
-    modelLabel(shared.name);
-    const status = document.createElement("small");
-    status.textContent = "Offline copy";
-    $("ver").append(status);
+    store += (dropped ? "-drop-" : "-offline-") + shared.name;
+    if (dropped) modelKey = store;
+    else {
+      modelLabel(shared.name);
+      const status = document.createElement("small");
+      status.textContent = "Offline copy";
+      $("ver").append(status);
+    }
     $("b-photos").hidden = true;
     return;
   }
@@ -992,6 +1007,7 @@ cap.renderOrder = 2; cap.visible = false; cap.onAfterRender = (r) => r.clearSten
 // ---------- load ----------
 let motion = [], floorZ = null;
 async function loadModel(mo, notes) {
+  if (dropped) return Drop.load(dropped);
   const names = files || ["assembly.glb"];
   if (!names.length) throw new Error("No STL files in this folder");
   const urls = names.map(name => shared ? shared.urls[name] : OUT + encodeURIComponent(name) + "?" + Date.now());
@@ -1009,6 +1025,15 @@ async function loadModel(mo, notes) {
   if (/\.gl(tf|b)$/i.test(names[0])) return new GLTFLoader().loadAsync(urls[0]);
   const { loadMeshes } = await import("./mesh-input.mjs");
   return loadMeshes(urls, names);
+}
+const preview = $("preview");
+if (dropped) {
+  dropped.notify = flash;
+  Drop.listen(dropped.drop);
+} else if (!SHOT && !shared) Drop.previews(preview, flash);
+else {
+  $("drop-help").hidden = $("drop-help").nextElementSibling.hidden = true;
+  Drop.listen(() => flash("Drop files into a live viewer to preview them."));
 }
 const ready = chooseFolder();
 if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotStatus("the page failed: " + ((e && e.message) || e)));
@@ -1091,6 +1116,7 @@ else ready.then(async () => {
   if (SHOT) aim(DIRS.home, false); else goHome(false);
   $("loading").hidden = true;
   if (SHOT) { shotReady().catch((e) => shotStatus("the page failed: " + ((e && e.message) || e))); return; }
+  if (dropped) { push(); dropped.done(); return; }
   const prints = fingerprints();
   if (!restoreAfterReload()) openFromAddress();
   compareBuild(prints);
@@ -1098,6 +1124,7 @@ else ready.then(async () => {
   push();
 }).catch((e) => {
   const msg = "Could not load the model: " + ((e && e.message) || e) + (files ? "" : ". Is there an assembly.glb in the folder yet?");
+  if (dropped) { dropped.done(e.message || String(e)); return; }
   $("loading").textContent = msg;
   if (SHOT) shotStatus(msg);
 });
@@ -3323,17 +3350,17 @@ async function builtStamp() {
 }
 if (!SHOT && !shared) ready.then(() => builtStamp()).then((t) => { builtAt = t ?? ""; });
 setInterval(async () => {
-  if (builtAt === undefined || drag || pose.drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
+  if (preview.open || builtAt === undefined || drag || pose.drag || play || ex.anim) return;   // not before the folder is known, mid-drag or mid-animation
   const t = await builtStamp();
-  if (!t || t === builtAt) return;
+  if (preview.open || !t || t === builtAt) return;
   keepForReload();
   tag.textContent = "Model rebuilt: reloading"; tag.style.left = "45%"; tag.style.top = "40px"; tag.hidden = false;
-  setTimeout(() => location.reload(), 600);
+  setTimeout(() => { if (!preview.open) location.reload(); }, 600);
 }, 2500);
 // the view, kept in this tab for the page that loads next: the camera, hidden parts, section, style and open panels.
 // Kept before a rebuild's reload, and on any other reload too (pagehide), so a reload by hand loses nothing either
 function keepForReload() {
-  if (SHOT || !$("loading").hidden) return;     // no model on the page yet: nothing to keep
+  if (SHOT || dropped || !$("loading").hidden) return;     // no model on the page yet: nothing to keep
   try {
     sessionStorage.setItem(store + "-restore", JSON.stringify({ modelKey, s: snap(), mode, rendering, ortho: orthoOn, plate: plating && plating.id, part: partOn,
       plates: !platePanel.hidden, expanded: [...expanded],

@@ -17,6 +17,18 @@ and works offline.
 One page and a small Node launcher with no dependencies. `npx plynth`
 and it is running.
 
+### Drop a model
+
+Drop a GLB, glTF, 3MF or OBJ file, or one or more STLs, onto the live viewer.
+For glTF, drop any neighbouring buffers and images with it. If they live in
+subfolders, open the model with the CLI or export a self-contained GLB.
+The files stay in the page. The preview is a snapshot. Drop the file again
+to refresh it, or choose **Back to model** to return to your original view.
+If a file cannot open, the previous view stays available.
+
+Use `plynth FILE` in a terminal for [CAD conversion](command-line.md#cad-files-and-live-designs).
+Offline HTML copies show just the model they contain.
+
 ### Navigation
 
 Right-drag rotates, middle-drag pans, scroll zooms to the cursor. The view

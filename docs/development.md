@@ -34,6 +34,7 @@ Before a release, run these checks:
 ```sh
 node scripts/check-cli.mjs
 node scripts/check-inputs.mjs
+node scripts/check-drop.mjs
 node scripts/check-mesh-input.mjs
 node scripts/check-cad.mjs
 node scripts/check-bridge.mjs --viewer
