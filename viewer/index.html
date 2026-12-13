@@ -4565,11 +4565,18 @@ function renderPhotos() {
   const busy = j.capturing || !!j.busyWith;
   $("ph-take").disabled = busy || !!j.unavailable;
   if (j.unavailable) said.textContent = j.unavailable[0].toUpperCase() + j.unavailable.slice(1);
-  else if (j.capturing && j.phase === "waiting") { const b = document.createElement("b"); b.textContent = "Look at your iPhone"; said.append(b, " and press the shutter. Cancel on the phone ends it"); }
-  else if (j.capturing) said.textContent = "Getting ready: the first time, this builds a small helper, which takes a moment";
+  else if (j.capturing) {
+    const b = document.createElement("b");
+    b.textContent = "Stop clicking on the Mac now.";
+    said.append(b, j.phase === "waiting" ? " Take photos on your iPhone. Tap X on the phone to finish."
+      : " Getting the camera ready. The first time can take a moment.");
+  }
   else if (j.busyWith) said.textContent = `A capture for ${j.busyWith} is running: wait for it to end`;
   else if (j.last && j.last.error) { said.textContent = j.last.error[0].toUpperCase() + j.last.error.slice(1); said.className = "warn"; }
-  else if (j.last) said.textContent = `${j.last.photos} photo${j.last.photos === 1 ? "" : "s"} taken`;
+  else if (j.last) {
+    said.textContent = `${j.last.photos} photo${j.last.photos === 1 ? "" : "s"} saved`;
+    if (j.last.warning) { said.textContent += ". Capture stopped because " + j.last.warning; said.className = "warn"; }
+  }
   j.photos.forEach((ph, i) => {
     const b = document.createElement("button"), img = document.createElement("img");
     b.type = "button"; b.className = "th"; b.dataset.file = ph.file;
@@ -4578,7 +4585,7 @@ function renderPhotos() {
     b.append(img); b.onclick = () => openPhoto(ph.file);
     grid.append(b);
   });
-  if (!j.photos.length) none.append(Object.assign(document.createElement("p"), { textContent: "No photos yet. Select Take photos, then press the shutter on your iPhone, as often as you like." }));
+  if (!j.photos.length && !busy && !j.unavailable) none.append(Object.assign(document.createElement("p"), { textContent: "After you select Take photos, use only the iPhone. Clicking on the Mac can close the camera." }));
   if (photoOpen) shownPhoto();
 }
 async function showPhotos(on) {
@@ -4596,6 +4603,7 @@ async function showPhotos(on) {
 photoBtn.onclick = () => { closePops(); showPhotos(photoPanel.hidden); };
 $("ph-take").onclick = async () => {
   $("ph-take").disabled = true;
+  $("ph-said").textContent = "Stop clicking on the Mac now. Finish on the phone.";
   let r = null;
   try { r = await fetch("photos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ f: FOLDER }) }); } catch {}
   if (!r || !r.ok) {

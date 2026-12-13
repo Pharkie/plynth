@@ -135,7 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         f.dateFormat = "yyyyMMdd-HHmmss"
         return f.string(from: Date())
     }()
-    let maxAttempts = 15 // 0.2 s apart: about 3 s
+    // Between shots the device heading can disappear while Continuity
+    // rebuilds the menu. Wait for the named phone, never pick another device.
+    var maxAttempts: Int { savedPaths.isEmpty ? 15 : 60 }
 
     func applicationWillFinishLaunching(_ note: Notification) {
         let mainMenu = NSMenu()
@@ -197,8 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(textChanged(_:)),
                                                name: NSTextStorage.didProcessEditingNotification,
                                                object: textView.textStorage)
-        // The system capture panel belongs to this app: closing it without a
-        // photo means the owner cancelled on the phone.
+        // A Mac click can dismiss the panel just like Cancel on the phone.
+        // A close alone cannot tell us which happened.
         NotificationCenter.default.addObserver(self, selector: #selector(windowClosed(_:)),
                                                name: NSWindow.willCloseNotification, object: nil)
 
@@ -215,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if savedPaths.isEmpty {
                 finish(error: "timed out: no photo within \(Int(options.timeout)) s")
             }
-            finish(note: "timed out: no new photo within \(Int(options.timeout)) s")
+            finish(error: "no new photo within \(Int(options.timeout)) s")
         }
     }
 
@@ -267,10 +269,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let menuLine = sub.map { "import menu: found; items: \(describe($0))" } ?? "import menu: not found"
         if !savedPaths.isEmpty {
-            finish(note: "ended: the iPhone's Take Photo item is no longer available (\(menuLine))")
+            finish(error: "the iPhone did not reappear after 12 seconds. Start another capture for more photos.")
         }
         record("note", menuLine)
-        finish(error: "iPhone Take Photo item: not found; the iPhone must be nearby, unlocked, on the same Apple Account, with Wi-Fi and Bluetooth on")
+        finish(error: "iPhone Take Photo item not found. Check that the phone is nearby, using the same Apple Account with Wi-Fi and Bluetooth on.")
     }
 
     // MARK: cancel
@@ -281,8 +283,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let gen = fireGen
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             guard self.awaiting, gen == self.fireGen else { return }
-            if savedPaths.isEmpty { finish(error: "cancelled") }
-            finish(note: "ended: cancelled on the phone")
+            if savedPaths.isEmpty {
+                finish(error: "capture closed before a photo arrived. Clicking on the Mac can close the request. Try again and finish on the phone.")
+            }
+            finish(note: "capture closed")
         }
     }
 

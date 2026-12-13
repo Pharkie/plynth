@@ -95,10 +95,11 @@ build drew it. shot --drawing draws one to a PNG.
 
 photo opens your iPhone's camera through Continuity Camera, on a Mac, and saves each photo you take as a JPEG in
 FOLDER/photos/, named photo-YYYYMMDD-HHMMSS-N.jpg, printing each path as it arrives. The camera comes back after each
-shot, for the next angle. It ends when you press Cancel on the phone, when --timeout seconds (default 120) pass with
-no new photo, or after --count photos. Exit 0 if at least one was saved. --dry-run checks that the iPhone is in
+shot, for the next angle. Avoid clicking on the Mac during capture. It ends when you press Cancel on the phone,
+when --timeout seconds (default 120) pass with no new photo, or after --count photos.
+Exit 0 if at least one was saved. --dry-run checks that the iPhone is in
 reach and opens nothing. The page's Photos panel lists the same folder, and its Take photos button starts the same
-capture. The phone must be nearby and unlocked, signed in to the same Apple Account as the Mac, with Wi-Fi and
+capture. The phone must be nearby, signed in to the same Apple Account as the Mac, with Wi-Fi and
 Bluetooth on. The first time, plynth builds a small helper with swiftc (Xcode Command Line Tools) into
 ~/Library/Caches/plynth/photo/. Only on macOS.
 
@@ -937,7 +938,7 @@ function servePhotos(req, res, byName) {
     const st = P.state(folder);
     if (st.capturing || st.busyWith) return sendJSON(res, 409, { error: st.capturing ? "a capture is already running: look at your iPhone" : `a capture is already running (for ${st.busyWith})` });
     lastPhoto.delete(folder);
-    P.capture({ folder }).then((r) => lastPhoto.set(folder, { photos: r.photos.length, error: r.error, notes: r.notes }));
+    P.capture({ folder }).then((r) => lastPhoto.set(folder, { photos: r.photos.length, error: r.error, warning: r.warning, notes: r.notes }));
     sendJSON(res, 202, { capturing: true });
   });
 }
@@ -961,6 +962,7 @@ async function photoCli(args) {
   if (why) fail(`photo: ${why}`);
   const r = await P.capture({ folder, count: o.count, timeout: o.timeout, dryRun: o.dry,
     onPhoto: (p) => console.log(p), onNote: (t) => (o.dry ? console.log(t) : console.error(`${CMD}: ${t}`)) });
+  if (r.warning) console.error(`${CMD}: photo: ${r.warning}`);
   if (r.error) { console.error(`${CMD}: photo: ${r.error}`); process.exit(1); }
   process.exit(0);
 }

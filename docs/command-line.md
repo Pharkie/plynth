@@ -279,11 +279,19 @@ npx plynth photo ./out --dry-run        # check the iPhone is in reach; opens no
 /Users/you/proj/out/photos/photo-20261209-094441-2.jpg
 ```
 
-You press the shutter on the phone. The photo is saved and the camera comes
-back at once for the next angle. It ends when you press Cancel on the phone,
+**Stop clicking on the Mac when capture starts.** A click can dismiss the
+request. If you are the agent, tell the person before starting. They can
+pick up their iPhone once the camera opens, take several photos and tap X
+on the phone when finished. Plynth waits up to 12 seconds for the phone to
+reappear between shots, subject to the timeout. It does not automatically
+reopen a dismissed request.
+
+The session ends when you press Cancel on the phone,
 when `--timeout` seconds pass with no new photo (the count restarts with each
 photo), or after `--count` photos. It exits 0 if at least one photo was saved,
-and 1, with the reason, if none was. The files are numbered, `-1`, `-2` and
+and 1, with the reason, if none was. After a partial capture the command
+keeps the saved paths on standard output and reports any failure or short
+count on standard error. The files are numbered, `-1`, `-2` and
 so on, so one session's photos sort together.
 
 The Photos panel on the page, under the view cube's Photos button, lists the
@@ -291,7 +299,7 @@ same folder, newest first, as thumbnails that open large when you select
 them. Its Take photos button starts the same capture. A photo shows in the
 panel whichever started the capture, and only one capture runs at a time.
 
-The phone must be nearby and unlocked, signed in to the same Apple Account as
+The phone must be nearby, signed in to the same Apple Account as
 the Mac, with Wi-Fi and Bluetooth on. It works on macOS only: anywhere else
 the command says it is unavailable. The first time, plynth builds a small
 helper app from `native/phone-photo/` with `swiftc` into

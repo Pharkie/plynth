@@ -38,6 +38,7 @@ node scripts/check-mesh-input.mjs
 node scripts/check-cad.mjs
 node scripts/check-bridge.mjs --viewer
 node scripts/check-photos.mjs
+node scripts/check-photo-session.mjs
 node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs

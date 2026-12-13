@@ -227,12 +227,11 @@ Show your agent what you want changed: photograph the real thing with your
 iPhone, from several angles and close up. The phone button by the view cube
 opens the Photos panel, which lists the photos in the model's folder under
 `photos/` as thumbnails, newest first; pick one to see it large. Take photos
-opens the phone's camera through Continuity Camera. You press the shutter,
-the photo is saved, and the camera comes back for the next one until you
-cancel on the phone. The agent takes them the same way with
+opens the phone's camera through Continuity Camera. Stop clicking on the
+Mac when you select it. Take each photo on the phone and tap X there to
+finish. Clicking on the Mac can dismiss the request. The agent takes them the same way with
 [`plynth photo`](command-line.md#plynth-photo), and the panel shows photos
-whichever of you started it. On a Mac only, with the iPhone nearby and
-unlocked.
+whichever of you started it. On a Mac only, with the iPhone nearby.
 
 ### Versions
 
