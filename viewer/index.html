@@ -683,6 +683,7 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import * as PL from "./plates.mjs";
 import * as PD from "./drawings.mjs";
 import * as IM from "./images.mjs";
+import * as CAD from "./surfaces.mjs";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -956,22 +957,33 @@ cap.renderOrder = 2; cap.visible = false; cap.onAfterRender = (r) => r.clearSten
 
 // ---------- load ----------
 let motion = [], floorZ = null;
-async function loadModel() {
+async function loadModel(mo, notes) {
   const names = files || ["assembly.glb"];
   if (!names.length) throw new Error("No STL files in this folder");
   const urls = names.map(name => shared ? shared.urls[name] : OUT + encodeURIComponent(name) + "?" + Date.now());
+  if (!shared && mo?.surfaces) {
+    const r = await fetch(urls[0]);
+    if (!r.ok) throw new Error("assembly.glb returned HTTP " + r.status);
+    const bytes = await r.arrayBuffer();
+    const [g, parts] = await Promise.all([
+      new GLTFLoader().parseAsync(bytes, OUT),
+      CAD.read(mo.surfaces, OUT, bytes).catch(e => { notes.push("surfaces: " + e.message + ". Using mesh measurements."); }),
+    ]);
+    g.surfaces = parts;
+    return g;
+  }
   if (/\.gl(tf|b)$/i.test(names[0])) return new GLTFLoader().loadAsync(urls[0]);
   const { loadMeshes } = await import("./mesh-input.mjs");
   return loadMeshes(urls, names);
 }
 const ready = chooseFolder();
 if (SHOT && Q.has("drawing")) ready.then(() => shotDrawing()).catch((e) => shotStatus("the page failed: " + ((e && e.message) || e)));
-else ready.then(() => Promise.all([
-  loadModel(),
-  shared ? shared.options : files ? {} : fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-])).then(async ([g, mo]) => {
+else ready.then(async () => {
+  const mo = shared ? shared.options : files ? {} : await fetch(OUT + "viewer.json?" + Date.now()).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   applyOptions(mo);
-  const notes = await loadImages();
+  const notes = [];
+  const [g, imageNotes] = await Promise.all([loadModel(mo, notes), loadImages()]);
+  notes.push(...imageNotes);
   const root = g.scene;
   root.rotation.x = Math.PI / 2;              // glTF is Y-up; the model is Z-up
   root.scale.setScalar(1000);                 // metres to millimetres
@@ -1009,6 +1021,10 @@ else ready.then(() => Promise.all([
     const names = []; for (let r = rec; r; r = r.parent) names.push(r.name);
     const im = IM.imageFor(IMAGES.list, names), tex = im && imageTex.get(im.file);   // its picture, or its group's
     const own = []; rec.obj.traverse((o) => { if (o.isMesh) own.push(o); });   // collect first: helpers are added below
+    if (g.surfaces && Object.hasOwn(g.surfaces, rec.name)) {
+      try { CAD.bind(rec, own, g.surfaces[rec.name], model.matrixWorld); }
+      catch (e) { notes.push("surfaces: " + rec.name + ": " + e.message + ". Using mesh measurements."); }
+    }
     own.forEach((o) => {
       if (!m) { m = finish(rec.name, o.material); if (tex) dressImage(m, tex, im.glow); }
       o.material = m; o.castShadow = o.receiveShadow = true; o.userData.rec = rec;
@@ -1557,6 +1573,7 @@ function spotText(s) {
   const at = "at " + xyz(toModel(s.at, s.rec, s.mesh));
   if (s.type === "face") {
     const f = faceData(s.mesh), i = info(s);
+    if (i.cad && !i.cad.plane) return { what: i.title.toLowerCase() + (i.cad.rows[0] ? " (" + i.cad.rows[0].join(" ") + ")" : ""), at };
     if (f.normal) {
       const n = dirInModel(f.normal), a = axisName(n);
       const what = !a ? `flat face (normal ${fix(n.x, 2)}, ${fix(n.y, 2)}, ${fix(n.z, 2)})`
@@ -2029,10 +2046,11 @@ function measureOn(on) {
 function addRow(k, val) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = val; rlist.append(dt, dd); }
 mBtn.onclick = () => measureOn(!measuring());
 
+const facesOf = rec => rec.measureFaces || solids.filter((m) => m.userData.rec === rec);
 const edgeCache = new Map(), noDraw = new THREE.LineBasicMaterial({ visible: false });
 function edgesOf(rec) {
   if (edgeCache.has(rec)) return edgeCache.get(rec);
-  const meshes = solids.filter((m) => m.userData.rec === rec);
+  const meshes = facesOf(rec);
   const key = (v) => `${Math.round(v.x * 200)},${Math.round(v.y * 200)},${Math.round(v.z * 200)}`;
   const segs = new Map(), pts = new Map(), v = new THREE.Vector3();
   meshes.forEach((m, fi) => {
@@ -2106,10 +2124,12 @@ function faceData(mesh) {
     area += a; c.addScaledVector(T.getMidpoint(mid), a); tris.push(T);
   }
   c.divideScalar(area || 1);
-  const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld), n0 = new THREE.Vector3().fromBufferAttribute(nor, 0).applyMatrix3(nm).normalize();
+  const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  const normal = (i, out) => nor ? out.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : tris[i].getNormal(out);
+  const n0 = normal(0, new THREE.Vector3());
   let planar = true;
-  for (let i = 1; i < nor.count && planar; i++) planar = v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().dot(n0) > 0.9999;
-  const index = solids.filter((m) => m.userData.rec === mesh.userData.rec).indexOf(mesh);
+  for (let i = 1; i < (nor ? nor.count : tris.length) && planar; i++) planar = normal(i, v).dot(n0) > 0.9999;
+  const index = facesOf(mesh.userData.rec).indexOf(mesh);
   return (mesh.userData.face = { pts: W, tris, area, centre: c, normal: planar ? n0 : null, index });
 }
 function info(ent) {
@@ -2120,6 +2140,13 @@ function info(ent) {
   }
   if (ent.type === "face") {
     const f = faceData(ent.mesh), rows = [["Area", f.area.toFixed(1) + " mm²"]];
+    const cad = CAD.describe(ent.mesh);
+    if (cad) {
+      const exact = [...cad.rows];
+      if (!cad.area) exact.push(["Mesh area", rows[0][1]]);
+      return (ent.info = { title: cad.title, cad, rows: exact, centre: f.centre, dir: cad.plane ? cad.dir : null,
+        line: false, area: f.area, pts: f.pts, tris: f.tris });
+    }
     let title = f.normal ? "Flat face" : "Curved face";
     const circ = edgesOf(ent.rec).filter((e) => e.r && e.faces.has(f.index));
     if (!f.normal && circ.length && circ.every((e) => Math.abs(e.r - circ[0].r) < 0.02)) {
@@ -2285,12 +2312,13 @@ function cornerNear(e, h, edges) {
 }
 function measurePick(e) {
   const h = hitAt(e); if (!h) return null;
+  h.object = CAD.faceAt(h.object, h.faceIndex);
   const rec = h.object.userData.rec, edges = edgesOf(rec);
   const v = cornerNear(e, h, edges); if (v) return { type: "vertex", p: v, rec, mesh: h.object };
   ray.params.Line.threshold = camera.position.distanceTo(h.point) * 0.008;   // about 15 px, in either camera
   const lh = ray.intersectObjects(edges.map((x) => x.ray), false)[0];
   if (lh && lh.distance <= h.distance + 1) {
-    const edge = lh.object.userData.edge, mesh = solids.filter((m) => m.userData.rec === rec)[[...edge.faces][0]];
+    const edge = lh.object.userData.edge, mesh = facesOf(rec)[[...edge.faces][0]];
     return { type: "edge", edge, rec, mesh, at: lh.point.clone() };
   }
   return { type: "face", mesh: h.object, rec, at: h.point.clone() };
@@ -2343,15 +2371,18 @@ function report() {
   if (msel.length === 1) { const a = info(msel[0]); rhint.textContent = a.title + " · pick another to compare"; for (const [k, val] of a.rows) row(k, val); return; }
   const [A, B] = msel.map(info), d = minDistance(A, B), dc = B.centre.clone().sub(A.centre);
   rhint.textContent = A.title + " and " + B.title.toLowerCase();
-  row("Minimum distance", mm(d.dist));
-  row("Between centres", mm(dc.length()));
-  row("Δ x / y / z", `${Math.abs(dc.x).toFixed(2)} / ${Math.abs(dc.y).toFixed(2)} / ${Math.abs(dc.z).toFixed(2)}`);
-  if (A.dir && B.dir) {
+  const cad = A.cad || B.cad;
+  if (A.cad && B.cad) for (const [k, v] of CAD.compare(A.cad, B.cad)) row(k, v);
+  row(cad ? "Mesh minimum" : "Minimum distance", mm(d.dist));
+  row(cad ? "Mesh centres" : "Between centres", mm(dc.length()));
+  row(cad ? "Mesh Δ x / y / z" : "Δ x / y / z", `${Math.abs(dc.x).toFixed(2)} / ${Math.abs(dc.y).toFixed(2)} / ${Math.abs(dc.z).toFixed(2)}`);
+  if (A.dir && B.dir && !(A.cad && B.cad)) {
     let ang = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, Math.abs(A.dir.dot(B.dir)))));
     if (A.line !== B.line) ang = 90 - ang;        // a line against a face's normal
     row("Angle", ang.toFixed(1) + "°");
   }
-  if (A.area != null && B.area != null) row("Total area", (A.area + B.area).toFixed(1) + " mm²");
+  if (A.cad?.area && B.cad?.area) row("CAD total area", (A.cad.area + B.cad.area).toFixed(2) + " mm²");
+  else if (A.area != null && B.area != null) row(cad ? "Mesh total area" : "Total area", (A.area + B.area).toFixed(1) + " mm²");
   if (d.dist > 1e-3) selGroup.add(thickLine([d.p, d.q], SEL, true));
 }
 
@@ -2568,7 +2599,7 @@ function setJoint(i, k, v) {                   // one joint by hand, kept within
 }
 jPick.onchange = () => { if (play) pausePlay(); showJoint(+jPick.value); };
 function poseSettled() {                       // the parts have stopped: forget measure's cached places, as explode does
-  edgeCache.clear(); for (const s of solids) s.userData.face = null;
+  edgeCache.clear(); for (const s of solids) CAD.clearFace(s);
   if (spot) { spot = null; drawSpot(); showProps(); }
   if (rendering) fitShadow();
 }
@@ -2837,7 +2868,7 @@ function explodeBase() {              // from the assembled model: where each bo
 function exOffset(rec, mesh = null) { // how far a body, or one piece of it, has moved, in world mm
   const v = new THREE.Vector3();
   if (!ex.base || !ex.cur) return v;
-  const d = ex.base.d.get(rec), p = mesh && ex.base.pd.get(mesh);
+  const d = ex.base.d.get(rec), p = mesh && ex.base.pd.get(mesh.source || mesh);
   if (d) { v.copy(d).multiplyScalar(ex.cur); v.z += ex.lift; }
   if (p) v.addScaledVector(p, ex.cur);
   return v;
@@ -2851,7 +2882,7 @@ function spread(f) {
 function settled() {                  // the parts have stopped: refit the ground and section, forget measure's cached positions
   model.updateMatrixWorld(true);
   if (!ex.cur) { ex.base = null; exView.own = null; }    // together, the view is the person's own again
-  edgeCache.clear(); for (const s of solids) s.userData.face = null;
+  edgeCache.clear(); for (const s of solids) CAD.clearFace(s);
   if (spot) { spot = null; drawSpot(); showProps(); }      // the spot stayed where the part was
   if (measuring()) { msel = []; setHover(null); drawSel(); report(); }
   changed();

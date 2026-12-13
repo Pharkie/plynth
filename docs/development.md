@@ -14,6 +14,16 @@ ln -s "$PWD/plynth/bin/plynth" ~/.local/bin/plynth   # any folder on your PATH
 plynth plynth/example/out
 ```
 
+## Checking the optional Build123D helper
+
+Use Python 3.14 with the example's pinned Build123D. The surface check
+exports temporary test parts, including a pin in a rotated group. It also
+checks that the helper rejects a mismatched cylinder.
+
+```sh
+uv run --python 3.14 --with-requirements example/requirements.txt python scripts/check-surfaces.py
+```
+
 ## Changing how the page looks
 
 [design-system.md](design-system.md) holds the page's rules: what
@@ -33,6 +43,7 @@ node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
 node scripts/check-filaments.mjs
 node scripts/check-roots.mjs
+node scripts/check-surfaces.mjs
 node scripts/check-clashes.mjs
 node scripts/check-motions.mjs
 node scripts/check-joints.mjs
