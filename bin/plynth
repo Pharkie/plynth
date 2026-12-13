@@ -134,7 +134,7 @@ writes a PNG, so an agent can look at what it built:
                              for each of the motion's joints in turn ("Knob=-90,-0.5"),
                              or MOTION:JOINT=V for one; a joint with limits stays within
                              them. Repeat it for several motions
-    --turntable S            one full turn in 10–60 seconds, with --frames
+    --turntable S            one full turn in 3–60 seconds, with --frames
     --play                   run all motions in order, repeating while turning
     --cycle                  explode and return during the film
     --frames N               N moments of --explode, or of --motion NAME, in a grid
@@ -649,7 +649,7 @@ async function shot(args) {
   if (o.levels !== null && !/^([1-9]\d*|all)$/i.test(o.levels)) fail("shot: --levels is a number of tree levels, or all");
   if (o.levels !== null && o.explode !== null && o.explode !== "") fail("shot: give the levels once, as --levels or --explode=N");
   const exploding = o.explode !== null || o.spread !== null || o.levels !== null;
-  if (o.turn !== undefined && !/^(?:[1-5]\d(?:\.\d)?|60(?:\.0)?)$/.test(o.turn)) fail("shot: --turntable takes 10 to 60 seconds, in tenths");
+  if (o.turn !== undefined && !/^(?:(?:[3-9]|[1-5]\d)(?:\.\d)?|60(?:\.0)?)$/.test(o.turn)) fail("shot: --turntable takes 3 to 60 seconds, in tenths");
   if ((o.turn || o.play || o.cycle) && o.frames === null) fail("shot: add --frames N to sample the animation");
   if (o.play && o.motion !== null) fail("shot: choose --play or a single --motion");
   if (o.at !== null && o.motion === null) fail("shot: --at is a moment in a motion: give --motion NAME as well");

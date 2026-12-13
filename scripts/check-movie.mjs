@@ -17,6 +17,13 @@ try {
   ] }));
   p = await open(dir, { size: [1240, 850] });
   const { ev } = p, click = id => ev('document.getElementById("' + id + '").click()');
+  for (const id of ["spin-speed", "movie-speed"]) {
+    assert.deepEqual(await ev('((s)=>[s.min,s.max,s.value])(document.getElementById("' + id + '"))'), ["3", "20", "10"]);
+  }
+  await ev('document.getElementById("spin-speed").value="3"; document.getElementById("spin-speed").oninput()');
+  assert.equal(await ev('document.getElementById("movie-speed").value'), "3");
+  await ev('document.getElementById("movie-speed").value="20"; document.getElementById("movie-speed").oninput()');
+  assert.equal(await ev('document.getElementById("spin-speed").value'), "20");
   await click("t-display"); await click("tab-Lighting");
   for (const key of ["key", "fill", "amb"]) {
     const slider = 'document.getElementById("l-' + key + '")';

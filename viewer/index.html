@@ -603,7 +603,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   </div>
   <div class="options" id="movie-options" hidden>
     <button type="button" id="movie-turn" aria-pressed="true"><span class="dot"></span>One full rotation</button>
-    <label class="sl" id="movie-duration">Duration <input id="movie-speed" type="range" min="10" max="60" step="0.1" value="30"><span id="movie-seconds">30 s</span></label>
+    <label class="sl" id="movie-duration">Duration <input id="movie-speed" type="range" min="3" max="20" step="0.1" value="10"><span id="movie-seconds">10 s</span></label>
     <button type="button" id="movie-play" aria-pressed="false"><span class="dot"></span>Play motions</button>
     <button type="button" id="movie-cycle" aria-pressed="false"><span class="dot"></span>Explode and return</button>
     <label class="sl">Size <select id="movie-size"><option value="1080">1080p</option><option value="2160">4K</option></select></label>
@@ -709,7 +709,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="spinbar" class="panel" hidden>
-  <label for="spin-speed">Time per turn</label><input id="spin-speed" type="range" min="10" max="60" step="0.1" value="30"><span id="spin-seconds">30 s</span>
+  <label for="spin-speed">Time per turn</label><input id="spin-speed" type="range" min="3" max="20" step="0.1" value="10"><span id="spin-seconds">10 s</span>
   <button class="x" type="button" aria-label="Stop turntable" title="Stop turntable (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="jointbar" class="panel" hidden>
@@ -899,7 +899,8 @@ const mark = (v, k = 1) => new THREE.Color(css(v)).multiplyScalar(k).getHex();  
 // ---------- stage ----------
 const stage = $("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const screenRatio = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(screenRatio);
 renderer.localClippingEnabled = true;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1231,9 +1232,10 @@ else ready.then(async () => {
 function picture(done, pixels = 0, transparent = false) {
   const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
   const bg = scene.background, grid = ground.visible, axes = axesG.visible;
+  const k = pixels ? pixels / Math.max(size.x, size.y) : (SHOT ? ratio : screenRatio);
+  const redraw = pixels || k !== ratio;
   try {
-    const k = pixels ? pixels / Math.max(size.x, size.y) : ratio;
-    if (pixels) renderer.setDrawingBufferSize(Math.max(1, Math.round(size.x * k)), Math.max(1, Math.round(size.y * k)), 1);
+    if (redraw) renderer.setDrawingBufferSize(Math.max(1, Math.round(size.x * k)), Math.max(1, Math.round(size.y * k)), 1);
     if (transparent) { scene.background = null; ground.visible = axesG.visible = false; }
     cam = viewCam(); drawModel(cam);
     const src = renderer.domElement, gl = renderer.getContext();
@@ -1247,7 +1249,7 @@ function picture(done, pixels = 0, transparent = false) {
     c.toBlob(done, "image/png");
   } finally {
     scene.background = bg; ground.visible = grid; axesG.visible = axes;
-    if (pixels) renderer.setDrawingBufferSize(size.x, size.y, ratio);
+    if (redraw) renderer.setDrawingBufferSize(size.x, size.y, ratio);
   }
 }
 let pngPixels = 0, pngTransparent = false;
@@ -2172,6 +2174,7 @@ function drawModel(camera) {
 function fitShadow(b = visibleBox()) {             // the sun's shadow camera round b: what shows, unless told
   const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.6;
   sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(...(presets[activePreset] || presets.default).sun).normalize().multiplyScalar(r * 3));
+  renderer.shadowMap.needsUpdate = true;
   const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = r * 6; s.updateProjectionMatrix();
 }
 function setRender(on) {
@@ -2286,6 +2289,7 @@ function secUI() {
 // plane, the face goes, and the hatched cap, drawn exactly in the plane, covers it
 const CUT_PAST = 0.01;
 function applySection() {
+  renderer.shadowMap.needsUpdate = true;
   const on = sec.on;
   secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = sheet.visible = on; giz.visible = on && !SHOT;
   for (const s of stencils) s.visible = on;
@@ -2978,8 +2982,8 @@ function poseSettled() {                       // the parts have stopped: forget
   if (rendering) fitShadow();
 }
 function closePose() {                         // every part back where the build puts it, and the bar closed
+  const was = posed() || !!play;
   play = paused = null; pose.cand = pose.drag = null;
-  const was = posed();
   pose.vals = motion.map((m) => m.joints.map(() => 0)); pose.touched.clear(); pose.S = null;
   restAll(); model.updateMatrixWorld(true); poseTint([]);
   showBar(false);
@@ -5241,12 +5245,35 @@ function tickGlow(now) {                         // full for two seconds, then f
 }
 
 // Turntable and Play have separate clocks. A camera drag takes over immediately.
-let spinTime = null;
+let spinTime = null, spinFrames = 0, spinElapsed = 0, spinLag = 0;
+const spinOffset = new THREE.Vector3();
+// Only lower the live buffer after sustained missed frames. Leave small
+// viewports and fast GPUs alone, and always export at the requested size.
+function tuneSpin(elapsed) {
+  if (elapsed <= 0 || elapsed > 500) return;
+  spinElapsed += elapsed;
+  if (++spinFrames < 10) return;
+  const average = spinElapsed / spinFrames;
+  spinFrames = spinElapsed = 0;
+  if (average < 23) return;
+  const ratio = renderer.getPixelRatio();
+  const pixels = stage.clientWidth * stage.clientHeight;
+  const next = Math.max(0.75, Math.min(ratio * 0.75, Math.sqrt(1500000 / pixels)));
+  if (next < ratio) renderer.setPixelRatio(next);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!spinBar.hidden) spinTime = performance.now();
+});
 function spin(on) {
   spinBar.hidden = !on;
   $("t-turn").setAttribute("aria-pressed", on);
   spinTime = on ? performance.now() : null;
-  if (!on) push();
+  spinFrames = spinElapsed = spinLag = 0;
+  if (on) settleCamera();
+  else {
+    if (renderer.getPixelRatio() !== screenRatio) renderer.setPixelRatio(screenRatio);
+    push();
+  }
 }
 $("t-turn").onclick = () => spin(spinBar.hidden);
 controls.addEventListener("start", () => { if (!spinBar.hidden) spin(false); });
@@ -5254,7 +5281,15 @@ function tickSpin(now) {
   const elapsed = Math.max(0, now - spinTime);
   spinTime = now;
   if (anim || ex.anim || document.hidden) return;
-  orbitAt(camera.position.clone(), controls.target, Math.min(elapsed, 250) / (1000 * +speed.value));
+  tuneSpin(elapsed);
+  // Spread an uneven frame interval across its neighbours. Carry the
+  // remainder forward so a slow frame never permanently changes the rate.
+  spinLag += elapsed;
+  const step = Math.max(spinLag * 0.6, spinLag - 65);
+  spinLag -= step;
+  spinOffset.copy(camera.position).sub(controls.target);
+  spinOffset.applyAxisAngle(AX.z, step * 2 * Math.PI / (1000 * +speed.value));
+  camera.position.copy(controls.target).add(spinOffset);
 }
 function updateSpeed(source) {
   speed.value = $("movie-speed").value = source.value;
@@ -5365,6 +5400,7 @@ renderer.setAnimationLoop((now) => {
   if (anim) anim(now);
   // Clear only the initiating pick. A deliberate selection during the zoom wins.
   if (clearAfterFit && !anim && picked === clearAfterFit) pick(picked);
+  const movingParts = !!(ex.anim || exDrag || play || pose.drag);
   if (ex.anim) ex.anim(now);
   if (play) tickPlay(now);
   if (!spinBar.hidden) tickSpin(now);
@@ -5374,7 +5410,11 @@ renderer.setAnimationLoop((now) => {
   updateDepth(dist);
   if (!rendering) { sun.position.copy(camera.position).add(new THREE.Vector3(200, 200, 600)); sun.target.position.copy(controls.target); }
   if (giz.visible) giz.scale.setScalar(camera.position.distanceTo(giz.position) * 0.07);
+  // A camera orbit leaves the light-space depth map unchanged. Keep the
+  // last moving frame live too, when playback returns the joints to rest.
+  renderer.shadowMap.autoUpdate = spinBar.hidden || movingParts || sec.on;
   cam = viewCam(); drawModel(cam);
+  renderer.shadowMap.autoUpdate = true;
   cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(7.2);
   cubeCam.lookAt(0, 0, 0);
   cubeR.render(cubeScene, cubeCam);
