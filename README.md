@@ -16,7 +16,15 @@
 Plynth is a free, open-source viewer for 3D models built from parameters and
 code by AI agents: simple, quick and flexible. Chat on the left, model on the
 right: you talk to your agent, and Plynth shows what it builds, beside the
-conversation, live. In the film below (75 seconds, sound on), the agent is
+conversation, live.
+
+**Send someone a 3D model they can explore. One file. Nothing to install.**
+
+Save a [portable HTML copy](docs/command-line.md#plynth-share) with the model
+and Plynth inside. Open it offline to turn the model around, pull the parts
+apart and measure them.
+
+In the film below (75 seconds, sound on), the agent is
 Claude in its desktop app.
 
 https://github.com/user-attachments/assets/66cf5271-d4f0-4f8a-a360-3139e0fbac13

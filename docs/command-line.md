@@ -134,8 +134,8 @@ views and frame sheets still fit their own subjects.
 
 `--view` is iso, front, back, left, right, top or underside, or a direction
 towards the camera such as `0,-0.64,0.77`, to look square at a tilted face
-(`0,-1,0` is front). `--explode` spreads every level of the tree and
-`--explode=2` two of them. `--isolate` shows one part or group, by its name
+(`0,-1,0` is front). `--explode` spreads the top level of the tree. Use
+`--explode=2` for two levels or `--explode --levels all` for every level. `--isolate` shows one part or group, by its name
 in `assembly.glb` or its label. `--ortho` draws without perspective.
 `--section x=10` cuts the model at x = 10 mm and keeps what is below that,
 and `y=` and `z=` work the same way. `--section face:knob` cuts at that

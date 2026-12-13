@@ -55,7 +55,7 @@ or its row to pick it and see its size, surface area and volume, and a button
 for each motion that moves it. Isolate shows
 the picked part alone; pressed with nothing picked, it waits for you to pick
 one, and Esc or Isolate again cancels. Turning it off lets go of the pick, so
-the next press starts afresh. Expand all, under the Browser's title, opens
+the next press starts afresh. Groups start collapsed. Expand all, under the Browser's title, opens
 every group in the tree; once every group is open it reads Collapse all, which
 closes them so only the top level shows. Its chevron points as a row's does:
 right while any group is shut, down when all are open.
@@ -86,7 +86,7 @@ nothing. The cut faces are hatched.
 ### Explode
 
 Moves the parts out from the centre and back, with one slider for how far and
-another for how many tree levels open up, from 1 to All: 1 moves the
+another for how many tree levels open up, from 1 to All. The default of 1 moves the
 top-level parts as units, All moves every part and splits a body that holds
 separate solids, such as a set of screws. Hidden parts stay hidden, and
 Section and Measure work on the exploded parts. The view keeps what you were

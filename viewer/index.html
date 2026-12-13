@@ -135,6 +135,11 @@ input[type="number"] { font-family: var(--mono); }
 
 /* the Browser, which folds to its title */
 #items { padding: 8px; }
+#items .ph > h2 { flex: none; }
+#ver { flex: 1; min-width: 0; text-align: right; }
+#ver span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ver small { color: var(--muted); }
+#ver select { max-width: 100%; }
 #items.folded .ph { margin-bottom: 0; }
 #items.folded #tree, #items.folded #treebar { display: none; }
 /* the bar under the title: Expand all (Collapse all once every group is open), its chevron as a row's,
@@ -558,7 +563,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 <div id="expbar" class="panel" hidden>
   <div class="body">
   <span class="grp"><label for="x-k">Spread</label><input id="x-k" type="range" min="0" max="3" step="0.1" value="1"><span id="x-kv">1.0×</span></span>
-  <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="2" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">All</span></span>
+  <span class="grp" id="x-lvg" title="How far down the tree to spread: 1 moves the top-level parts as units, All moves every part and splits sets of solids"><label for="x-lv">Levels</label><input id="x-lv" type="range" min="1" max="2" step="1" value="1" list="x-lvs"><datalist id="x-lvs"></datalist><span id="x-lvv">1</span></span>
   </div>
   <button class="x" type="button" aria-label="Close" title="Put the parts back (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
@@ -705,7 +710,10 @@ async function chooseFolder() {
   if (shared) {
     files = shared.files;
     store += "-offline-" + shared.name;
-    $("ver").textContent = shared.name + " · Offline copy";
+    modelLabel(shared.name);
+    const status = document.createElement("small");
+    status.textContent = "Offline copy";
+    $("ver").append(status);
     $("b-photos").hidden = true;
     return;
   }
@@ -724,11 +732,16 @@ async function chooseFolder() {
   }
   $("b-share").hidden = SHOT;
   const ver = $("ver");
-  if (folders.length < 2) { ver.textContent = cur.name; return; }
+  if (folders.length < 2) { modelLabel(cur.name); return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
   for (const f of folders) sel.add(new Option(f.name, f.name, false, f === cur));
   sel.onchange = () => { location.search = "?f=" + encodeURIComponent(sel.value); };
   ver.appendChild(sel);
+}
+function modelLabel(name) {
+  const label = document.createElement("span");
+  label.textContent = label.title = name;
+  $("ver").replaceChildren(label);
 }
 // viewer.json's options; every one is optional and its absence gives the plain default
 function applyOptions(o) {
@@ -1049,7 +1062,6 @@ else ready.then(async () => {
   motion = (mo.motions || []).filter((m) => m && Array.isArray(m.joints)); floorZ = mo.floor_z ?? null;
   readRest();
   $("t-play").disabled = !motion.length;
-  for (const r of roots) expanded.add(r.name);
   levelChoices();
   setOffNames(opts.hidden || []); startKinds(); renderTree(); changed();
   setMode("edges"); applyLights();
@@ -1226,9 +1238,9 @@ async function shotReady() {
       poseAt(mo, Math.min(mo.dur, Math.max(0, t))); model.updateMatrixWorld(true); changed();
     }
   }
-  // --explode, all levels or N of them (?explode= is the levels, as --levels; empty or "all" is all); ?spread= how far
+  // --explode, all levels or N of them (?explode= is the levels, as --levels; empty opens one level, "all" opens every level); ?spread= how far
   if (Q.has("explode")) {
-    const lv = Q.get("explode");
+    const lv = Q.get("explode") || "1";
     ex.lv = /^\d+$/.test(lv) && +lv < lvTop ? +lv : 0;
     if (Q.has("spread")) ex.k = Math.min(3, Math.max(0, +Q.get("spread") || 0));      // 0 to 3, as the slider
     setExplode(true, false);
@@ -2813,7 +2825,7 @@ function endPoseDrag() { pose.drag = null; cv.style.cursor = "grab"; poseSettled
 // levels below the one chosen move as units. "All" also splits a body that holds separate solids, such as a set of
 // screws exported as one, into its connected pieces. The whole spread is lifted so the lowest part showing stays on the floor
 const exBtn = $("t-explode"), exbar = $("expbar"), exIn = $("x-k"), lvIn = $("x-lv");
-const ex = { on: false, k: 1, lv: 0, cur: 0, lift: 0, base: null, anim: null, glide: false };     // lv 0 is All
+const ex = { on: false, k: 1, lv: 1, cur: 0, lift: 0, base: null, anim: null, glide: false };     // lv 0 is All
 let lvTop = 2;                        // the Levels slider's last stop, which is All
 // a body's faces in connected pieces, joined where they share a vertex; from the assembled model, once per load
 function piecesOf(r) {
@@ -3055,11 +3067,10 @@ function keepView() {                 // the step undo records for this change: 
 const showK = () => { exIn.value = ex.k; $("x-kv").textContent = ex.k.toFixed(1) + "×"; };
 const showLv = () => { lvIn.value = ex.lv || lvTop; $("x-lvv").textContent = ex.lv || "All"; };
 function levelChoices() {             // the slider's stops: 1 to the tree's depth, then All
-  let deep = 0; for (const r of allRecs()) deep = Math.max(deep, r.depth);
+  let deep = 1; for (const r of allRecs()) deep = Math.max(deep, r.depth);
   lvTop = deep + 1; lvIn.max = lvTop;
   const marks = $("x-lvs"); marks.textContent = "";
   for (let n = 1; n <= lvTop; n++) marks.append(new Option("", n));
-  $("x-lvg").hidden = !deep;          // a flat tree has one stop, All: nothing to choose
   if (ex.lv > deep) ex.lv = 0;
   showLv();
 }
@@ -3101,7 +3112,7 @@ function applyState(s) {
   if (isolated && picked) pick(picked);                 // undo ends Isolate: its pick goes with it, as endIsolate's does
   isolated = null; preIso = null; isoArmed = false; isoBtn.setAttribute("aria-pressed", "false"); clash.iso = -1; markClash();
   setOff(s.off); Object.assign(sec, s.sec);
-  const want = s.ex || 0, wantL = s.exl || 0;
+  const want = s.ex || 0, wantL = s.exl ?? 1;
   if (want) { ex.k = want; showK(); }
   if (ex.lv !== wantL) { if (ex.cur) setExplode(false, false); ex.lv = wantL; levelChoices(); }
   if (ex.on !== !!want || ex.cur !== want) setExplode(!!want, false);

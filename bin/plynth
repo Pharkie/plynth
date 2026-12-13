@@ -122,7 +122,7 @@ writes a PNG, so an agent can look at what it built:
     --theme light|dark       the page's theme (default light, whatever the machine's own
                              setting, so a command draws the same picture on any machine)
     --ortho                  orthographic, so sizes read true across the picture
-    --explode, --explode=N   all levels, or N levels of the tree
+    --explode, --explode=N   one level by default, or N levels of the tree
     --spread N               how far apart, 0 to 3, as Explode's slider (default 1)
     --levels N|all           how many tree levels open up, as --explode=N
     --motion NAME --at T     a moment in one of Play's motions, by its label: T in
@@ -649,7 +649,7 @@ async function shot(args) {
   const q = { shot: "", size: `${m[1]}x${m[2]}`, theme: o.theme };
   if (o.view) q.view = o.view;
   if (o.section !== null) q.section = o.section;
-  if (exploding) q.explode = o.levels !== null ? (/^all$/i.test(o.levels) ? "" : o.levels) : o.explode ?? "";
+  if (exploding) q.explode = o.levels ?? (o.explode || "1");
   if (o.spread !== null) q.spread = o.spread;
   if (o.isolate) q.isolate = o.isolate;
   if (o.hide.length) q.hide = o.hide.join(",");
