@@ -329,6 +329,11 @@ shows however it was taken: the button, or the agent's `plynth photo`. The
 agent's count, timeout and dry run have no control on the page: they are its
 plumbing (agent to screen, no element needed).
 
+**A dropped model** opens in a temporary full-window preview in the live
+viewer. The 44 px header keeps the filename, a reminder that the preview is
+not watched and **Back to model** above the viewer. Long names truncate.
+The original model remains underneath with its camera and selection intact.
+
 **A drawing** picked in Drawings is the one thing that covers the window,
 the model and every panel, until it is closed: a sheet is read on its own,
 and its numbers need the room. It lies on the stage on `--paper` with the
