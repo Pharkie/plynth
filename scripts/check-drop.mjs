@@ -30,12 +30,17 @@ try {
     assert.ok(await ev("dropFiles(" + JSON.stringify(input) + ")"));
     if (expected) await until("preview " + expected, () => ev(`previewTree()?.includes("${expected}")`), 20000);
   }
+  await drop({ "notes.txt": "no mesh" });
+  assert.match(await ev("document.querySelector('#tag').textContent"), /notes.txt.*GLB/);
+  await drop({ "blank.obj": "" });
+  assert.match(await ev("document.querySelector('#tag').textContent"), /blank.obj is empty/);
   await drop({ "part.step": "CAD" });
   assert.match(await ev("document.querySelector('#tag').textContent"), /conversion/);
   await drop({ "part.glb": model("replacement") }, "Replacement");
   assert.match(await ev("document.querySelector('#preview small').textContent"), /not watched/);
   await drop({ "bad.glb": "broken" });
   await until("failed preview", () => ev('previewFrame()?.contentDocument.querySelector("#tag").textContent.includes("bad.glb")'));
+  assert.match(await ev('previewFrame().contentDocument.querySelector("#tag").textContent'), /Export the model again/);
   assert.match(await ev("previewTree()"), /Replacement/);
   await drop({ "lid.obj": "o lid\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n" }, "Lid");
   await drop({ "left.stl": stl(shape), "right.STL": stl(shape) }, "Right");

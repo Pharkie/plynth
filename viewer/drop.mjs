@@ -9,7 +9,9 @@ function select(input) {
   if (new Set(names).size !== names.length) throw new Error("Drop files with distinct names.");
   if (names.every(n => /\.stl$/i.test(n))) return names;
   const models = names.filter(n => /\.(glb|gltf|obj|3mf|stl)$/i.test(n));
-  if (!models.length) throw new Error("Drop GLB, glTF, STL, 3MF or OBJ. For STEP and native CAD conversion, run plynth FILE in the terminal.");
+  if (!models.length) throw new Error("Cannot preview " + names[0] + " here. Drop GLB, glTF, STL, 3MF or OBJ. For STEP and native CAD conversion, run plynth FILE in the terminal.");
+  const empty = input.find(f => !f.size);
+  if (empty) throw new Error(empty.name + " is empty. Finish exporting the file and drop it again.");
   if (models.length !== 1 || (names.length > 1 && !/\.gl(tf|b)$/i.test(models[0])))
     throw new Error("Drop one model with its glTF resources, or several STL files.");
   return models;
@@ -85,7 +87,11 @@ export function previews(dialog, flash) {
         if (error) {
           frame.remove();
           status.textContent = active?.title || "";
-          fail("Could not open " + name + ". " + error);
+          const reason = String(error);
+          const hint = reason.startsWith("Drop the model with ") ? reason
+            : (/\.gl(tf|b)$/i.test(files[0]) ? "Invalid or incomplete glTF data." : reason.slice(0, 180))
+              + " Export the model again and retry, or try an embedded GLB.";
+          fail("Could not open " + name + ". " + hint);
           return;
         }
         active?.remove();

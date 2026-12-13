@@ -1,7 +1,6 @@
 # Features
 
-Everything Plynth does, one feature at a time, then what it is for, what it
-is not, and what is planned.
+What Plynth does, one feature at a time, and its limits.
 
 ![Plynth on the example model: the lid lifted in the motion bar, the screws picked, and Render on](screenshot.jpg)
 
@@ -99,7 +98,7 @@ nothing. The cut faces are hatched.
 
 Moves the parts out from the centre and back, with one slider for how far and
 another for how many tree levels open up, from 1 to All. The default of 1 moves the
-top-level parts as units, All moves every part and splits a body that holds
+top-level parts as units. All moves every part and splits a body that holds
 separate solids, such as a set of screws. Hidden parts stay hidden, and
 Section and Measure work on the exploded parts. The view keeps what you were
 looking at in sight: it centres on the parts as they spread and fits them as
@@ -303,17 +302,10 @@ machine's setting, so a command draws the same picture on any machine.
 
 ## What it is not
 
-- An editor. It never changes your model. The only files it writes are its
-  own: the project settings in `plynth.json`, each plate's 3MF in a
-  `plates` folder beside the model, and your filament library.
-- A file importer. It reads the glTF your build writes, the STLs of the
-  print files it lists and the drawing sheets, not STEP or 3MF.
+- An editor. Plynth keeps your original model unchanged.
+- A native CAD kernel. STEP and other CAD files need a local converter.
 - A slicer. It lays out the plates and asks Bambu Studio how long they take;
   the slicing is Bambu Studio's.
 - Exact on curves. It measures the mesh exactly, so a curved face is as
   accurate as the export's tessellation.
-- Hosted. It runs on your own machine, on localhost.
-
-## Planned
-
-- Studio lighting
+- Hosted. Use the live viewer on localhost or open a portable HTML copy offline.

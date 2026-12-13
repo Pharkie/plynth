@@ -202,8 +202,7 @@ To show the agent a place on the model, click it, press C and paste.
 
 ## Documentation
 
-- [Features](docs/features.md): every feature in full, what Plynth is for,
-  what it is not, and what is planned.
+- [Features](docs/features.md): what Plynth does and its limits.
 - [From the model to what you print](docs/printing.md): the plates, the card
   with each plate's time and filament, and opening a plate in Bambu Studio.
 - [File formats](docs/file-formats.md): `assembly.glb`, `viewer.json` and
