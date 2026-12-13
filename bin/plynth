@@ -397,6 +397,19 @@ async function servePlates(req, res, byName, url) {
       if (url.pathname === "/plates") {           // never waits on a slice: the rough figures, and Bambu Studio's as they come
         const j = await P.state(folder, { slice: url.searchParams.get("slice") !== "0" });
         await j.ready;
+        if (url.searchParams.has("mesh")) {
+          const source = j.plan.meshes.get(url.searchParams.get("mesh"));
+          if (!source) return sendJSON(res, 404, { error: "Unknown print" });
+          // All bodies in print coordinates, with their 3MF transforms already applied.
+          const meshes = source.items.flatMap(item => item.meshes);
+          const xyz = new Float32Array(meshes.reduce((n, m) => n + m.t.length * 3, 0));
+          let k = 0;
+          for (const { v, t } of meshes) for (const i of t) {
+            xyz[k++] = v[3 * i]; xyz[k++] = v[3 * i + 1]; xyz[k++] = v[3 * i + 2];
+          }
+          res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" });
+          return res.end(Buffer.from(xyz.buffer));
+        }
         if (url.searchParams.get("at")) P.first(j, url.searchParams.get("at"));
         return sendJSON(res, 200, await P.report(j, f));
       }

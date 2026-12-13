@@ -3884,7 +3884,7 @@ async function clashesOnLoad() { await runClashes(); clashPill(); await runMotio
 // ---------- plates: the print files laid out on the fewest plates of the printer's bed, with their time and filament ----------
 // plynth plans them (viewer/plates.mjs, shared with it), writes each plate's 3MF and asks Bambu Studio for the times;
 // the page shows what it sends. With no plynth behind the page, the page plans them itself, with no times. Each part
-// is drawn from an STL: the file itself, or the STL of the same name beside a 3MF
+// is drawn from the same geometry as the plan. Static hosting still uses companion STLs.
 const plateBtn = $("t-plates"), platePanel = $("platePanel"), plateCard = $("plateCard"), openBtn = $("pc-open"), setBtn = $("b-set"), setPanel = $("setPanel");
 let slicer = null;                             // the app Open in slicer opens a plate in, from plynth: see below
 let rep = null, served = false;                // the plates, from plynth (served) or planned here
@@ -3892,11 +3892,22 @@ let plating = null, partOn = null, plateBack = null, reopen = null;
 const plateG = new THREE.Group(), bedG = new THREE.Group(); scene.add(plateG, bedG);
 let plateMats = [];
 const PLATE_VIEW = [0.35, -1.1, 1.25];          // a plate from the front and a little above, the whole bed in view
-const geoms = new Map();                       // print name -> its STL, centred on its footprint and on the bed
+const geoms = new Map();                       // print name -> its mesh, centred on its footprint and on the bed
 function printGeom(x) {
   if (!geoms.has(x.name)) geoms.set(x.name, (async () => {
-    const file = /\.stl$/i.test(x.file) ? x.file : x.file.replace(/\.[^./]*$/, "") + ".stl";
-    const g = await new STLLoader().loadAsync(OUT + encodeURI(file) + "?" + Date.now());
+    let g;
+    if (served && /\.3mf$/i.test(x.file)) {
+      const url = new URLSearchParams({ f: FOLDER, mesh: x.name, slice: "0" });
+      const response = await fetch("plates?" + url);
+      if (!response.ok) throw new Error("No mesh for " + x.name);
+      const positions = new Float32Array(await response.arrayBuffer());
+      if (!positions.length || positions.length % 9 || !positions.every(Number.isFinite)) throw new Error("Invalid mesh for " + x.name);
+      g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    } else {
+      const file = /\.stl$/i.test(x.file) ? x.file : x.file.replace(/\.[^./]*$/, "") + ".stl";
+      g = await new STLLoader().loadAsync(OUT + encodeURI(file) + "?" + Date.now());
+    }
     g.computeBoundingBox(); const bb = g.boundingBox;
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z);   // as the plan places it: its footprint's centre
     const nrm = g.attributes.normal;                // an STL written with no normals (all zero) is lit from its faces instead
@@ -3994,7 +4005,7 @@ async function showPlate(pl, { frame = true } = {}) {
     const got = await Promise.all(pl.parts.map((x) => printGeom(x).then((g) => [x, g], () => [x, null])));
     if (plating !== my) return;                // another was picked meanwhile
     for (const [x, g] of got) {
-      if (!g) { flash("Could not load the STL of " + x.label); continue; }
+      if (!g) { flash("Could not load the print mesh for " + x.label); continue; }
       const mat = new THREE.MeshStandardMaterial({ color: partColour(x), side: THREE.DoubleSide, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       mat.userData = { kind: "plastic", opacity: 1, transparent: false, depthWrite: true }; mats.push(mat); plateMats.push(mat);
       const m = new THREE.Mesh(g.g, mat), e = new THREE.LineSegments(g.e, edgeMat);

@@ -204,8 +204,10 @@ Drag the key or use its slider to move both.
 ```
 
 `file` is in the same folder. Plynth reads each part's shape from it, or
-from the STL of the same name beside it, and draws it from the STL, so
-write one with each 3MF. A part keeps its file's orientation, its lowest
+from the STL of the same name beside it. The live plate preview can draw
+a 3MF directly from the planner's mesh. For static hosting without the
+Plynth server, write a companion STL for each 3MF.
+A part keeps its file's orientation, its lowest
 point on the bed. Every other key is optional:
 
 | Key | What it does |

@@ -24,6 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import bambu from "../lib/bambu.js";
 import { box, glb, stl, pixels, findBrowser } from "./drive-page.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,9 +41,15 @@ fs.writeFileSync(path.join(tmp, "assembly.glb"), glb([
   { name: "block", box: box([0, 20], [0, 20], [0, 10]) },
   { name: "tower", box: box([2, 18], [13, 19], [10, 30]), colour: [0.02, 0.1, 0.8] },
 ]));
-for (const [f, x, y, z] of [["a", 120, 90, 10], ["b", 50, 50, 10], ["t", 150, 30, 6]]) fs.writeFileSync(path.join(tmp, f + ".stl"), stl(box([0, x], [0, y], [0, z])));
+for (const [f, x, y, z] of [["a", 120, 90, 10], ["t", 150, 30, 6]]) fs.writeFileSync(path.join(tmp, f + ".stl"), stl(box([0, x], [0, y], [0, z])));
+// No b.stl beside it. The selected pixels below must come from the 3MF.
+const vertices = box([0, 50], [0, 50], [0, 10]).flatMap(f => f.pts.flat());
+const bee = { v: vertices, t: Array.from({ length: 6 }, (_, face) => [0, 1, 2, 0, 2, 3].map(i => 4 * face + i)).flat() };
+fs.writeFileSync(path.join(tmp, "b.3mf"), bambu.project3MF({
+  title: "Bee", settings: {}, objects: [{ name: "Bee", x: 0, y: 0, settings: {}, volumes: [{ name: "Bee", mesh: bee, slot: 1 }] }],
+}));
 fs.writeFileSync(path.join(tmp, "viewer.json"), JSON.stringify({ title: "Shot check", prints: [
-  { name: "a", file: "a.stl" }, { name: "b", file: "b.stl", label: "Bee" },
+  { name: "a", file: "a.stl" }, { name: "b", file: "b.3mf", label: "Bee" },
   { name: "t", file: "t.stl", test: true, filament: { material: "PLA", colour: "red" } },
 ] }));
 
