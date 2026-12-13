@@ -20,6 +20,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} --no-open FOLDER           # serve, but leave the browser alone
     ${CMD} --open FOLDER              # open the browser even when an agent runs plynth
     ${CMD} --slicer APP FOLDER        # the app Plates' Open button opens files in
+    ${CMD} share FOLDER --out FILE.html   # write an interactive offline copy
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
     ${CMD} clashes FOLDER [--json] [--motions] [--pose M=V]   # list the parts that overlap, and where the motions make more
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
@@ -29,7 +30,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} drawings FOLDER [--json]   # the build's drawing sheets, as the Drawings panel lists them
     ${CMD} photo FOLDER [--count N] [--timeout S] [--dry-run]   # photos from your iPhone's camera, saved in FOLDER/photos/
 
-shot and clashes also take a model file. A folder of STLs shows one part
+shot, clashes and share also take a model file. A folder of STLs shows one part
 per file when there is no assembly.glb. CAD conversion needs SolidCraft
 and, for other CAD formats such as STEP, Dutchman.
 
@@ -454,6 +455,18 @@ function makeServer(folders, onPost = null, opens = null) {
   return http.createServer((req, res) => {
     let where;
     try { where = new URL(req.url, "http://x").pathname; } catch { res.writeHead(400); res.end(); return; }
+    if (opens && where === "/share") {
+      if (req.method !== "GET") return sendJSON(res, 405, { error: "Use GET to download a copy" });
+      if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "Open the viewer locally to save a copy" });
+      const model = models.get(new URL(req.url, "http://x").searchParams.get("f"));
+      if (!model) return sendJSON(res, 404, { error: "Choose a model to share" });
+      return require("../lib/share").share(model).then(html => {
+        const name = slug(model.files ? path.parse(model.name).name : model.name, "model");
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(html),
+          "Content-Disposition": 'attachment; filename="' + name + '.html"', "Cache-Control": "no-store" });
+        res.end(html);
+      }).catch(e => sendJSON(res, 400, { error: e.message }));
+    }
     if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (opens && (where === "/plates" || where === "/settings")) return servePlates(req, res, byName, new URL(req.url, "http://x"));
     if (opens && where === "/filaments") return serveFilaments(req, res);
@@ -562,7 +575,7 @@ function readArgs(args, cmd, o, take) {
   return input(folder, "model");
 }
 const STYLES = ["shaded", "edges", "hidden", "xray", "wireframe"];
-const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "motion";
+const slug = (t, fallback = "motion") => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || fallback;
 const ran = (r) => !r.error && r.status === 0;               // spawnSync: a missing command has no status, only an error
 const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }));
 
@@ -972,8 +985,27 @@ async function openCli(args) {
   if (!r.dry) console.log(`Opened ${path.basename(p.file)} in ${slicerLabel(app) || "the app this computer opens it with"}`);
 }
 
+async function shareCli(args) {
+  if (args.includes("--help") || args.includes("-h")) return console.log(HELP);
+  let given, out;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--out" && !out) out = args[++i];
+    else if (a.startsWith("--out=") && !out) out = a.slice(6);
+    else if (!given && !a.startsWith("-")) given = a;
+    else fail("share: use " + CMD + " share FOLDER --out FILE.html");
+  }
+  if (!given || !/\.html?$/i.test(out || "")) fail("share: use " + CMD + " share FOLDER --out FILE.html");
+  const resolve = p => path.resolve(p.replace(/^~(?=$|\/)/, os.homedir()));
+  const model = await input(resolve(given), path.basename(resolve(given)) || "model");
+  const html = await require("../lib/share").share(model);
+  fs.writeFileSync(resolve(out), html, { flag: "wx" });
+  console.log(resolve(out));
+}
+
 async function main() {
   let args = process.argv.slice(2);
+  if (args[0] === "share") return shareCli(args.slice(1));
   if (args[0] === "shot") return shot(args.slice(1));
   if (args[0] === "clashes") return clashes(args.slice(1));
   if (args[0] === "open") return openCli(args.slice(1));
