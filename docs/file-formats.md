@@ -47,6 +47,9 @@ tracks and complex materials do not transfer through this workflow.
 
 ## assembly.glb
 
+For Build123D projects, [build one part at a time](build123d.md) and run
+the complete set of checks before merging.
+
 Export a labelled, nested compound from build123d:
 
 ```python

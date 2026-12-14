@@ -1,5 +1,10 @@
 # Working on Plynth
 
+- When building a Build123D model for Plynth, follow [the modular build
+  guide](docs/build123d.md). Use one module per part, track shape and check
+  inputs, prove selective rebuilds across processes and run every check
+  before merging. Keep the build in the model project.
+
 - Before changing the viewer page, read `docs/design-system.md`. Run
   `node scripts/check-design.mjs` and `node scripts/check-syntax.mjs` before
   committing, then load the page in a browser and read its console: a page

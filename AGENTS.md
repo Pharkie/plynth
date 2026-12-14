@@ -88,8 +88,12 @@ before modelling for print. Check existing designs, manufacturer drawings,
 photos and measurements. Agree scope, material and print orientation.
 Keep dimensions in one parameter file with provenance, ranges and visible
 guesses. Use generated dimensioned sheets for measurement requests.
-Implement one function per part and build only affected outputs where
-supported. Check whether a partial build also refreshes the assembly.
+For Build123D projects follow [the modular build guide](docs/build123d.md).
+Use one module per printed part and purchased dummy. Share parameters and
+helpers. Key shapes and passing checks on their actual inputs. Verify a
+real file edit in separate processes and run all checks before merging.
+Keep these rules in the owning project's agent instructions. Check
+whether a partial build also refreshes the assembly.
 
 Check solid validity, dimensions, walls, fits, assembly order and clearance
 through full travel. Prove new checks fail on a deliberate bad case in

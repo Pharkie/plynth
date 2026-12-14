@@ -14,6 +14,9 @@ ln -s "$PWD/plynth/bin/plynth" ~/.local/bin/plynth   # any folder on your PATH
 plynth plynth/example/out
 ```
 
+For a new model, follow [Building a model one part at a time](build123d.md).
+The small example demonstrates the viewer file format.
+
 ## Checking the optional Build123D helper
 
 Use Python 3.14 with the example's pinned Build123D. The surface check

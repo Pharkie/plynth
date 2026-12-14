@@ -2,6 +2,8 @@
 circuit board inside, two keys, a knob on a pot, and four screws into brass
 inserts. Writes out/assembly.glb and out/viewer.json.
 
+For a project layout with selective builds and checks see docs/build123d.md.
+
     uv run --with-requirements example/requirements.txt python example/make_example.py
     plynth example/out
 """
