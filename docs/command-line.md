@@ -267,6 +267,40 @@ npx plynth settings ./out printer="Bambu Lab X1 Carbon 0.4 nozzle"
 The settings it changes are `plynth.json`'s, in
 [File formats](file-formats.md#plynthjson).
 
+## Local print commands
+
+```sh
+plynth slice ./out "Panel" --out ./panel.gcode.3mf
+plynth status
+plynth send ./panel.gcode.3mf --slot A1
+```
+
+`slice` accepts one Plynth plate name or number. It builds a fresh project
+in scratch space and uses the installed Bambu Studio CLI. Without `--out`,
+the archive goes in `out/sliced/` with a short SHA-256 suffix. Existing
+files are preserved. The JSON result includes the path, hashes, profiles,
+time, weight and pause layers. A local receipt in the Plynth cache binds the
+sender to those exact bytes. Slice again if the receipt is missing or the
+model, settings or file have changed.
+
+`status` and `send` optionally use macOS, uv, Python 3.14 and the installed
+Bambu Studio networking plugin. uv fetches the Python dependencies on first
+use. Configure the local printer in `~/.config/plynth/x1.json` with string
+fields `host` (private IPv4 address) and `serial` (X1 Carbon serial).
+Keep this file private. Never put credentials in it. Plynth reads the
+printer's saved Studio LAN login in memory and verifies the certificate
+against its serial. If the login changes, refresh it in Studio.
+There is no cloud fallback.
+
+`status` reads firmware, print state, nozzle and the authorization flag.
+`send` alone checks the saved slice, printer, SD card and AMS slot A1–A4
+without uploading. Read [the limitations and safety checks](printing.md#local-slicing-and-x1-carbon-sending).
+Only with explicit operator approval for this print, add `--start` in an
+interactive terminal. Verify the plate is clear and the spool is correct
+before entering the job-specific phrase. Confirmation triggers a fresh
+check, encrypted upload, read-back verification and another check before
+one start request. An acknowledgement alone does not prove printing began.
+
 ## plynth filaments
 
 Lists and edits the filament library: see [Filament library](filaments.md).

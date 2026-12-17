@@ -64,3 +64,32 @@ agent reads the plates, opens one and changes the settings with
 ## Pauses for inserts
 
 For a single-plate Bambu 3MF, Plynth carries layer pauses (M601) into the generated project at their original heights in millimetres. Each height pauses the whole plate once, even with repeated parts. Other custom commands are omitted. Check the sliced preview before printing, especially after changing layer height.
+
+## Local slicing and X1 Carbon sending
+
+Use [the print commands](command-line.md#local-print-commands) to slice one
+plate with the installed Bambu Studio executable. The export may briefly
+show a Dock icon on macOS while Studio makes thumbnails. The slicer exits
+after the export. Background estimates still use the quiet G-code path.
+
+An explicit slice takes the current Plynth plate and its settings. Save
+changes in Plynth before slicing. Edits made only inside Studio are separate.
+Check the reported printer, nozzle, build surface, profiles, colours and
+pauses. Use a trusted model and trusted machine profiles. A checksum can
+verify the archive, but cannot establish mechanical fit or safe toolpaths.
+
+The optional direct sender is experimental. It targets an X1 Carbon with
+one filament from the first AMS, an SD card and local control enabled. The
+viewer and its HTTP server have no upload or start endpoint. On firmware
+requiring signed commands, direct sending stops. Choosing LAN Only and
+Developer Mode on the printer disconnects cloud services including Handy
+remote viewing and enables local control. Use a trusted private network.
+Read [Bambu's explanation](https://blog.bambulab.com/updates-and-third-party-integration-with-bambu-connect/)
+before making that choice. Plynth never changes printer settings.
+
+Only start after the operator approves that exact job, checks the selected
+spool, and confirms the correct build plate is fitted and clear. The sender
+requests bed levelling, flow and vibration calibration and layer inspection,
+with timelapse off. Stay with the printer for the first test. If a transfer
+or acknowledgement fails, inspect the printer before retrying. A verified
+upload can remain on the SD card even if the final checks prevent a start.

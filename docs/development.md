@@ -47,6 +47,9 @@ node scripts/check-photo-session.mjs
 node scripts/check-design.mjs
 node scripts/check-drawings.mjs
 node scripts/check-plates.mjs
+node scripts/check-profile-includes.mjs
+node scripts/check-print-job.mjs
+uv run --python 3.14 --with paho-mqtt==2.1.0 --with cryptography==51.0.1 python -B scripts/check-x1.py
 node scripts/check-filaments.mjs
 node scripts/check-roots.mjs
 node scripts/check-surfaces.mjs
