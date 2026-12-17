@@ -230,6 +230,13 @@ try {
   ];
   const fake = { printer_settings_id: "Printer X", print_settings_id: "Process Y", filament_settings_id: ["Filament Z"], filament_colour: ["#161616"] };
   const files = mesh.unzip(bambu.project3MF({ title: "Check", objects, settings: fake, appVersion: "02.09.02.62" }));
+  const pausePath = "Metadata/custom_gcode_per_layer.xml";
+  check(!files.has(pausePath), "5: a plain plate gained a pause");
+  const paused = bambu.project3MF({ title: "Paused", objects, settings: fake, pauses: [7.88, 3, 7.88, -1, NaN] });
+  const probe = path.join(dir, "paused.3mf"), metadata = {};
+  fs.writeFileSync(probe, paused);
+  mesh.readPrint(probe, metadata);
+  check(JSON.stringify(metadata.pauses) === "[3,7.88]", "5: plate pause heights changed on round trip");
   const ms = files.get("Metadata/model_settings.config").toString(), ps = JSON.parse(files.get("Metadata/project_settings.config").toString());
   const model = files.get("3D/3dmodel.model").toString();
   const block = (name) => (ms.match(/<object id="\d+">[\s\S]*?<\/object>/g) || []).find((o) => o.includes(`key="name" value="${name}"`)) || "";
