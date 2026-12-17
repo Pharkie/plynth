@@ -73,7 +73,7 @@ try {
     await until("offline " + name, () => page.ev('location.href===' + JSON.stringify(url) +
       ' && !!document.getElementById("loading")?.hidden').catch(() => false));
     assert((await page.ev('document.getElementById("tree").textContent')).includes(label));
-    assert(await page.ev('document.getElementById("b-share").hidden && document.getElementById("b-photos").hidden'));
+    assert(await page.ev('document.getElementById("b-share").hidden && document.getElementById("b-photos").hidden && ["b-printer","p-monitor","printerPanel"].every(id => document.getElementById(id).hidden)'));
     assert.deepEqual(await page.ev('performance.getEntriesByType("resource").filter(r=>! /^(data|blob):/.test(r.name)).map(r=>r.name)'), []);
     assert.deepEqual(page.log, []);
   }

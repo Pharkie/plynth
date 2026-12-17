@@ -93,3 +93,20 @@ requests bed levelling, flow and vibration calibration and layer inspection,
 with timelapse off. Stay with the printer for the first test. If a transfer
 or acknowledgement fails, inspect the printer before retrying. A verified
 upload can remain on the SD card even if the final checks prevent a start.
+
+## Watching a print
+
+On a Mac with a [configured X1 Carbon](command-line.md#local-print-commands),
+choose **More → Printer** or **Plates → Printer**. The panel follows the
+printer's current job even when you're viewing another model. Plynth uses
+the local slice receipt to identify the plate when it can. The panel is
+read-only and is unavailable in portable copies.
+
+The progress bar, layers and time left come from the printer. Nozzle and
+bed show current and target temperatures while heating. The outlined AMS
+slot is the one in use. Hover over a slot for more detail.
+
+For video, enable LAN Live View on the printer and put FFmpeg on the
+Mac's PATH. Click the picture for full screen. Status works independently
+of video. If either feed drops, choose **Reconnect**. Closing the panel
+or hiding the tab stops its streams. Bambu Studio can stay closed.

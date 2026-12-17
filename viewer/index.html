@@ -457,6 +457,44 @@ button.go:hover { background: color-mix(in srgb, var(--go) 85%, var(--fg)); bord
 #drawPanel .list p { margin: 6px 6px 4px; }
 /* Photos: what the person photographed with the iPhone, to show the agent; thumbnails, newest first, two across. Pinned
    under the title: how many, and Take photos; a capture running says to look at the phone */
+#printerPanel { container-type: inline-size; padding: 8px; font-variant-numeric: tabular-nums; }
+#pr-status { font-size: var(--fs-s); font-weight: 600; margin-right: 4px; }
+#pr-camera { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 44/27; overflow: hidden;
+  padding: 0; border: none; background: var(--panel-2); color: var(--muted); margin-top: 4px; }
+#pr-camera:disabled { opacity: 1; }
+#pr-camera:fullscreen { height: 100%; margin: 0; }
+#pr-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#pr-video { font-size: var(--fs-s); }
+#pr-image:not([hidden]) + #pr-video { position: absolute; display: flex; align-items: center; gap: 5px; left: 8px; top: 8px;
+  padding: 3px 7px; border-radius: var(--r-chip); color: var(--fg); background: var(--panel); }
+#pr-image:not([hidden]) + #pr-video::before { content: ""; height: 6px; width: 6px; border-radius: 50%; background: var(--accent); }
+#pr-image:not([hidden]) ~ svg { position: absolute; right: 8px; bottom: 8px; background: var(--panel); color: var(--fg); padding: 4px; border-radius: var(--r-chip); }
+#pr-image[hidden] ~ svg { display: none; }
+#pr-job { padding: 12px 5px 0; }
+#pr-job > div, #pr-ams { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#pr-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#pr-progress { display: block; width: 100%; height: 5px; appearance: none; border: 0; border-radius: var(--r-chip);
+  overflow: hidden; background: var(--line); margin: 8px 0 6px; accent-color: var(--accent); }
+#pr-progress::-webkit-progress-bar { background: var(--line); }
+#pr-progress::-webkit-progress-value { background: var(--accent); }
+#pr-job > div:last-child, #pr-temps, #pr-slots, #pr-ams { font-size: var(--fs-s); color: var(--muted); }
+#pr-temps, #pr-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+#pr-temps, #pr-ams { border-top: 1px solid var(--line); margin-top: 12px; padding: 12px 5px 0; }
+#pr-temps span { display: flex; flex-direction: column; gap: 4px; }
+#pr-temps b, #pr-ams b, .pr-reel b { font-size: var(--fs); font-weight: 600; color: var(--fg); }
+#pr-slots:not(:has(.pr-reel)) { display: block; }
+@container (max-width: 265px) {
+  #printerPanel h2 span { display: none; }
+  #pr-temps b { font-size: var(--fs-s); }
+  #pr-temps { grid-template-columns: 1.2fr 1fr 1fr; }
+}
+#pr-slots { margin-top: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-wrap: anywhere; }
+.pr-reel { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 8px 0 6px; background: var(--panel-2); border-radius: var(--r-btn); }
+.pr-reel.active { box-shadow: inset 0 0 0 2px var(--accent); }
+.pr-spool { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; margin-bottom: 3px; }
+.pr-spool::after { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); }
+#pr-retry { width: 100%; margin-top: 8px; }
+#pr-error { color: var(--warn); margin: 6px; }
 #photoPanel { padding: 8px; }
 #ph-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding-block: 4px; }
 #ph-sum { font-weight: 600; }
@@ -620,6 +658,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button id="b-undo" type="button" title="Undo (⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span>Undo</span></button>
   <button id="b-redo" type="button" title="Redo (⇧⌘Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><span>Redo</span></button>
   <button id="b-share" type="button" title="Save an interactive HTML copy of the whole model, including hidden parts" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M7 12H4v9h16v-9h-3"/></svg><span>Save portable HTML</span></button>
+  <button id="b-printer" type="button" aria-controls="printerPanel" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M9 8v3l3 2 3-2V8M7 17h10"/></svg>Printer</button>
   <button id="b-photos" type="button" title="Photos: take pictures of the real thing with your iPhone, to show your agent what to change" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>iPhone photos</span></button>
   <button id="b-set" type="button" title="Project settings: the printer and its bed, for the plates" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M18.65 9.24 19 10.32 21.48 10.50 21.48 13.50 19 13.68 18.65 14.76 18.14 15.76 19.77 17.64 17.64 19.77 15.76 18.14 14.76 18.65 13.68 19 13.50 21.48 10.50 21.48 10.32 19 9.24 18.65 8.24 18.14 6.36 19.77 4.23 17.64 5.86 15.76 5.35 14.76 5 13.68 2.52 13.50 2.52 10.50 5 10.32 5.35 9.24 5.86 8.24 4.23 6.36 6.36 4.23 8.24 5.86 9.24 5.35 10.32 5 10.50 2.52 13.50 2.52 13.68 5 14.76 5.35 15.76 5.86 17.64 4.23 19.77 6.36 18.14 8.24 18.65 9.24z"/><circle cx="12" cy="12" r="3"/></svg><span>Project settings</span></button>
   <button id="b-fil" type="button" title="Filament library: the reels you own, for every project" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="11" r="7.5"/><circle cx="10" cy="11" r="2.5"/><path d="M10 18.5h11"/></svg><span>Filament library</span></button>
@@ -633,7 +672,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <div id="tree" class="scroll" role="tree"></div>
 </section>
 <section id="platePanel" class="panel" aria-label="Plates" hidden>
-  <div class="ph"><h2 id="p-title">Plates</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="ph"><h2 id="p-title">Plates</h2><button class="sm" type="button" id="p-monitor" aria-controls="printerPanel" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M9 8v3l3 2 3-2V8M7 17h10"/></svg>Printer</button><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="p-head" class="band"><div id="p-sum"></div><div id="p-tests"></div></div><div class="list scroll"></div><div id="p-printer" class="foot"></div>
 </section>
 <section id="clashPanel" class="panel" aria-label="Clashes" hidden>
@@ -657,6 +696,29 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
 
 <div id="colR">
 <div id="cubeRoom"></div>
+<section id="printerPanel" class="panel" aria-label="Printer" hidden>
+  <div class="ph"><h2>Printer<span> · X1 Carbon</span></h2><span id="pr-status" role="status"></span><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="scroll">
+    <button id="pr-camera" type="button" disabled title="Toggle full-screen camera" aria-label="Toggle full-screen camera">
+      <img id="pr-image" alt="Live printer camera" hidden><span id="pr-video"></span>
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    </button>
+    <div id="pr-data" hidden>
+      <div id="pr-job">
+        <div><strong id="pr-name"></strong><b id="pr-percent"></b></div>
+        <progress id="pr-progress" max="100" aria-label="Print progress"></progress>
+        <div><span id="pr-layer"></span><span id="pr-time"></span></div>
+      </div>
+      <div id="pr-error" role="alert" hidden></div>
+      <div id="pr-temps" title="Current temperature and heating target">
+        <span>Nozzle<b id="pr-nozzle"></b></span><span>Bed<b id="pr-bed"></b></span><span>Chamber<b id="pr-chamber"></b></span>
+      </div>
+      <div id="pr-ams"><b>AMS</b><span>Filament slots</span></div>
+      <div id="pr-slots"></div>
+    </div>
+    <button id="pr-retry" class="sm" type="button" hidden>Reconnect</button>
+  </div>
+</section>
 <section id="helpPop" class="panel" aria-label="Mouse and keys" hidden>
   <div class="ph"><h2>Mouse and keys</h2><button class="x" type="button" aria-label="Close" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="scroll"><dl>
@@ -808,6 +870,7 @@ import * as PD from "./drawings.mjs";
 import * as IM from "./images.mjs";
 import * as CAD from "./surfaces.mjs";
 import * as Drop from "./drop.mjs";
+import { printerPanel } from "./printer.mjs";
 
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -854,6 +917,7 @@ async function chooseFolder() {
     $("b-photos").hidden = true;
   }
   $("b-share").hidden = SHOT;
+  if (!SHOT && cur.printerPanel) $("b-printer").hidden = $("p-monitor").hidden = false;
   const ver = $("ver");
   if (folders.length < 2) { modelLabel(cur.name); return; }
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model");
@@ -2156,9 +2220,11 @@ for (const tab of displayTabs) {
     displayTabs[next].focus(); displayTabs[next].click();
   };
 }
+const printerView = printerPanel($);
 function present(on) {
   closePops();
   document.documentElement.classList.toggle("presenting", on);
+  printerView.refresh();
   $("end-present").hidden = !on;
   (on ? $("end-present") : dispBtn).focus();
 }
@@ -5178,6 +5244,7 @@ const CLOSE = new Map([
   [setPanel, () => showSettings(false)],
   [filPanel, () => showFilaments(false)],
   [drawPanel, () => showDrawings(false)],
+  [$("printerPanel"), () => printerView.show(false)],
   [photoPanel, () => showPhotos(false)],
   [photoView, closePhoto],
   [sheetEl, closeSheet],

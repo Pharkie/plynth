@@ -494,6 +494,10 @@ function makeServer(folders, onPost = null, opens = null) {
     if (opens && where === "/open") return serveOpen(req, res, byName, opens.slicer);
     if (opens && (where === "/plates" || where === "/settings")) return servePlates(req, res, byName, new URL(req.url, "http://x"));
     if (opens && where === "/filaments") return serveFilaments(req, res);
+    if (opens && (where === "/printer/status" || where === "/printer/camera")) {
+      if (!fromThisPage(req, req.socket.localPort)) return sendJSON(res, 403, { error: "Local viewer only" });
+      return require("../lib/printer-panel").serve(req, res, where);
+    }
     if (opens && where === "/photos") return servePhotos(req, res, byName);
     if (req.method === "POST" && onPost) {
       const chunks = []; let n = 0;
@@ -506,7 +510,9 @@ function makeServer(folders, onPost = null, opens = null) {
     try { parts = new URL(req.url, "http://x").pathname.split("/").slice(1).map(decodeURIComponent); }
     catch { res.writeHead(400); res.end(); return; }
     if (parts.length === 1 && parts[0] === "folders.json") {
-      const data = JSON.stringify(folders.map(listing));
+      const monitor = opens && require("../lib/printer-panel").configured();
+      const entries = folders.map(f => monitor ? { ...listing(f), printerPanel: true } : listing(f));
+      const data = JSON.stringify(entries);
       res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data), "Cache-Control": "no-store" });
       res.end(req.method === "HEAD" ? undefined : data);
       return;
