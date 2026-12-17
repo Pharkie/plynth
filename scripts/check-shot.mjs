@@ -82,6 +82,8 @@ try {
   // ---------- 1: refused ----------
   for (const [args, said] of [
     [["--theme", "blue"], /--theme is light or dark/],
+    [["--cut-faces", "solid"], /--cut-faces needs --section/],
+    [["--section", "y=10", "--cut-faces", "red"], /--cut-faces is open, solid or hatched/],
     [["--flip"], /--flip keeps the other side of a section: give --section as well/],
     ...["--render", "--no-grid", "--no-axes"].map((o) => [["--drawing", "1", o], /--drawing takes only --size, --out and --theme/]),
   ]) {
@@ -137,17 +139,19 @@ try {
     }
 
     // ---------- 5: the section and its Flip ----------
-    // Section at y = 10 keeps the low end of the block (y below 10), seen from behind, straight at the cut: the cut
-    // face, hatched pink, and no tower. Flipped, it keeps the other end, seen from the front: the cut face again, and
-    // the blue tower standing behind it
-    const pink = (c) => c[0] > c[1] + 40 && c[0] > c[2] + 25, blue = (c) => c[2] > c[0] + 60 && c[2] > c[1] + 40;
+    // Open looks through to the shaded back wall. Solid fills the cut with
+    // the block's unlit glTF colour, Hatched mixes that colour with darker lines.
+    const blue = (c) => c[2] > c[0] + 60 && c[2] > c[1] + 40;
     const cut = ["--section", "y=10", "--ortho", "--style", "shaded", "--no-grid", "--no-axes"];
     const kept = shot("section", cut), flipped = shot("section-flip", [...cut, "--flip"]);
-    if (kept && flipped) {
-      const said = `pink ${count(kept, pink)} and blue ${count(kept, blue)}; flipped, pink ${count(flipped, pink)} and blue ${count(flipped, blue)}`;
-      check(count(kept, pink) > 5000 && count(flipped, pink) > 5000, `5: the cut face is not what the picture looks at, with and without --flip (${said})`);
-      check(count(kept, blue) < 50, `5: without --flip, the tower beyond the cut shows (${said})`);
-      check(count(flipped, blue) > 5000, `5: with --flip, the side above y = 10 is not kept, the tower on it (${said})`);
+    const solid = shot("solid", [...cut, "--cut-faces", "solid"]), hatched = shot("hatched", [...cut, "--cut-faces", "hatched"]);
+    if (kept && flipped && solid && hatched) {
+      const fill = ([r, g, b]) => Math.abs(r - 203) <= 1 && r === g && Math.abs(b - 218) <= 1;
+      const n = count(solid, fill), stripes = count(hatched, fill);
+      check(n > 5000 && count(kept, fill) < n / 10, "5: Open and Solid do not show the interior and the body colour respectively");
+      check(stripes > n / 4 && stripes < n * 0.95, "5: Hatched lacks the body colour or diagonal lines");
+      check(count(kept, blue) < 50, "5: without --flip, the tower beyond the cut shows");
+      check(count(flipped, blue) > 5000, "5: with --flip, the tower is missing");
     }
 
     // ---------- 6: a plate, a print test, and a print picked on its plate ----------

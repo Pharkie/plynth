@@ -94,9 +94,11 @@ as "Face: Tab5 › Glass"; Pick another, or Face again, chooses a different one.
 Section brings back the last plane you set up. Drag the arrow or type the
 offset to move the plane, and flip the side kept. The arrow is red, green or
 blue for the X, Y or Z axis, as on the view cube, and violet at any other
-angle. The plane shows as a faint sheet, like perspex pushed through the model
-and a little larger than it, so you can see where it is even where it cuts
-nothing. The cut faces are hatched.
+angle. A faint sheet shows the plane while you drag or type, then disappears.
+
+**Cut faces** starts at **Open** so you can look inside. **Solid** fills the
+cut in each body's colour. **Hatched** adds diagonal lines to that colour
+to distinguish cut material from the surfaces behind it.
 
 ### Explode
 

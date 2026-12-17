@@ -28,7 +28,6 @@
   --x: #e5484d; --y: #30a46c; --z: #3e63dd;                      /* the axes */
   --plane: #8e4ec6;                                              /* the section plane at an angle */
   --accent-mark: #3d8bff; --warn-mark: #ffc53d; --measure-mark: #ff8a1f; --changed-mark: #00a2c7;
-  --cut: #e7a3b1; --cut-line: #a24a5f;                           /* the hatched faces of a section */
   /* scene lines that follow the theme */
   --wire: #2a3038; --grid: #c3c9d0; --grid-2: #a9b1ba;
   /* type, sizes and corners */
@@ -729,6 +728,7 @@ button.sm.ic { padding: 0; width: var(--hit); justify-content: center; }
   <button class="sm" type="button" data-ax="face" aria-pressed="false" title="Click a face of the model: the plane takes its angle"><span class="chip face"></span>Face</button>
   <button id="s-flip" class="sm" type="button" title="Keep the other side">Flip</button>
   <label><span id="s-at">at</span> <input id="s-off" type="number" step="0.5"> mm</label>
+  <label>Cut faces <select id="s-cut"><option value="open">Open</option><option value="solid">Solid</option><option value="hatched">Hatched</option></select></label>
   <div id="s-face" hidden><span id="s-where"></span><button id="s-pick" class="sm" type="button" title="Click another face of the model">Pick another</button><span id="s-curved" hidden>Curved: the plane touches it where you clicked</span></div>
   <div id="s-hint" hidden>Click a face of the model · Esc cancels</div>
   </div>
@@ -1092,14 +1092,22 @@ function stencilMat(side, op) {
 const stBack = stencilMat(THREE.BackSide, THREE.IncrementWrapStencilOp), stFront = stencilMat(THREE.FrontSide, THREE.DecrementWrapStencilOp);
 const hatch = (() => {
   const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
-  g.fillStyle = css("--cut"); g.fillRect(0, 0, 32, 32); g.strokeStyle = css("--cut-line"); g.lineWidth = 2.5;
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 32, 32); g.strokeStyle = "#999999"; g.lineWidth = 2;
   g.beginPath(); for (let k = -32; k <= 64; k += 16) { g.moveTo(k, 32); g.lineTo(k + 32, 0); } g.stroke();
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
-const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: hatch, side: THREE.DoubleSide,
+// A body may have one mesh per CAD face. Count them together, then draw its
+// colour and reset the stencil before the next body, including depth failures.
+const cap = new THREE.Group(), cutPlane = new THREE.PlaneGeometry(1, 1);
+cap.visible = false; scene.add(cap);
+function addCutFace(color) {
+  const order = 1 + 2 * cap.children.length;
+  const face = new THREE.Mesh(cutPlane, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide,
   stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
   stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
-cap.renderOrder = 2; cap.visible = false; cap.onAfterRender = (r) => r.clearStencil(); scene.add(cap);
+  face.renderOrder = order + 1; face.raycast = () => {}; cap.add(face);
+  return order;
+}
 
 // ---------- load ----------
 let motion = [], floorZ = null;
@@ -1181,6 +1189,7 @@ else ready.then(async () => {
       try { CAD.bind(rec, own, g.surfaces[rec.name], model.matrixWorld); }
       catch (e) { notes.push("surfaces: " + rec.name + ": " + e.message + ". Using mesh measurements."); }
     }
+    let stencilOrder;
     own.forEach((o) => {
       if (!m) { m = finish(rec.name, o.material); if (tex) dressImage(m, tex, im.glow); }
       if (!m.transparent) o.layers.enable(1);  // ambient occlusion depth pass
@@ -1190,8 +1199,9 @@ else ready.then(async () => {
       solids.push(o);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), edgeMat);
       e.raycast = () => {}; o.add(e); o.userData.edge = e;
+      stencilOrder ??= addCutFace(m.color);
       for (const sm of [stBack, stFront]) {
-        const s = new THREE.Mesh(o.geometry, sm); s.renderOrder = 1; s.visible = false; s.raycast = () => {};
+        const s = new THREE.Mesh(o.geometry, sm); s.renderOrder = stencilOrder; s.visible = false; s.raycast = () => {};
         o.add(s); stencils.push(s);
       }
     });
@@ -1427,6 +1437,7 @@ async function shotReady() {
   let look = null, error = null;
   if (Q.has("section")) {
     const S = Q.get("section"), m = /^([xyz])=(-?\d+(?:\.\d+)?)$/i.exec(S), f = /^face:(.+?)(?:=(-?\d+(?:\.\d+)?))?$/i.exec(S);
+    sec.cut = Q.get("cut") || "open";
     sec.flip = Q.has("flip");                          // --flip: the section bar's Flip, the other side kept
     if (m) { sec.on = true; sec.axis = m[1].toLowerCase(); sec.off = +m[2]; applySection(); }
     else if (f) {
@@ -2245,7 +2256,7 @@ $("l-reset").onclick = () => { loadPreset("default"); setRender(rendering); };
 // ---------- section ----------
 // the plane is a.x = a.o + off: an axis through the origin, so off is the coordinate, or a face picked in the model,
 // whose normal a and point o are kept in world mm, so off is the distance along the normal from the face
-const sec = { on: false, axis: "y", off: 0, flip: false, n: null, p: null, curved: false, where: "" };   // where: the part the face is on
+const sec = { on: false, cut: "open", axis: "y", off: 0, flip: false, n: null, p: null, curved: false, where: "" };   // where: the part the face is on
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const AI = { x: 0, y: 1, z: 2 };
 const secBtn = $("t-section"), secbar = $("secbar"), offIn = $("s-off"), sHint = $("s-hint");
@@ -2278,6 +2289,7 @@ const axisOf = (a) => ["x", "y", "z"].find((k) => Math.abs(a.getComponent(AI[k])
 function secUI() {
   for (const b of document.querySelectorAll("[data-ax]")) b.setAttribute("aria-pressed", facePicking ? b.dataset.ax === "face" : b.dataset.ax === sec.axis);
   const face = sec.axis === "face";
+  $("s-cut").value = sec.cut;
   $("s-at").textContent = face ? "offset" : "at";
   offIn.title = face ? "How far from the face, along its normal" : "";
   sHint.hidden = !facePicking;
@@ -2291,8 +2303,14 @@ const CUT_PAST = 0.01;
 function applySection() {
   renderer.shadowMap.needsUpdate = true;
   const on = sec.on;
-  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; cap.visible = sheet.visible = on; giz.visible = on && !SHOT;
-  for (const s of stencils) s.visible = on;
+  secBtn.setAttribute("aria-pressed", on); secbar.hidden = !on; giz.visible = on && !SHOT;
+  if (!on) sheet.visible = false;
+  cap.visible = on && sec.cut !== "open";
+  for (const s of stencils) s.visible = cap.visible;
+  const map = sec.cut === "hatched" ? hatch : null;
+  for (const face of cap.children) if (face.material.map !== map) {
+    face.material.map = map; face.material.needsUpdate = true;
+  }
   if (!on && facePicking) facePick(false);
   secUI();
   if (!on) { clip.normal.set(0, 0, -1); clip.constant = 1e7; return; }
@@ -2374,7 +2392,15 @@ for (const b of document.querySelectorAll("[data-ax]")) b.onclick = () => {
 };
 $("s-pick").onclick = () => facePick(true);
 $("s-flip").onclick = () => { sec.flip = !sec.flip; applySection(); push(); };
-offIn.addEventListener("input", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); } });   // live as you type
+$("s-cut").onchange = (e) => { sec.cut = e.target.value; applySection(); push(); };
+let sheetTimer;
+function previewSheet() {
+  sheet.visible = sec.on && !SHOT;
+  clearTimeout(sheetTimer);
+  sheetTimer = setTimeout(() => { if (!drag) sheet.visible = false; }, 600);
+}
+offIn.addEventListener("blur", () => { if (!drag) sheet.visible = false; });
+offIn.addEventListener("input", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); previewSheet(); } });   // live as you type
 offIn.addEventListener("change", () => { const v = parseFloat(offIn.value); if (isFinite(v)) { sec.off = v; applySection(); push(); } });
 
 // ---------- measure: pick faces and edges, as Fusion and supergeometry do ----------
@@ -2788,7 +2814,7 @@ cv.addEventListener("pointerdown", (e) => {
     setRay(e);
     if (ray.intersectObject(giz, true).length) {
       const p0 = giz.position.clone(); drag = { p0, t0: axisParam(p0), off0: sec.off };
-      cv.setPointerCapture(e.pointerId); down = null;
+      sheet.visible = true; cv.setPointerCapture(e.pointerId); down = null;
     }
   }
   pose.cand = null;                            // a part a joint moves: a drag poses it, a click still picks it
@@ -2821,11 +2847,11 @@ cv.addEventListener("pointermove", (e) => {
   }
   cv.style.cursor = onGiz || at ? "grab" : "";   // a part a joint moves can be dragged
 });
-cv.addEventListener("pointercancel", () => { if (pose.drag) endPoseDrag(); pose.cand = null; });
+cv.addEventListener("pointercancel", () => { if (drag) { drag = null; sheet.visible = false; push(); } if (pose.drag) endPoseDrag(); pose.cand = null; });
 cv.addEventListener("pointerup", (e) => {
   if (pose.drag) { endPoseDrag(); down = null; return; }
   pose.cand = null;
-  if (drag) { drag = null; push(); return; }
+  if (drag) { drag = null; sheet.visible = false; push(); return; }
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
   if (facePicking) { faceClick(e); return; }
   if (measuring()) { measureClick(e); return; }

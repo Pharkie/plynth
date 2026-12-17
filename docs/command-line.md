@@ -151,7 +151,9 @@ in `assembly.glb` or its label. `--ortho` draws without perspective.
 and `y=` and `z=` work the same way. `--section face:knob` cuts at that
 part's largest flat face, keeping the part, and `face:knob=-2` cuts 2 mm
 into it. `--flip` keeps the other side, as the section bar's Flip does. With
-a section and no `--view`, the picture looks straight at the cut. `--hide`
+a section and no `--view`, the picture looks straight at the cut.
+Cut faces are open by default. Use `--cut-faces solid` to fill them with each
+body's colour or `--cut-faces hatched` to add diagonal lines. `--hide`
 hides parts or groups, and `--show` brings back ones viewer.json hides. Both
 take the name of one of viewer.json's `kinds` as well, such as
 `--hide "Test prints"`, and `--show "Test prints"` brings back a kind that

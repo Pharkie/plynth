@@ -58,7 +58,6 @@ These are drawn on the model, so they are the same in both themes.
 | `--measure-mark` | `#ff8a1f` | What Measure picked, and the spot a pick marks for Copy reference |
 | `--warn-mark` | `#ffc53d` | Parts that clash, and the deepest point of an isolated pair |
 | `--changed-mark` | `#00a2c7` | The parts the last build changed, for five seconds |
-| `--cut`, `--cut-line` | `#e7a3b1`, `#a24a5f` | The hatched faces of a section |
 
 The script reads these with `css("--token")`. A colour literal in the script
 is allowed only where no meaning is carried: materials, textures and lights,

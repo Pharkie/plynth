@@ -148,6 +148,7 @@ writes a PNG, so an agent can look at what it built:
                              the part; face:NAME=-2 cuts 2 mm into it, along its normal.
                              With --section and no --view, the picture looks straight
                              at the cut
+    --cut-faces STYLE        with --section: open (default), solid or hatched
     --flip                   with --section, keep the other side, as the section bar's Flip
     --plate NAME             one of the print plates on its bed, by its name or number
                              ("2", or "test 1" for a print test), as open takes it; or a
@@ -602,7 +603,7 @@ const hasFfmpeg = () => ran(spawnSync("ffmpeg", ["-version"], { stdio: "ignore" 
 const readPreset = async name => (await import("../viewer/studio.mjs")).presetName(name);
 
 async function shot(args) {
-  const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, folder: null,
+  const o = { view: null, size: "1600x1000", out: null, explode: null, isolate: null, ortho: false, section: null, cut: null, folder: null,
     hide: [], show: [], style: null, spread: null, levels: null, motion: null, at: null, frames: null, mp4: false, plate: null, drawing: null, pose: [],
     flip: false, render: false, grid: true, axes: true, theme: "light" };
   const folder = await readArgs(args, "shot", o, (k, v, val) => {
@@ -612,6 +613,7 @@ async function shot(args) {
     else if (k === "--explode") o.explode = v ?? "";
     else if (k === "--ortho") o.ortho = true;
     else if (k === "--section") o.section = val();
+    else if (k === "--cut-faces") o.cut = val();
     else if (k === "--style") o.style = val();
     else if (k === "--spread") o.spread = val();
     else if (k === "--levels") o.levels = val();
@@ -644,6 +646,8 @@ async function shot(args) {
   if (o.explode !== null && !/^\d*$/.test(o.explode)) fail("shot: --explode=N takes a number of levels");
   if (o.style !== null && !STYLES.includes(o.style)) fail(`shot: --style is one of ${STYLES.join(", ")}`);
   if (!["light", "dark"].includes(o.theme)) fail("shot: --theme is light or dark");
+  if (o.cut !== null && !["open", "solid", "hatched"].includes(o.cut)) fail("shot: --cut-faces is open, solid or hatched");
+  if (o.cut !== null && o.section === null) fail("shot: --cut-faces needs --section");
   if (o.flip && o.section === null) fail("shot: --flip keeps the other side of a section: give --section as well");
   if (o.spread !== null && !(/^\d+(\.\d+)?$/.test(o.spread) && +o.spread <= 3)) fail("shot: --spread is how far, from 0 to 3 as on Explode's slider, such as 1.5");
   if (o.levels !== null && !/^([1-9]\d*|all)$/i.test(o.levels)) fail("shot: --levels is a number of tree levels, or all");
@@ -678,6 +682,7 @@ async function shot(args) {
   const q = { shot: "", size: `${m[1]}x${m[2]}`, theme: o.theme };
   if (o.view) q.view = o.view;
   if (o.section !== null) q.section = o.section;
+  if (o.cut) q.cut = o.cut;
   if (exploding) q.explode = o.levels ?? (o.explode || "1");
   if (o.spread !== null) q.spread = o.spread;
   if (o.isolate) q.isolate = o.isolate;
