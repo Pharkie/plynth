@@ -60,3 +60,7 @@ The build says what each part prints in, and which plate it goes on, in
 `plynth.json`. Both are in [File formats](file-formats.md#viewerjson). The
 agent reads the plates, opens one and changes the settings with
 [`plynth plates`, `open` and `settings`](command-line.md#plynth-plates-open-and-settings).
+
+## Pauses for inserts
+
+For a single-plate Bambu 3MF, Plynth carries layer pauses (M601) into the generated project at their original heights in millimetres. Each height pauses the whole plate once, even with repeated parts. Other custom commands are omitted. Check the sliced preview before printing, especially after changing layer height.
