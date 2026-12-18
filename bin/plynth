@@ -23,6 +23,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} share FOLDER --out FILE.html [--preset NAME]   # write an interactive offline copy
     ${CMD} shot FOLDER [options]      # draw the model to a PNG, with nobody watching
     ${CMD} clashes FOLDER [--json] [--motions] [--pose M=V]   # list the parts that overlap, and where the motions make more
+    ${CMD} inspect-bed [--home]      # stationary camera or one supervised native home
     ${CMD} status                    # read X1 firmware and status over LAN
     ${CMD} send FILE.gcode.3mf --slot A1 [--start]  # preflight only unless interactively confirmed
     ${CMD} slice FOLDER PLATE [--out FILE.gcode.3mf]  # local export, never sends
@@ -1060,6 +1061,7 @@ async function main() {
   if (args[0] === "share") return shareCli(args.slice(1));
   if (args[0] === "shot") return shot(args.slice(1));
   if (args[0] === "clashes") return clashes(args.slice(1));
+  if (args[0] === "inspect-bed") return require("../lib/print-job").printer(args.slice(1), true);
   if (args[0] === "status" || args[0] === "send") {
     if (args.includes("--help")) return console.log(HELP);
     if (args[0] === "status" && args.length !== 1) fail("status takes no arguments");

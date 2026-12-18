@@ -50,6 +50,7 @@ node scripts/check-plates.mjs
 node scripts/check-profile-includes.mjs
 node scripts/check-print-job.mjs
 python3.14 -B scripts/check-inspection.py
+python3.14 -B scripts/check-still.py
 uv run --python 3.14 --with paho-mqtt==2.1.0 --with cryptography==51.0.1 python -B scripts/check-x1.py
 node scripts/check-printer-panel.mjs
 python3.14 -B scripts/check-monitor.py

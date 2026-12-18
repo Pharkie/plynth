@@ -94,6 +94,28 @@ with timelapse off. Stay with the printer for the first test. If a transfer
 or acknowledgement fails, inspect the printer before retrying. A verified
 upload can remain on the SD card even if the final checks prevent a start.
 
+## Supervised camera inspection
+
+Use `plynth inspect-bed` for a quick stationary view. An operator or agent
+must inspect the image. The command does not recognise objects on its own.
+Check for previous prints, loose debris, purge lines and thin strips along
+the front edge. Ignore known flat marks. Stop if anything is in the way.
+Physically verify areas hidden by the head, shadows or the camera crop.
+
+Only when a reference cycle is needed, use `plynth inspect-bed --home`
+on an idle X1 Carbon with firmware 01.12.01.00 and local control.
+Review the stationary image first. Verify in person that the entire plate
+is empty and seated, travel is clear and nobody else is operating the machine.
+Stay beside it with hands outside. Press Return to cancel if uncertain.
+Typing `HOME CLEAR` authorises one native homing cycle moving the head
+and bed. Plynth rechecks state, requests the cycle once, checks the reply
+and axis transitions and captures another image. Review that image too.
+If unconfirmed, inspect the machine in person before doing anything else.
+
+Homing can lower the bed. The axis flags cannot measure Z travel or
+guarantee a view of the front edge. This command cannot upload or print.
+Sending never invokes homing as an inspection step.
+
 ## Watching a print
 
 On a Mac with a [configured X1 Carbon](command-line.md#local-print-commands),

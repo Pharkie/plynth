@@ -16,6 +16,9 @@ import time
 import paho.mqtt.client as mqtt
 from cryptography import x509
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import x1_preflight as bed
+
 STUDIO = Path.home() / "Library/Application Support/BambuStudio"
 TARGET = Path.home() / ".config/plynth/x1.json"
 
@@ -158,7 +161,7 @@ def summary(version, report):
 
 def check(status, report, job, slot):
     require(not status["authorization_required"], "Printer requires signed commands. Direct LAN sending is unavailable.")
-    require(status["state"] in ("IDLE", "FINISH") and report.get("print_error") == 0, "Printer busy or reporting an error")
+    bed.idle(report)
     require(report.get("sdcard") is True, "No confirmed printer SD card")
     require(job["printer"].startswith("Bambu Lab X1 Carbon ") and float(status["nozzle"]) == job["nozzle"], "Wrong printer or nozzle")
     require(len(job["material"]) == 1 and 0 <= slot < 4, "Choose one material and AMS slot A1 to A4")
@@ -179,12 +182,29 @@ def confirm(job, slot, colour):
         require(answer.readline().strip() == phrase, "Cancelled before upload")
 
 
+def progress(link, filename):
+    name = filename.removesuffix(".gcode.3mf")
+    try:
+        _, report = link.snapshot()
+        require(report.get("subtask_name") == name and report.get("gcode_state") in ("PREPARE", "RUNNING")
+                and report.get("print_error") == 0 and not report.get("hms"), "Job not confirmed")
+    except Exception:
+        print("Start acknowledged but live job unconfirmed. Check the printer before any retry.")
+        return
+    print(f"{name} {report['gcode_state']} {report.get('mc_percent', '?')}% "
+          f"remaining {report.get('mc_remaining_time', '?')} min. Follow in More → Printer.")
+
+
 def run(link, target, request, data):
-    link.wait(lambda e: e.get("ready"))
-    version, report = link.snapshot()
+    camera = bool(request and (request.get("inspect") or request.get("start")))
+    version, report, image = bed.initial(link, camera)
     status = summary(version, report)
     print(json.dumps(status), flush=True)
     if not request:
+        return
+    if request.get("inspect"):
+        if request.get("home") is True:
+            bed.home_once(link, version, report, image)
         return
     job, slot = request["job"], request["slot"]
     require(hashlib.sha256(data).hexdigest() == job["sha256"], "Job changed since review")
@@ -193,18 +213,23 @@ def run(link, target, request, data):
     if request.get("start") is not True:
         print("Preflight only. Nothing sent.")
         return
+    bed.review(image)
     confirm(job, slot, colour)
     # A prompt may have been open for minutes. Recheck before uploading.
     v, current = link.snapshot()
-    require(v == version and check(summary(v, current), current, job, slot) == colour,
+    require(v == version and current["gcode_state"] == report["gcode_state"]
+            and check(summary(v, current), current, job, slot) == colour,
             "Printer or filament changed during confirmation")
+    bed.fresh(image)
     filename = "plynth-" + job["sha256"][:12] + "-" + secrets.token_hex(4) + ".gcode.3mf"
     upload(target, filename, data)
     new_version, fresh = link.snapshot()
     new_colour = check(summary(new_version, fresh), fresh, job, slot)
-    require(new_version == version and new_colour == colour, "Printer or filament changed during upload")
+    require(new_version == version and new_colour == colour and fresh["gcode_state"] == report["gcode_state"],
+            "Printer or filament changed during upload")
+    bed.fresh(image)
     link.start(filename, slot, job["gcode_md5"])
-    print("Printer acknowledged the start request. Check live status for progress.")
+    progress(link, filename)
 
 
 def main():

@@ -272,6 +272,7 @@ The settings it changes are `plynth.json`'s, in
 ```sh
 plynth slice ./out "Panel" --out ./panel.gcode.3mf
 plynth status
+plynth inspect-bed
 plynth send ./panel.gcode.3mf --slot A1
 ```
 
@@ -283,7 +284,7 @@ time, weight and pause layers. A local receipt in the Plynth cache binds the
 sender to those exact bytes. Slice again if the receipt is missing or the
 model, settings or file have changed.
 
-`status` and `send` optionally use macOS, uv, Python 3.14 and the installed
+`status`, `inspect-bed` and `send` optionally use macOS, uv, Python 3.14 and the installed
 Bambu Studio networking plugin. uv fetches the Python dependencies on first
 use. Configure the local printer in `~/.config/plynth/x1.json` with string
 fields `host` (private IPv4 address) and `serial` (X1 Carbon serial).
@@ -293,13 +294,24 @@ against its serial. If the login changes, refresh it in Studio.
 There is no cloud fallback.
 
 `status` reads firmware, print state, nozzle and the authorization flag.
+
+`inspect-bed` saves a private temporary JPEG from a new LAN Live View
+connection while reading printer status. Open the printed path to review
+it. Requires FFmpeg. No movement by default. See the
+[supervised home procedure](printing.md#supervised-camera-inspection)
+before using the separate `--home` option.
+
 `send` alone checks the saved slice, printer, SD card and AMS slot A1–A4
 without uploading. Read [the limitations and safety checks](printing.md#local-slicing-and-x1-carbon-sending).
 Only with explicit operator approval for this print, add `--start` in an
-interactive terminal. Verify the plate is clear and the spool is correct
+interactive terminal. Review the new stationary JPEG and physically verify
+any blind spots before typing `CHECKED`. The review expires two minutes
+from capture start and the file must remain unchanged through upload.
+Verify the plate is clear and the spool is correct
 before entering the job-specific phrase. Confirmation triggers a fresh
 check, encrypted upload, read-back verification and another check before
-one start request. An acknowledgement alone does not prove printing began.
+one start request. Plynth checks the live job name and state after
+acknowledgement. If unconfirmed, check the printer before retrying.
 
 ## plynth filaments
 
