@@ -5,7 +5,9 @@ commanded position. Its revision changes on unrelated printer, spool or job
 changes, including changes during a capture. No default motion implementation.
 """
 from dataclasses import dataclass
+from hashlib import sha256
 from math import isfinite
+from secrets import token_hex
 from time import monotonic
 
 
@@ -27,6 +29,31 @@ class Frame:
 
 
 @dataclass(frozen=True)
+class ReviewRequest:
+    """One offline review challenge for a specific displayed frame."""
+    token: str
+    digest: str
+    captured: float
+    issued: float
+    areas: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Finding:
+    area: str
+    status: str
+
+
+@dataclass(frozen=True)
+class ReviewEvidence:
+    token: str
+    digest: str
+    captured: float
+    reviewed: float
+    findings: tuple[Finding, ...]
+
+
+@dataclass(frozen=True)
 class Limits:
     low: float
     inspection: float
@@ -40,7 +67,55 @@ def require(condition, reason):
 
 
 def measured(value):
-    return type(value) in (int, float) and isfinite(value)
+    return type(value) is int or (type(value) is float and isfinite(value))
+
+
+class OfflineReview:
+    """Use as adapter.review after adapter.show has displayed the offline frame.
+
+    ask receives the frame, review request and one area. A reviewer must
+    explicitly choose clear, obstructed or uncertain for each area.
+    """
+    def __init__(self, ask, clock=monotonic):
+        self.ask = ask
+        self.clock = clock
+
+    def __call__(self, frame, request):
+        digest = sha256(frame.image).hexdigest()
+        require(digest == request.digest and frame.captured == request.captured,
+                "Displayed frame does not match review request.")
+        findings = []
+        for area in request.areas:
+            require(request.issued <= self.clock() <= frame.captured + 20, "Review expired.")
+            answer = self.ask(frame, request, area)
+            require(type(answer) is str and answer in ("clear", "obstructed", "uncertain"),
+                    f"Missing or invalid finding for {area}.")
+            findings.append(Finding(area, answer))
+        result = ReviewEvidence(request.token, digest, frame.captured, self.clock(), tuple(findings))
+        validate_review(request, result, self.clock())
+        return result
+
+
+def validate_review(request, evidence, now):
+    """Fail closed on incomplete, unbound or expired explicit findings."""
+    require(type(evidence) is ReviewEvidence, "Missing explicit review evidence.")
+    require(type(evidence.token) is str and evidence.token == request.token
+            and type(evidence.digest) is str and evidence.digest == request.digest
+            and measured(evidence.captured) and evidence.captured == request.captured,
+            "Review refers to a different frame or request.")
+    require(measured(evidence.reviewed) and measured(now)
+            and request.captured <= request.issued <= evidence.reviewed <= now
+            and now - request.captured <= 20, "Review expired or timestamp invalid.")
+    require(type(evidence.findings) is tuple, "Malformed review findings.")
+    findings = {}
+    for finding in evidence.findings:
+        require(type(finding) is Finding and type(finding.area) is str
+                and finding.area in request.areas and finding.area not in findings
+                and type(finding.status) is str and finding.status in ("clear", "obstructed", "uncertain"),
+                "Invalid or duplicate review finding.")
+        findings[finding.area] = finding.status
+    for area in request.areas:
+        require(findings.get(area) == "clear", f"Obstructed or uncertain view of {area}.")
 
 
 def inspect_plate(adapter, limits, clock=monotonic):
@@ -68,12 +143,14 @@ def inspect_plate(adapter, limits, clock=monotonic):
         require(previous is None or (frame.captured > previous.captured and frame.image != previous.image),
                 "Repeated camera image.")
         adapter.show(frame)
-        findings = adapter.review(frame, areas)
+        issued = clock()
+        require(measured(issued) and 0 <= issued - frame.captured <= 20,
+                "Review expired.")
+        request = ReviewRequest(token_hex(16), sha256(frame.image).hexdigest(),
+                                frame.captured, issued, areas)
+        evidence = adapter.review(frame, request)
         unchanged(expected)
-        require(0 <= clock() - frame.captured <= 20, "Review expired.")
-        for area in areas:
-            require(isinstance(findings, dict) and findings.get(area) == "clear",
-                    f"Obstructed or uncertain view of {area}.")
+        validate_review(request, evidence, clock())
         return frame
 
     check(initial)
