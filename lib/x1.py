@@ -161,6 +161,10 @@ def summary(version, report):
 
 def check(status, report, job, slot):
     require(not status["authorization_required"], "Printer requires signed commands. Direct LAN sending is unavailable.")
+    return check_job(status, report, job, slot)
+
+
+def check_job(status, report, job, slot):
     bed.idle(report)
     require(report.get("sdcard") is True, "No confirmed printer SD card")
     require(job["printer"].startswith("Bambu Lab X1 Carbon ") and float(status["nozzle"]) == job["nozzle"], "Wrong printer or nozzle")
@@ -195,8 +199,17 @@ def progress(link, filename):
           f"remaining {report.get('mc_remaining_time', '?')} min. Follow in More → Printer.")
 
 
+def plugin_preflight(request):
+    if not request or "plugin" not in request:
+        return False
+    require(request["plugin"] is True and set(request) == {"plugin", "job", "slot"},
+            "Plugin preflight is strictly read-only; start, home and inspect are unavailable.")
+    return True
+
+
 def run(link, target, request, data):
-    camera = bool(request and (request.get("inspect") or request.get("start")))
+    plugin = plugin_preflight(request)
+    camera = bool(request and (plugin or request.get("inspect") or request.get("start")))
     version, report, image = bed.initial(link, camera)
     status = summary(version, report)
     print(json.dumps(status), flush=True)
@@ -208,8 +221,13 @@ def run(link, target, request, data):
         return
     job, slot = request["job"], request["slot"]
     require(hashlib.sha256(data).hexdigest() == job["sha256"], "Job changed since review")
-    colour = check(status, report, job, slot)
+    colour = check_job(status, report, job, slot) if plugin else check(status, report, job, slot)
     print(f"AMS A{slot+1} reports {job['material'][0]} {colour}", flush=True)
+    if plugin:
+        bed.fresh(image)
+        print("Plugin authorization and submission remain untested. Stationary camera only; "
+              "no print clearance granted. Nothing sent.", flush=True)
+        return
     if request.get("start") is not True:
         print("Preflight only. Nothing sent.")
         return
@@ -235,6 +253,7 @@ def run(link, target, request, data):
 def main():
     # The Node CLI supplies the reviewed bytes and intent over a private pipe.
     request = json.loads(sys.stdin.buffer.readline())
+    plugin_preflight(request)
     data = sys.stdin.buffer.read() if request else None
     target = connection()
     link = Reports(*target)

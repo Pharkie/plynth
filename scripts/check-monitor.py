@@ -54,6 +54,19 @@ class Telemetry(unittest.TestCase):
             ]},
         }
 
+    def test_occupied_spool_without_estimate(self):
+        ams = self.report["ams"]
+        ams["tray_exist_bits"] = "f"
+        ams["ams"][0]["tray"] = [
+            {"id": "0", "remain": "0", "tag_uid": "00000000", "tray_weight": "0"},
+            {"id": "1", "remain": 0, "tag_uid": "00000001"},
+            {"id": "2", "remain": 0, "tray_weight": "1000"},
+            {"id": "3", "remain": 32},
+        ]
+        slots = telemetry(self.report)["slots"]
+        self.assertFalse(any(slot["empty"] for slot in slots))
+        self.assertEqual([slot["remaining"] for slot in slots], [None, 0, 0, 32])
+
     def test_allowlisted_status(self):
         status = telemetry(self.report)
         self.assertEqual(status, {

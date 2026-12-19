@@ -113,6 +113,56 @@ class Safety(unittest.TestCase):
         self.confirm.assert_not_called()
         self.link.start.assert_not_called()
 
+    def plugin_preflight(self, **extra):
+        x1.run(self.link, None, {"plugin": True, "job": self.job, "slot": 0, **extra}, self.data)
+
+    def assert_read_only(self):
+        self.review.assert_not_called()
+        self.confirm.assert_not_called()
+        self.upload.assert_not_called()
+        self.link.start.assert_not_called()
+        self.link.request.assert_not_called()
+
+    def test_plugin_preflight_signed_firmware(self):
+        self.report["fun"] = "20011A30F9CFF"
+        with redirect_stdout(io.StringIO()) as log:
+            self.plugin_preflight()
+        self.frame.assert_called_once_with()
+        self.assertIn("Stationary, no movement requested. Review path", log.getvalue())
+        self.assertIn("AMS A1 reports PETG 123456FF", log.getvalue())
+        self.assertIn("Plugin authorization and submission remain untested", log.getvalue())
+        self.assertIn("no print clearance granted", log.getvalue())
+        self.assert_read_only()
+        for start in (False, True):
+            with self.assertRaisesRegex(ValueError, "requires signed commands"):
+                self.send(start)
+        self.assert_read_only()
+
+    def test_plugin_preflight_rejects_mixed_intent(self):
+        for change in [dict(start=True), dict(start=False), dict(inspect=True), dict(home=True), dict(plugin=False),
+                       dict(plugin="true"), dict(other=True)]:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "strictly read-only"):
+                self.plugin_preflight(**change)
+        self.frame.assert_not_called()
+        self.link.snapshot.assert_not_called()
+        self.assert_read_only()
+
+    def test_plugin_preflight_common_checks(self):
+        self.report["fun"] = "20011A30F9CFF"
+        for change in [dict(gcode_state="PAUSE"), dict(print_error=10), dict(hms=[1]), dict(sdcard=False),
+                       dict(nozzle_diameter="0.6"), dict(ams=dict(tray_exist_bits="0"))]:
+            self.link.snapshot.return_value = ("01.12.01.00", self.report | change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.plugin_preflight()
+        self.link.snapshot.return_value = ("01.12.01.00", self.report)
+        for key, value in [("material", ["PLA"]), ("printer", "other"), ("sha256", "changed")]:
+            with self.subTest(key=key), patch.dict(self.job, {key: value}), self.assertRaises(ValueError):
+                self.plugin_preflight()
+        self.fresh.side_effect = ValueError("Stale frame")
+        with self.assertRaisesRegex(ValueError, "Stale frame"):
+            self.plugin_preflight()
+        self.assert_read_only()
+
     def test_rejections(self):
         for change in [dict(fun="20011A30F9CFF"), dict(gcode_state="RUNNING"), dict(sdcard=False),
                        dict(print_error=123), dict(nozzle_diameter="0.6"), dict(ams=dict(tray_exist_bits="0"))]:

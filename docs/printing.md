@@ -87,6 +87,13 @@ remote viewing and enables local control. Use a trusted private network.
 Read [Bambu's explanation](https://blog.bambulab.com/updates-and-third-party-integration-with-bambu-connect/)
 before making that choice. Plynth never changes printer settings.
 
+For a separate local submission through Bambu's networking plugin, use
+`plynth preflight ./panel.gcode.3mf --slot A2 --plugin` for read-only
+checks. Review the stationary image and physically check hidden areas.
+The command leaves printer settings unchanged and never submits anything.
+The plugin must separately authorize the same file and slot. Keep file
+delivery local and never retry an uncertain submission through the cloud.
+
 Only start after the operator approves that exact job, checks the selected
 spool, and confirms the correct build plate is fitted and clear. The sender
 requests bed levelling, flow and vibration calibration and layer inspection,

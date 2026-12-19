@@ -101,11 +101,15 @@ def slots(ams):
                 colour = "#" + colour[:6].upper()
             else:
                 colour = None
+            remaining = None if empty else percentage(tray.get("remain"))
+            # Occupied generic spools can report a placeholder zero without an estimate.
+            if remaining == 0 and not number(tray.get("tray_weight")) and not (label(tray.get("tag_uid")) or "").strip("0"):
+                remaining = None
             result.append({
                 "id": f"{'ABCD'[unit]}{index + 1}",
                 "material": None if empty else material,
                 "colour": None if empty else colour,
-                "remaining": None if empty else percentage(tray.get("remain")),
+                "remaining": remaining,
                 "active": not empty and active == position,
                 "empty": empty,
             })

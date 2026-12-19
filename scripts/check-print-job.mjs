@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import mesh from "../lib/mesh.js";
 import print from "../lib/print-job.js";
 
@@ -35,4 +39,44 @@ assert.throws(() => print.inspect(job({ metadata: info.replace("false","true") }
 assert.throws(() => print.inspect(job({ settings: { ...config, machine_start_gcode: "wrong" } }), job()), /machine_start/);
 const denied = spawnSync(process.execPath, ["bin/plynth", "send", "sample.gcode.3mf", "--slot", "A1", "--start"], { encoding: "utf8" });
 assert.match(denied.stderr, /interactive confirmation/);
+for (const flags of [[], ["--start"], ["--plugin", "--start"], ["--plugin", "--home"], ["--inspect"]]) {
+  const rejected = spawnSync(process.execPath, ["bin/plynth", "preflight", "sample.gcode.3mf", "--slot", "A2", ...flags], { encoding: "utf8" });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /preflight FILE/);
+}
+
+// Intercept the Python launcher, even on a system with an actual printer configured.
+const childProcess = createRequire(import.meta.url)("node:child_process");
+const realSpawn = childProcess.spawnSync;
+const previousCache = process.env.XDG_CACHE_HOME;
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-preflight-"));
+try {
+  process.env.XDG_CACHE_HOME = scratch;
+  const bytes = job(), data = print.inspect(bytes);
+  const file = path.join(scratch, "fixture.gcode.3mf");
+  const receipt = path.join(scratch, "plynth", "jobs", data.sha256 + ".json");
+  fs.writeFileSync(file, bytes);
+  fs.mkdirSync(path.dirname(receipt), { recursive: true });
+  const launched = [];
+  childProcess.spawnSync = (command, args, options) => {
+    launched.push({ command, args, input: options.input });
+    return { status: 0 };
+  };
+  const args = [file, "--slot", "A2", "--plugin"];
+  assert.throws(() => print.printer(args, false, true), /Unknown or modified job/);
+  fs.writeFileSync(receipt, JSON.stringify({ plate: "Fixture", sha256: "wrong" }));
+  assert.throws(() => print.printer(args, false, true), /job record does not match/);
+  assert.equal(launched.length, 0);
+  fs.writeFileSync(receipt, JSON.stringify({ plate: "Fixture", sha256: data.sha256 }));
+  print.printer(args, false, true);
+  assert.equal(launched.length, 1);
+  const input = launched[0].input, split = input.indexOf(10);
+  assert.deepEqual(JSON.parse(input.subarray(0, split)), { job: data, slot: 1, plugin: true });
+  assert.deepEqual(input.subarray(split + 1), bytes);
+} finally {
+  childProcess.spawnSync = realSpawn;
+  if (previousCache === undefined) delete process.env.XDG_CACHE_HOME;
+  else process.env.XDG_CACHE_HOME = previousCache;
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
 console.log("check-print-job: ok");

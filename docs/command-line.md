@@ -284,7 +284,7 @@ time, weight and pause layers. A local receipt in the Plynth cache binds the
 sender to those exact bytes. Slice again if the receipt is missing or the
 model, settings or file have changed.
 
-`status`, `inspect-bed` and `send` optionally use macOS, uv, Python 3.14 and the installed
+`status`, `inspect-bed`, `preflight` and `send` optionally use macOS, uv, Python 3.14 and the installed
 Bambu Studio networking plugin. uv fetches the Python dependencies on first
 use. Configure the local printer in `~/.config/plynth/x1.json` with string
 fields `host` (private IPv4 address) and `serial` (X1 Carbon serial).
@@ -300,6 +300,12 @@ connection while reading printer status. Open the printed path to review
 it. Requires FFmpeg. No movement by default. See the
 [supervised home procedure](printing.md#supervised-camera-inspection)
 before using the separate `--home` option.
+
+`plynth preflight ./panel.gcode.3mf --slot A2 --plugin` checks the saved
+slice, idle state, faults, nozzle, SD card and AMS slot and saves a fresh
+stationary JPEG for review. Use this before a separate vendor plugin test
+on printers requiring signed commands. It cannot move the printer, upload
+or start a job. It does not test plugin authorization or certify clearance.
 
 `send` alone checks the saved slice, printer, SD card and AMS slot A1–A4
 without uploading. Read [the limitations and safety checks](printing.md#local-slicing-and-x1-carbon-sending).
