@@ -118,6 +118,19 @@ agent's chat. Never call it a browser viewer. Generate logos and the favicon
 with brand/logo.py. Releases go on GitHub. Publish to npm only at a major
 release.
 
+## Printing on Bambi
+
+Default to local `plynth slice` and macOS Bambu Connect for printing.
+Confirm the job may go via the cloud. Follow the shared preflight rules
+with `~/.local/bin/bambi-preflight FILE.gcode.3mf --slot A2 --plugin`
+using the intended slot. Show the image, report movement and blind spots,
+and confirm clearance. Use `plynth print FILE.gcode.3mf --slot A2` for
+the handoff. Review its fresh frame too. If already imported, refresh
+preflight without importing again. Adam verifies the printer, job, plate
+and AMS mapping and presses Send once. Match the live job before reporting
+progress. Never automate clicks or retry an uncertain send. Use direct
+LAN sending only when explicitly requested.
+
 ## Opening Bambu Studio
 
 When asked to open a print project, verify the intended Bambu project

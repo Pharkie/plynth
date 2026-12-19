@@ -104,6 +104,11 @@ whether you have that filament in stock. When the plate looks right, the
 green **Open in Bambu Studio** opens it there with its parts in place and its
 printer, process, filament and support settings already set.
 
+For an X1 Carbon on macOS, you can keep Studio’s window closed. Use
+[`plynth slice` and `plynth print`](docs/command-line.md#local-print-commands)
+to slice locally, check the printer and open the job in Bambu Connect.
+You review the plate and confirm **Send** there. Connect may use the cloud.
+
 [From the model to what you print](docs/printing.md) has the whole of it.
 
 ## Why Plynth

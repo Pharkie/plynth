@@ -26,6 +26,7 @@ const HELP = `Serve the viewer page and one or more model folders on localhost, 
     ${CMD} inspect-bed [--home]      # stationary camera or one supervised native home
     ${CMD} status                    # read X1 firmware and status over LAN
     ${CMD} preflight FILE.gcode.3mf --slot A1 --plugin  # read-only job, printer and stationary camera checks
+    ${CMD} print FILE.gcode.3mf --slot A1  # macOS Bambu Connect import, manual Send may use the cloud
     ${CMD} send FILE.gcode.3mf --slot A1 [--start]  # preflight only unless interactively confirmed
     ${CMD} slice FOLDER PLATE [--out FILE.gcode.3mf]  # local export, never sends
     ${CMD} plates FOLDER [--json]     # the print plates, each with its time and filament
@@ -1063,6 +1064,10 @@ async function main() {
   if (args[0] === "shot") return shot(args.slice(1));
   if (args[0] === "clashes") return clashes(args.slice(1));
   if (args[0] === "inspect-bed") return require("../lib/print-job").printer(args.slice(1), true);
+  if (args[0] === "print") {
+    if (args.includes("--help")) return console.log(HELP);
+    return require("../lib/print-job").connect(args.slice(1));
+  }
   if (args[0] === "preflight") {
     if (args.includes("--help")) return console.log(HELP);
     return require("../lib/print-job").printer(args.slice(1), false, true);

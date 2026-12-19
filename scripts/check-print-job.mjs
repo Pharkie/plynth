@@ -44,23 +44,35 @@ for (const flags of [[], ["--start"], ["--plugin", "--start"], ["--plugin", "--h
   assert.equal(rejected.status, 1);
   assert.match(rejected.stderr, /preflight FILE/);
 }
+for (const args of [[], ["sample.gcode.3mf", "--slot", "A5"], ["sample.3mf", "--slot", "A2"], ["sample.gcode.3mf", "--slot", "A2", "--start"]]) {
+  const rejected = spawnSync(process.execPath, ["bin/plynth", "print", ...args], { encoding: "utf8" });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /print FILE/);
+}
 
 // Intercept the Python launcher, even on a system with an actual printer configured.
 const childProcess = createRequire(import.meta.url)("node:child_process");
 const realSpawn = childProcess.spawnSync;
+const realPlatform = Object.getOwnPropertyDescriptor(process, "platform");
 const previousCache = process.env.XDG_CACHE_HOME;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-preflight-"));
 try {
   process.env.XDG_CACHE_HOME = scratch;
   const bytes = job(), data = print.inspect(bytes);
-  const file = path.join(scratch, "fixture.gcode.3mf");
+  const file = path.join(scratch, "fixture & # 測試.gcode.3mf");
   const receipt = path.join(scratch, "plynth", "jobs", data.sha256 + ".json");
   fs.writeFileSync(file, bytes);
   fs.mkdirSync(path.dirname(receipt), { recursive: true });
   const launched = [];
+  let preflightStatus = 0, openStatus = 0, changeDuringPreflight = false;
   childProcess.spawnSync = (command, args, options) => {
     launched.push({ command, args, input: options.input });
-    return { status: 0 };
+    if (command === "uv") {
+      if (changeDuringPreflight) fs.writeFileSync(file, Buffer.from("changed"));
+      return { status: preflightStatus };
+    }
+    assert.equal(command, "/usr/bin/open");
+    return { status: openStatus };
   };
   const args = [file, "--slot", "A2", "--plugin"];
   assert.throws(() => print.printer(args, false, true), /Unknown or modified job/);
@@ -73,8 +85,43 @@ try {
   const input = launched[0].input, split = input.indexOf(10);
   assert.deepEqual(JSON.parse(input.subarray(0, split)), { job: data, slot: 1, plugin: true });
   assert.deepEqual(input.subarray(split + 1), bytes);
+
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  const connectArgs = [path.relative(process.cwd(), file), "--slot", "A2"];
+  launched.length = 0;
+  fs.unlinkSync(receipt);
+  assert.throws(() => print.connect(connectArgs), /Unknown or modified job/);
+  fs.writeFileSync(receipt, JSON.stringify({ plate: "Fixture", sha256: "wrong" }));
+  assert.throws(() => print.connect(connectArgs), /job record does not match/);
+  assert.equal(launched.length, 0);
+  fs.writeFileSync(receipt, JSON.stringify({ plate: "Fixture", sha256: data.sha256 }));
+  preflightStatus = 1;
+  assert.throws(() => print.connect(connectArgs), /preflight failed/);
+  assert.deepEqual(launched.map(l => l.command), ["uv"]);
+  launched.length = 0;
+  preflightStatus = 0;
+  changeDuringPreflight = true;
+  assert.throws(() => print.connect(connectArgs), /Job changed since preflight/);
+  assert.deepEqual(launched.map(l => l.command), ["uv"]);
+  fs.writeFileSync(file, bytes);
+  launched.length = 0;
+  changeDuringPreflight = false;
+  print.connect(connectArgs);
+  assert.deepEqual(launched.map(l => l.command), ["uv", "/usr/bin/open"]);
+  assert.deepEqual(launched[0].input, input);
+  assert.deepEqual(launched[1].args, ["-b", "com.bambulab.bambu-connect",
+    `bambu-connect://import-file?path=${encodeURIComponent(file)}&name=${encodeURIComponent(path.basename(file))}&version=1.0.0`]);
+  launched.length = 0;
+  openStatus = 1;
+  assert.throws(() => print.connect(connectArgs), /handoff failed/);
+  assert.deepEqual(launched.map(l => l.command), ["uv", "/usr/bin/open"]);
+  launched.length = 0;
+  Object.defineProperty(process, "platform", { value: "linux" });
+  assert.throws(() => print.connect(connectArgs), /macOS only/);
+  assert.equal(launched.length, 0);
 } finally {
   childProcess.spawnSync = realSpawn;
+  Object.defineProperty(process, "platform", realPlatform);
   if (previousCache === undefined) delete process.env.XDG_CACHE_HOME;
   else process.env.XDG_CACHE_HOME = previousCache;
   fs.rmSync(scratch, { recursive: true, force: true });

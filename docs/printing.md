@@ -78,6 +78,27 @@ Check the reported printer, nozzle, build surface, profiles, colours and
 pauses. Use a trusted model and trusted machine profiles. A checksum can
 verify the archive, but cannot establish mechanical fit or safe toolpaths.
 
+### Standard macOS workflow
+
+Keep the X1 Carbon in normal cloud mode for Bambu Handy. Install Bambu
+Connect and sign in to see your bound printer. Treat the sliced file as a
+potential cloud upload. If it must stay local, stop before using Connect.
+
+1. Run `plynth print ./panel.gcode.3mf --slot A2` with the intended AMS
+   slot. Plynth checks the local slice receipt, printer state, nozzle,
+   SD card and material, captures a stationary camera image and asks
+   Connect to import the checked file. Leave the file unchanged.
+2. Inspect the image at the printed path. Physically check blind spots,
+   particularly the front edge. Stop for obstructions, errors or doubt.
+   Repeat preflight if anything changes or the view is stale.
+3. In Connect, verify the printer, job, fitted plate and spool mapping.
+   The import does not select the AMS slot for you. Once the operator
+   approves this print and confirms clearance, they press **Send** once.
+4. Check the job name and state in **More → Printer** or Handy. If the
+   result is uncertain, inspect the printer before attempting another send.
+
+### Optional direct LAN sending
+
 The optional direct sender is experimental. It targets an X1 Carbon with
 one filament from the first AMS, an SD card and local control enabled. The
 viewer and its HTTP server have no upload or start endpoint. On firmware
@@ -86,13 +107,6 @@ Developer Mode on the printer disconnects cloud services including Handy
 remote viewing and enables local control. Use a trusted private network.
 Read [Bambu's explanation](https://blog.bambulab.com/updates-and-third-party-integration-with-bambu-connect/)
 before making that choice. Plynth never changes printer settings.
-
-For a separate local submission through Bambu's networking plugin, use
-`plynth preflight ./panel.gcode.3mf --slot A2 --plugin` for read-only
-checks. Review the stationary image and physically check hidden areas.
-The command leaves printer settings unchanged and never submits anything.
-The plugin must separately authorize the same file and slot. Keep file
-delivery local and never retry an uncertain submission through the cloud.
 
 Only start after the operator approves that exact job, checks the selected
 spool, and confirms the correct build plate is fitted and clear. The sender

@@ -271,9 +271,8 @@ The settings it changes are `plynth.json`'s, in
 
 ```sh
 plynth slice ./out "Panel" --out ./panel.gcode.3mf
+plynth print ./panel.gcode.3mf --slot A2
 plynth status
-plynth inspect-bed
-plynth send ./panel.gcode.3mf --slot A1
 ```
 
 `slice` accepts one Plynth plate name or number. It builds a fresh project
@@ -284,14 +283,21 @@ time, weight and pause layers. A local receipt in the Plynth cache binds the
 sender to those exact bytes. Slice again if the receipt is missing or the
 model, settings or file have changed.
 
-`status`, `inspect-bed`, `preflight` and `send` optionally use macOS, uv, Python 3.14 and the installed
+`print` is the standard macOS handoff to the installed Bambu Connect app.
+It runs the read-only preflight described below, rechecks the file and
+asks Connect to import it. It cannot start a print. Review the JPEG and
+[confirm the job in Connect](printing.md#local-slicing-and-x1-carbon-sending).
+The slot is checked locally. You still select it in Connect. Assume the
+file may travel via Bambu’s cloud.
+
+`print`, `status`, `inspect-bed`, `preflight` and `send` use macOS, uv, Python 3.14 and the installed
 Bambu Studio networking plugin. uv fetches the Python dependencies on first
 use. Configure the local printer in `~/.config/plynth/x1.json` with string
 fields `host` (private IPv4 address) and `serial` (X1 Carbon serial).
 Keep this file private. Never put credentials in it. Plynth reads the
 printer's saved Studio LAN login in memory and verifies the certificate
 against its serial. If the login changes, refresh it in Studio.
-There is no cloud fallback.
+Plynth’s printer checks run over the LAN.
 
 `status` reads firmware, print state, nozzle and the authorization flag.
 
@@ -303,11 +309,12 @@ before using the separate `--home` option.
 
 `plynth preflight ./panel.gcode.3mf --slot A2 --plugin` checks the saved
 slice, idle state, faults, nozzle, SD card and AMS slot and saves a fresh
-stationary JPEG for review. Use this before a separate vendor plugin test
-on printers requiring signed commands. It cannot move the printer, upload
+stationary JPEG for review. Use this to refresh checks with Connect already
+open. It cannot move the printer, upload
 or start a job. It does not test plugin authorization or certify clearance.
 
-`send` alone checks the saved slice, printer, SD card and AMS slot A1–A4
+The separate direct LAN command `plynth send ./panel.gcode.3mf --slot A1`
+checks the saved slice, printer, SD card and AMS slot A1–A4
 without uploading. Read [the limitations and safety checks](printing.md#local-slicing-and-x1-carbon-sending).
 Only with explicit operator approval for this print, add `--start` in an
 interactive terminal. Review the new stationary JPEG and physically verify
