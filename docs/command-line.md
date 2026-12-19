@@ -285,7 +285,10 @@ model, settings or file have changed.
 
 `print` is the standard macOS handoff to the installed Bambu Connect app.
 It runs the read-only preflight described below, rechecks the file and
-asks Connect to import it. It cannot start a print. Review the JPEG and
+waits for Connect to finish launching before requesting one import.
+macOS acknowledges the request only. If the correct preview does not appear,
+stop and check Connect before doing anything else. There is no automatic
+retry. The command cannot start a print. Review the JPEG and
 [confirm the job in Connect](printing.md#local-slicing-and-x1-carbon-sending).
 The slot is checked locally. You still select it in Connect. Assume the
 file may travel via Bambu’s cloud.

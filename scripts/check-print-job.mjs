@@ -64,12 +64,18 @@ try {
   fs.writeFileSync(file, bytes);
   fs.mkdirSync(path.dirname(receipt), { recursive: true });
   const launched = [];
+  let states = [], mutateOnReady = false;
   let preflightStatus = 0, openStatus = 0, changeDuringPreflight = false;
   childProcess.spawnSync = (command, args, options) => {
     launched.push({ command, args, input: options.input });
     if (command === "uv") {
       if (changeDuringPreflight) fs.writeFileSync(file, Buffer.from("changed"));
       return { status: preflightStatus };
+    }
+    if (command === "/usr/bin/osascript") {
+      const state = states.shift();
+      if (mutateOnReady && state === "ready") fs.writeFileSync(file, "changed");
+      return { status: state ? 0 : 1, stdout: state };
     }
     assert.equal(command, "/usr/bin/open");
     return { status: openStatus };
@@ -106,15 +112,41 @@ try {
   fs.writeFileSync(file, bytes);
   launched.length = 0;
   changeDuringPreflight = false;
+  const probe = "/usr/bin/osascript", open = "/usr/bin/open";
+  states = ["starting", "timeout"];
+  assert.throws(() => print.connect(connectArgs), /did not finish/);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open, probe]);
+  assert.deepEqual(launched[2].args, ["-b", "com.bambulab.bambu-connect"]);
+  launched.length = 0;
+  states = ["starting", "ready"];
+  mutateOnReady = true;
+  assert.throws(() => print.connect(connectArgs), /changed during startup/);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open, probe]);
+  fs.writeFileSync(file, bytes);
+  mutateOnReady = false;
+  launched.length = 0;
+  states = ["starting", "ready"];
   print.connect(connectArgs);
-  assert.deepEqual(launched.map(l => l.command), ["uv", "/usr/bin/open"]);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open, probe, open]);
+  assert.deepEqual(launched[2].args, ["-b", "com.bambulab.bambu-connect"]);
+  const coldImport = launched[4].args;
+  launched.length = 0;
+  states = ["ready"];
+  print.connect(connectArgs);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open]);
+  assert.deepEqual(launched[2].args, coldImport);
   assert.deepEqual(launched[0].input, input);
-  assert.deepEqual(launched[1].args, ["-b", "com.bambulab.bambu-connect",
+  assert.deepEqual(launched[2].args, ["-b", "com.bambulab.bambu-connect",
     `bambu-connect://import-file?path=${encodeURIComponent(file)}&name=${encodeURIComponent(path.basename(file))}&version=1.0.0`]);
   launched.length = 0;
   openStatus = 1;
+  states = ["ready"];
   assert.throws(() => print.connect(connectArgs), /handoff failed/);
-  assert.deepEqual(launched.map(l => l.command), ["uv", "/usr/bin/open"]);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open]);
+  launched.length = 0;
+  states = ["starting"];
+  assert.throws(() => print.connect(connectArgs), /launch failed/);
+  assert.deepEqual(launched.map(l => l.command), ["uv", probe, open]);
   launched.length = 0;
   Object.defineProperty(process, "platform", { value: "linux" });
   assert.throws(() => print.connect(connectArgs), /macOS only/);
