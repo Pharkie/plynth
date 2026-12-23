@@ -296,7 +296,7 @@ folder that another user owns, such as `/tmp`.
 | `printer`, `process` | Bambu Studio's names for them, as in its menus. The printer gives the bed's size and the corner it keeps for calibration |
 | `bed`, `exclude` | The bed's size in mm, and its no-go areas, when no Bambu Studio printer gives them |
 | `plate_type` | The build plate Bambu Studio slices for |
-| `filaments` | The Bambu Studio filament profile for each material; without one, a generic one |
+| `filaments` | Name a Bambu Studio profile for each material or leave it blank for automatic selection. If a named profile is missing, Plynth reports its name and skips the affected plate. |
 | `spacing` | The gap between parts on a plate, in mm |
 | `filament_slots` | How many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more. Without it, 4 for an X1 Carbon, X1 or X1E, which come with an AMS, and 1 for any other printer |
 | `slicer` | As viewer.json's |
