@@ -264,6 +264,10 @@ npx plynth open ./out "Panel"
 npx plynth settings ./out printer="Bambu Lab X1 Carbon 0.4 nozzle"
 ```
 
+`plynth plates` exits 1 when a plate could not be made, and says why. A project
+that names a printer and a process gets no plate without them: with Bambu Studio
+not installed, or without one of its profiles, nothing is written for that plate.
+
 The settings it changes are `plynth.json`'s, in
 [File formats](file-formats.md#plynthjson).
 
