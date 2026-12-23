@@ -136,7 +136,7 @@ export async function open(dir, { size = [1400, 900], query = "", scale = 1, the
   const server = spawn(process.execPath, [path.join(root, "bin", "plynth"), "--no-open", dir], { env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
   let said = ""; server.stdout.on("data", (c) => { said += c; }); server.stderr.on("data", (c) => { said += c; });
   await until("plynth serving", () => said.includes(`:${port}/`) || (server.exitCode !== null && Promise.reject(new Error("plynth stopped: " + said.trim()))));
-  const chrome = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
+  const chrome = spawn(browser, ["--headless=new", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
     "--disable-extensions", "--mute-audio", "--hide-scrollbars", "--force-device-scale-factor=1", `--window-size=${size[0]},${size[1]}`, "about:blank"], { stdio: "ignore" });
   const stop = () => { try { chrome.kill(); } catch {} try { server.kill(); } catch {} setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }, 500); };
   try {

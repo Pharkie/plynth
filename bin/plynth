@@ -575,7 +575,7 @@ function drive({ folder, query, size, timeout, onPost }) {
       const [w, h] = size.split("x");
       const url = `http://127.0.0.1:${server.address().port}/?${new URLSearchParams({ f: "model", ...query })}`;
       profile = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-shot-"));
-      child = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+      child = spawn(browser, ["--headless=new", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
         "--disable-extensions", "--mute-audio", "--hide-scrollbars", "--force-device-scale-factor=1",
         `--window-size=${w},${h}`, url], { stdio: ["ignore", "ignore", "pipe"] });
       let err = "";

@@ -62,7 +62,7 @@ BOUNDS = """(() => [...document.querySelectorAll('.logo, .line, .desc, .cta')].m
 
 def chrome():
     prof = tempfile.mkdtemp(prefix="plynth-card-")
-    proc = subprocess.Popen([CHROME, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={prof}", "--no-first-run",
+    proc = subprocess.Popen([CHROME, "--headless=new", "--use-mock-keychain", "--password-store=basic", "--remote-debugging-port=0", f"--user-data-dir={prof}", "--no-first-run",
                              "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars", "--force-color-profile=srgb",
                              f"--window-size={W},{H}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t0 = time.time()

@@ -107,7 +107,7 @@ class Page:
 
     def __init__(self, chrome, size):
         self.profile = tempfile.mkdtemp(prefix="plynth-hero-")
-        self.proc = subprocess.Popen([chrome, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.profile}",
+        self.proc = subprocess.Popen([chrome, "--headless=new", "--use-mock-keychain", "--password-store=basic", "--remote-debugging-port=0", f"--user-data-dir={self.profile}",
                                       "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
                                       "--hide-scrollbars", "--force-color-profile=srgb", f"--window-size={size[0]},{size[1]}",
                                       "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
