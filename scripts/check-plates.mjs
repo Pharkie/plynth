@@ -21,11 +21,15 @@
 //      change by hand when its filaments never share a layer; a plate the project fills with two filaments is not
 //      said so; or a plate that would fit beside one before it does not say why it is a plate of its own;
 //   8. the plates are not numbered 1 to N as listed, and the print tests 1 to M, or "2", "plate 2" and "test 1" do
-//      not find those plates.
+//      not find those plates;
+//   9. a project outside the home folder does not find the plynth.json above it, takes one from a parent someone
+//      else owns, or, naming a printer and process that cannot be applied, gets a plate all the same from plynth
+//      plates, which then exits 0.
 // Plain Node, no dependencies.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import * as P from "../viewer/plates.mjs";
@@ -33,6 +37,7 @@ import * as P from "../viewer/plates.mjs";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const mesh = require(path.join(root, "lib", "mesh.js")), bambu = require(path.join(root, "lib", "bambu.js"));
+const project = require(path.join(root, "lib", "project.js"));
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
 
@@ -273,6 +278,45 @@ try {
     }
   }
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+
+// ---------- 9: the project's settings, outside the home folder ----------
+const away = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-check-"));
+try {
+  check(path.relative(os.homedir(), away).startsWith(".."), `9: the temporary folder ${away} is inside the home folder, so this checks nothing`);
+  const out = path.join(away, "enclosure", "out"), settingsPath = path.join(away, "enclosure", "plynth.json");
+  fs.mkdirSync(out, { recursive: true });
+  const tri = box(20, 20, 5);
+  let stl = "solid b\n";
+  for (let i = 0; i < tri.length; i += 9) stl += `facet normal 0 0 0\nouter loop\n${[0, 3, 6].map((k) => `vertex ${tri[i + k]} ${tri[i + k + 1]} ${tri[i + k + 2]}\n`).join("")}endloop\nendfacet\n`;
+  fs.writeFileSync(path.join(out, "cube.stl"), stl + "endsolid b\n");
+  fs.writeFileSync(path.join(out, "viewer.json"), JSON.stringify({ prints: [{ name: "cube", file: "cube.stl", filament: { material: "PLA", colour: "white" } }] }));
+  const write = (o) => fs.writeFileSync(settingsPath, JSON.stringify(o));
+  write({ spacing: 5 });
+  check(project.settingsFile(out) === settingsPath, `9: the plynth.json above a folder outside home is not found: ${project.settingsFile(out)}`);
+  if (process.getuid) {                             // as though someone else owned the folders
+    const real = process.getuid;
+    process.getuid = () => real() + 1;
+    try { check(project.settingsFile(out) === path.join(out, "plynth.json"), "9: a plynth.json in a parent folder someone else owns is used"); }
+    finally { process.getuid = real; }
+  }
+  const run = (env) => spawnSync(process.execPath, [path.join(root, "bin", "plynth"), "plates", out, "--no-slice"], { encoding: "utf8", env: { ...process.env, ...env } });
+  const absent = { PLYNTH_BAMBU: path.join(away, "no-bambu") };
+  const made = () => fs.existsSync(path.join(out, "plates")) && fs.readdirSync(path.join(out, "plates")).some((f) => f.endsWith(".3mf"));
+  let r = run(absent);
+  check(r.status === 0 && made(), `9: a project that names no printer: exit ${r.status}, ${made() ? "a" : "no"} plate\n${r.stdout}${r.stderr}`);
+  const refused = (why, env, settings, said) => {
+    fs.rmSync(path.join(out, "plates"), { recursive: true, force: true });
+    write(settings);
+    r = run(env);
+    check(r.status === 1 && !made() && said.test(r.stdout), `9: ${why}: exit ${r.status}, ${made() ? "a" : "no"} plate\n${r.stdout}${r.stderr}`);
+  };
+  const named = { printer: "Bambu Lab X1 Carbon 0.4 nozzle", process: "0.20mm Standard @BBL X1C" };
+  refused("Bambu Studio absent", absent, named, /cannot be applied: Bambu Studio is not installed/);
+  if (bambu.locate()) {
+    refused("a printer Bambu Studio has not got", {}, { ...named, printer: "No Such Printer" }, /no printer called "No Such Printer"/);
+    refused("a process Bambu Studio has not got", {}, { ...named, process: "No Such Process" }, /no process profile called "No Such Process"/);
+  }
+} finally { fs.rmSync(away, { recursive: true, force: true }); }
 
 if (fails.length) { console.error("check-plates: " + fails.length + " failed\n  " + fails.join("\n  ")); process.exit(1); }
 console.log(`check-plates: ok (the plans, the 3MF read back${bambu.locate() ? ", and sliced by Bambu Studio" : ""})`);
