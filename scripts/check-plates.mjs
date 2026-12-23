@@ -311,10 +311,10 @@ try {
     check(r.status === 1 && !made() && said.test(r.stdout), `9: ${why}: exit ${r.status}, ${made() ? "a" : "no"} plate\n${r.stdout}${r.stderr}`);
   };
   const named = { printer: "Bambu Lab X1 Carbon 0.4 nozzle", process: "0.20mm Standard @BBL X1C" };
-  refused("Bambu Studio absent", absent, named, /cannot be applied: Bambu Studio is not installed/);
+  refused("Bambu Studio absent", absent, named, /^! .*cannot be applied: Bambu Studio is not installed/m);
   if (bambu.locate()) {
-    refused("a printer Bambu Studio has not got", {}, { ...named, printer: "No Such Printer" }, /no printer called "No Such Printer"/);
-    refused("a process Bambu Studio has not got", {}, { ...named, process: "No Such Process" }, /no process profile called "No Such Process"/);
+    refused("a printer Bambu Studio has not got", {}, { ...named, printer: "No Such Printer" }, /^! .*cannot be applied: Bambu Studio has no printer called "No Such Printer"/m);
+    refused("a process Bambu Studio has not got", {}, { ...named, process: "No Such Process" }, /^! .*no process profile called "No Such Process"/m);
   }
 } finally { fs.rmSync(away, { recursive: true, force: true }); }
 
