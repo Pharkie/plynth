@@ -294,13 +294,28 @@ folder that another user owns, such as `/tmp`.
 | Key | What it does |
 |---|---|
 | `printer`, `process` | Bambu Studio's names for them, as in its menus. The printer gives the bed's size and the corner it keeps for calibration |
-| `bed`, `exclude` | The bed's size in mm, and its no-go areas, when no Bambu Studio printer gives them |
+| `bed`, `exclude` | The bed's size in mm, and its no-go areas. Each wins over what the printer gives. An X1 Carbon, X1 or X1E also keeps the front 13 mm of its bed clear, for the lines it draws there before a print: see below |
 | `plate_type` | The build plate Bambu Studio slices for |
 | `filaments` | Name a Bambu Studio profile for each material or leave it blank for automatic selection. If a named profile is missing, Plynth reports its name and skips the affected plate. |
 | `spacing` | The gap between parts on a plate, in mm |
 | `filament_slots` | How many filaments the printer holds at once: 1 with no filament changer, 4 with one AMS, more with more. Without it, 4 for an X1 Carbon, X1 or X1E, which come with an AMS, and 1 for any other printer |
 | `slicer` | As viewer.json's |
 | `plates` | Plates, as in viewer.json, which win over the build's: where a plate's parts were moved by hand |
+
+Plynth keeps parts apart on a plate, and behind the start lines, counting
+their brims:
+
+- A part with a brim round its outside (`brim_type` `outer_only`,
+  `outer_and_inner` or `brim_ears`) takes `brim_width` more all round, plus
+  `brim_object_gap`. Where the part and the process give none, 5 mm and 0.1 mm.
+- `no_brim`, `inner_only` and a part on a raft take no more.
+- An automatic brim (`auto_brim`, Bambu Studio's default) has no width until
+  Bambu Studio slices, so Plynth estimates it by the same arithmetic: none
+  for a squat part, up to 18 mm for a tall thin one. To fix a part's width,
+  set its `brim_type` and `brim_width`.
+
+A part you place yourself stays where you put it. If it or its brim is too
+close to another, off the bed or in a no-go area, its plate says so.
 
 With Bambu Studio installed, Plynth asks its command line, which opens no
 window, for the settings and for each plate's time and filament, and keeps

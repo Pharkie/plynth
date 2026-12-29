@@ -117,7 +117,34 @@ export function footprintOf(pos) {
   }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = (v) => Math.round(v * 1000) / 1000;
   return { w: r(x1 - x0), d: r(y1 - y0), h: r(z1 - z0), cx: r(cx), cy: r(cy), z0: r(z0),
-    hull: hull2d(xy).map(([x, y]) => [r(x - cx), r(y - cy)]) };
+    hull: hull2d(xy).map(([x, y]) => [r(x - cx), r(y - cy)]), base: firstLayer(pos, z0 + 0.1) };
+}
+// what stands on the bed: the section at z of triangle corners, its box's sides {x, y} and its second moments of area
+// about its own centre {ix, iy} (ix about the x axis). Outlines run anticlockwise and holes clockwise, so holes take
+// themselves off. null when pos is not triangles or nothing is there
+function firstLayer(pos, z) {
+  if (pos.length % 9) return null;
+  let a = 0, sx = 0, sy = 0, ix = 0, iy = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 9) {
+    const cut = [];
+    for (let k = 0; k < 3; k++) {
+      const p = i + 3 * k, q = i + 3 * ((k + 1) % 3), d0 = pos[p + 2] - z, d1 = pos[q + 2] - z;
+      if (d0 > 0 !== d1 > 0) { const t = d0 / (d0 - d1); cut.push([pos[p] + t * (pos[q] - pos[p]), pos[p + 1] + t * (pos[q + 1] - pos[p + 1])]); }
+    }
+    if (cut.length !== 2) continue;
+    // the way along the cut that keeps the solid on its left: up crossed with the triangle's outward normal
+    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
+    const vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
+    let [[ax, ay], [bx, by]] = cut;
+    if ((bx - ax) * -ny + (by - ay) * nx < 0) [ax, ay, bx, by] = [bx, by, ax, ay];
+    const c = ax * by - bx * ay;
+    a += c / 2; sx += (ax + bx) * c / 6; sy += (ay + by) * c / 6;
+    ix += (ay * ay + ay * by + by * by) * c / 12; iy += (ax * ax + ax * bx + bx * bx) * c / 12;
+    x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); y0 = Math.min(y0, ay, by); y1 = Math.max(y1, ay, by);
+  }
+  if (!(a > 1e-6)) return null;
+  return { x: x1 - x0, y: y1 - y0, ix: ix - (sy * sy) / a, iy: iy - (sx * sx) / a };
 }
 // its size from above turned rot degrees about its centre
 export function turnedSize(fp, rot) {
@@ -128,6 +155,40 @@ export function turnedSize(fp, rot) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [x, y] of fp.hull) { const u = x * c - y * s, v = x * s + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
   return [x1 - x0, y1 - y0];
+}
+
+// ---------- brims ----------
+// A brim is part of what a part takes on the bed, so its width is added all round when packing and checking.
+// A brim the settings ask for is brim_width wide. An automatic brim (Bambu Studio's default) has no width in the
+// settings: Bambu Studio works it out when it slices. It is estimated here by the same arithmetic, from the part's
+// height and first layer (Bambu Studio's Brim.cpp, configBrimWidthByVolumeGroups): none on a squat part, up to 18 mm
+// on a tall thin one. The estimate takes 300 mm/s as the fastest print speed (an X1's standard process), so a slower
+// process gets a little more room than it needs rather than less
+export const BRIM_WIDTH = 5, BRIM_GAP = 0.1;    // Bambu Studio's own process defaults
+const AUTO_SPEED = 300;
+export function autoBrim(fp, materials = "") {
+  const b = fp.base;
+  if (!b) return 0;
+  const adhesion = /\b(PETG|PCTG)\b/i.test(materials) ? 2 : /\bTPU\b/i.test(materials) ? 0.5 : 1;
+  const tall = (Math.max((fp.h / b.ix) * b.y, (fp.h / b.iy) * b.x) * fp.h) / 1920, long = 1.5 * Math.hypot(b.x, b.y);
+  const w = adhesion * Math.min(tall * AUTO_SPEED, 18, long);
+  return w < 5 && w < long ? 0 : Math.min(w, 18, Math.max(b.x, b.y));
+}
+// how far a part's brim reaches outside its outline, with the gap between them: 0 for none, or for one inside only
+export function brimOf(fp, settings = {}, materials = "") {
+  const type = settings.brim_type || "auto_brim";
+  if (+settings.raft_layers > 0 || type === "no_brim" || type === "inner_only") return 0;
+  const set = (v, otherwise) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : otherwise);
+  const w = type === "auto_brim" ? autoBrim(fp, materials) : set(settings.brim_width, BRIM_WIDTH);
+  return w > 0 ? Math.round((w + set(settings.brim_object_gap, BRIM_GAP)) * 1000) / 1000 : 0;
+}
+// a footprint with its brim: the outline pushed out by it, the centre where it was
+export function withBrim(f, brim) {
+  if (!brim) return f;
+  const r = brim / Math.cos(Math.PI / 16), ring = [];
+  const hull = f.hull?.length >= 3 ? f.hull : [[-f.w / 2, -f.d / 2], [f.w / 2, -f.d / 2], [f.w / 2, f.d / 2], [-f.w / 2, f.d / 2]];
+  for (const [x, y] of hull) for (let i = 0; i < 16; i++) { const a = ((i + 0.5) * Math.PI) / 8; ring.push(x + r * Math.cos(a), y + r * Math.sin(a)); }
+  return { ...f, w: f.w + 2 * brim, d: f.d + 2 * brim, hull: hull2d(ring) };
 }
 
 // ---------- packing rectangles onto a bed: MaxRects, best short side fit, turned 90 degrees when that fits better ----------
@@ -300,7 +361,7 @@ function lowest(x, y, top, obstacles, shape, spacing) {
 
 // Keep the rectangular plan as a candidate. Try a bounded search along
 // the outlines, including runs with matching prints placed as aligned pairs.
-function packPrints(items, newBin, bed, exclude, spacing, fixed, quick = false) {
+function packPrints(items, newBin, bed, exclude, spacing, fixed, front, quick = false) {
   const max = quick ? 1 : Infinity;
   let best = packAll(items, newBin, max, quick);
   // Bound interactive planning time on large batches. Warnings always use the full hulls.
@@ -360,8 +421,8 @@ function packPrints(items, newBin, bed, exclude, spacing, fixed, quick = false) 
           const obs = bins[i] || keep;
           for (const turned of [false, true]) {
             const w = turned ? b.d : b.w, d = turned ? b.w : b.d, support = turned ? b.turned : b.support;
-            const left = EDGE + allowance + (w - spacing) / 2, bottom = EDGE + allowance + (d - spacing) / 2;
-            const span = bed[0] - 2 * left, top = bed[1] - bottom;
+            const left = EDGE + allowance + (w - spacing) / 2, bottom = front + allowance + (d - spacing) / 2;
+            const span = bed[0] - 2 * left, top = bed[1] - EDGE - allowance - (d - spacing) / 2;
             if (span < -1e-8 || bottom > top + 1e-8) continue;
             const steps = quick ? 32 : 96;
             for (let j = 0; j <= steps; j++) {
@@ -394,10 +455,11 @@ function packPrints(items, newBin, bed, exclude, spacing, fixed, quick = false) 
 
 // ---------- the plan ----------
 // prints: viewer.json's list. declared: plates from plynth.json, then viewer.json (the first of a name wins).
-// settings: plynth.json's {bed, exclude, spacing, slots}. footprint(name): the print's footprint as laid, or null if
+// settings: plynth.json's {bed, exclude, spacing, slots}, with front, the mm at the front of the bed the printer draws
+// on itself, and brim, the process's own brim settings, for parts that set none. footprint(name): the print's footprint as laid, or null if
 // its file cannot be read, with its bodies' heights ({z0, z1} each, from its bottom) where they are known.
 // modelColour(name): the part's colour in the model as #rrggbb, or null. Returns
-// { plates, unplaced, bed, exclude, spacing, slots }
+// { plates, unplaced, bed, exclude, spacing, slots }, exclude taking in the front strip
 export function planPlates({ prints = [], declared = [], settings = {}, footprint, modelColour = () => null }) {
   const bed = Array.isArray(settings.bed) && settings.bed.length === 2 && settings.bed.every((v) => +v > 0) ? settings.bed.map(Number) : DEFAULT_BED;
   const spacing = Number.isFinite(+settings.spacing) && +settings.spacing >= 0 ? +settings.spacing : SPACING;
@@ -405,6 +467,9 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   // the bed's no-go areas, such as a Bambu printer's flow calibration corner: [[x0, y0], [x1, y1]] each
   const exclude = (Array.isArray(settings.exclude) ? settings.exclude : []).filter((r) => Array.isArray(r) && r.length === 2)
     .map(([[a, b], [c, d]]) => ({ x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), d: Math.abs(d - b) }));
+  // the printer's start lines: parts are packed behind them, and a part placed on them is said to be in a no-go area
+  const front = Math.max(EDGE, +settings.front || 0);
+  const noGo = front > EDGE ? [...exclude, { x: 0, y: 0, w: bed[0], d: front }] : exclude;
   const all = prints.filter((p) => p && typeof p.name === "string").map(normalPrint);
   // a one-filament print with no colour of its own: the model's, unless a declared plate gives it one (below)
   const modelled = (p) => (p.filaments.length === 1 ? [withModelColour(p.filaments[0], modelColour(p.name))] : p.filaments);
@@ -414,17 +479,21 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   const fp = (n) => { if (!fpOf.has(n)) fpOf.set(n, footprint ? footprint(n) : null); return fpOf.get(n); };
   // each part takes its own box plus half the spacing all round; the bed loses EDGE, the half-spacing given back
   const h = spacing / 2;
-  const area = { x: EDGE - h, y: EDGE - h, w: bed[0] - 2 * EDGE + spacing, d: bed[1] - 2 * EDGE + spacing };
+  const area = { x: EDGE - h, y: front - h, w: bed[0] - 2 * EDGE + spacing, d: bed[1] - EDGE - front + spacing };
   const keepOut = exclude.map((r) => ({ x: r.x - h, y: r.y - h, w: r.w + spacing, d: r.d + spacing }));
   const fits = (f) => { const a = area.w - spacing, b = area.d - spacing; return (f.w <= a + 1e-9 && f.d <= b + 1e-9) || (f.d <= a + 1e-9 && f.w <= b + 1e-9); };
 
+  const grown = (p) => withBrim(fp(p.name), p.brim);
+  // a print's brim on a plate: its own settings over the plate's, over the process's
+  const brim = (p, plateSettings) => brimOf(fp(p.name), { ...(settings.brim || {}), ...(plateSettings || {}), ...p.settings },
+    (p.onPlate && p.filaments.length === 1 && !p.filaments[0].material ? p.onPlate : p.filaments).map((f) => f.material || f.label).join(" "));
   const item = (p) => {
-    const f = fp(p.name);
+    const f = grown(p);
     return { key: p.name, w: f.w + spacing, d: f.d + spacing, fp: f };
   };
   const pack = (parts, fixed = [], first = null, quick = false) => packPrints(parts.map(item),
     i => !i && first ? first.clone() : new Bin(area, keepOut), bed, exclude, spacing,
-    fixed.map(p => ({ x: p.x, y: p.y, support: supports(fp(p.name), p.rot) })), quick);
+    fixed.map(p => ({ x: p.x, y: p.y, support: supports(grown(p), p.rot) })), front, quick);
 
   function newPlate(name, how, extra = {}) {
     const pl = { name, how, test: false, parts: [], filaments: [], settings: {}, warnings: [], note: null, ...extra };
@@ -444,12 +513,17 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     }
     if (!inherits) filaments = modelled({ ...p, filaments });
     pl.parts.push({ name: p.name, label: printName(p), file: p.file, x: round(x), y: round(y), rot, w: round(w), d: round(d),
-      cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, filaments, sliceAs, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
+      cx: f.cx, cy: f.cy, z0: f.z0, h: f.h, brim: p.brim, filaments, sliceAs, inherits, own: inherits ? p.filaments : null, settings: p.settings, support: p.support,
       grams: p.grams, test: p.test, note: p.note });
     used.add(p.name);
   }
   const missing = (p) => (!fp(p.name) ? `File not found: ${p.file}` : null);
-  const tooBig = (p) => { const f = fp(p.name); return f && !fits(f) ? `Larger than the bed: ${fmt(f.w)} × ${fmt(f.d)} mm on ${fmt(bed[0])} × ${fmt(bed[1])} mm` : null; };
+  const tooBig = (p) => {
+    if (!fp(p.name)) return null;
+    const f = grown(p);
+    return fits(f) ? null : `Larger than the bed: ${fmt(f.w)} × ${fmt(f.d)} mm${p.brim ? " with its brim" : ""} on ${fmt(bed[0])} × ${fmt(bed[1])} mm`
+      + (front > EDGE ? `, the front ${fmt(front)} mm kept for the printer's start lines` : "");
+  };
 
   // 1. declared plates: those with a place keep it, the rest are packed round them
   const seenPlate = new Set();
@@ -471,9 +545,10 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
       const f = fp(p.name);
       if (!f) { pl.warnings.push(`${printName(p)}: ${missing(p)}`); continue; }
       if (pf.length) p.onPlate = pf;
+      p.brim = brim(p, dp.settings);
       if (typeof it === "object" && Number.isFinite(+it.x) && Number.isFinite(+it.y)) {
         const rot = Number.isFinite(+it.rot) ? +it.rot : 0;
-        const r = paddedBounds(f, rot, +it.x, +it.y, h);
+        const r = paddedBounds(grown(p), rot, +it.x, +it.y, h);
         pl.bin.take(r); addPart(pl, p, +it.x, +it.y, rot, f); pl.fixed = true;
       } else later.push(p);
     }
@@ -489,6 +564,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   const rest = all.filter((p) => !used.has(p.name));
   for (const p of rest) {
     if (p.plate === false) { unplaced.push({ name: p.name, label: printName(p), why: p.note || "Not printed (plate: false)" }); used.add(p.name); continue; }
+    if (!missing(p)) p.brim = brim(p);
     const why = missing(p) || tooBig(p);
     if (why) { unplaced.push({ name: p.name, label: printName(p), why }); used.add(p.name); }
   }
@@ -517,6 +593,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   const order = { named: 0, grouped: 1, test: 2 };
   for (const g of [...groups.values()].sort((a, b) => order[a.how] - order[b.how])) {
     const got = pack(g.prints);
+    for (const k of got.lost) unplaced.push({ name: k, label: printName(byName.get(k)), why: "No room on a plate" });
     const mine = got.bins.map((b) => { const q = newPlate(g.name, g.how, { test: g.how === "test" || g.prints.every((x) => x.test) }); q.bin = b; return q; });
     for (const a of got.at) addPart(mine[a.i], byName.get(a.key), a.x + a.w / 2, a.y + a.d / 2, a.turned ? 90 : 0, fp(a.key));
     if (mine.length > 1) mine.forEach((pl, i) => { pl.name = `${g.name} ${i + 1}`; if (i) pl.spillOf = `${g.name} 1`; });
@@ -524,7 +601,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   // each plate: centred on the bed where it can be, and what it prints with
   const names = new Map();
   for (const pl of plates) {
-    centre(pl, bed, exclude, spacing);
+    centre(pl, bed, exclude, spacing, front);
     pl.test = pl.test || (pl.parts.length > 0 && pl.parts.every((x) => x.test));
     const fil = new Map();
     for (const x of pl.parts) for (const f of x.sliceAs || x.filaments) if (!fil.has(f.key)) fil.set(f.key, f);
@@ -556,17 +633,19 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
     for (let i = 0; i < pl.parts.length; i++) for (let j = i + 1; j < pl.parts.length; j++) {
       const a = pl.parts[i], b = pl.parts[j];
       // Footprints and placements are rounded to thousandths of a mm.
-      const tolerance = 0.002;
-      if (!(a.rot % 90 || b.rot % 90) && (Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + spacing + tolerance
-        || Math.abs(a.y - b.y) >= (a.d + b.d) / 2 + spacing + tolerance)) continue;
-      const gap = clearance(outlines[i], outlines[j]);
+      const tolerance = 0.002, brims = a.brim + b.brim;
+      if (!(a.rot % 90 || b.rot % 90) && (Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + brims + spacing + tolerance
+        || Math.abs(a.y - b.y) >= (a.d + b.d) / 2 + brims + spacing + tolerance)) continue;
+      const gap = clearance(outlines[i], outlines[j]), clear = gap - brims;
       if (gap < 0) pl.warnings.push(`Overlapping parts: ${a.label} and ${b.label}`);
-      else if (gap + tolerance < spacing) pl.warnings.push(`Spacing: ${a.label} and ${b.label} are ${mm(gap)} mm apart, need ${mm(spacing)} mm`);
+      else if (clear + tolerance < spacing) pl.warnings.push(!brims ? `Spacing: ${a.label} and ${b.label} are ${mm(gap)} mm apart, need ${mm(spacing)} mm`
+        : clear < 0 ? `Brims overlap: ${a.label} and ${b.label} are ${mm(gap)} mm apart, their brims reach ${mm(brims)} mm`
+          : `Spacing: the brims of ${a.label} and ${b.label} are ${mm(clear)} mm apart, need ${mm(spacing)} mm`);
     }
     for (const a of pl.parts) {
-      const r = a.rot % 90 ? paddedBounds(fp(a.name), a.rot, a.x, a.y, 0) : box(a);
+      const r = a.rot % 90 ? paddedBounds(withBrim(fp(a.name), a.brim), a.rot, a.x, a.y, 0) : box(a);
       if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > bed[0] + 1e-6 || r.y + r.d > bed[1] + 1e-6) pl.warnings.push(`${a.label}: off the bed`);
-      for (const e of exclude) if (meets(r, e)) pl.warnings.push(`${a.label}: in a no-go area of the bed`);
+      for (const e of noGo) if (meets(r, e)) pl.warnings.push(`${a.label}: in a no-go area of the bed`);
     }
     let id = slug(pl.name), k = 2;
     while (names.has(id)) id = slug(pl.name) + "-" + k++;
@@ -584,7 +663,7 @@ export function planPlates({ prints = [], declared = [], settings = {}, footprin
   let np = 0, nt = 0;
   for (const pl of plates) pl.number = pl.test ? ++nt : ++np;
   for (const pl of plates) { delete pl.bin; delete pl.declaredSettings; delete pl.fixed; delete pl.spillOf; }
-  return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: exclude.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing, slots };
+  return { plates: plates.filter((p) => p.parts.length || p.warnings.length), unplaced, bed, exclude: noGo.map((r) => [[r.x, r.y], [r.x + r.w, r.y + r.d]]), spacing, slots };
 }
 // a filament the project has said, rather than one not set, not agreed, or a material with no colour
 const sure = (f) => !!f.key && f.agreed !== false && !(f.material && !f.colour);
@@ -656,21 +735,21 @@ export function whySeparate(a, earlier, fitsWith) {
 }
 const round = (v) => Math.round(v * 1000) / 1000;
 const fmt = (v) => (Math.round(v * 10) / 10).toString();
-const box = (a) => ({ x: a.x - a.w / 2, y: a.y - a.d / 2, w: a.w, d: a.d });
+const box = (a) => ({ x: a.x - a.w / 2 - a.brim, y: a.y - a.d / 2 - a.brim, w: a.w + 2 * a.brim, d: a.d + 2 * a.brim });
 const bigFirst = (fp) => (a, b) => {
   const fa = fp(a.name) || { w: 0, d: 0 }, fb = fp(b.name) || { w: 0, d: 0 };
   return fb.w * fb.d - fa.w * fa.d || Math.max(fb.w, fb.d) - Math.max(fa.w, fa.d) || (a.name < b.name ? -1 : 1);
 };
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plate";
 // move a plate's parts together so the group is centred on the bed, if it stays on the bed and out of the no-go areas
-function centre(pl, bed, exclude, spacing) {
+function centre(pl, bed, exclude, spacing, front) {
   if (pl.fixed || !pl.parts.length) return;   // a part the project placed stays where it put it
   const b = pl.parts.map(box), x0 = Math.min(...b.map((r) => r.x)), x1 = Math.max(...b.map((r) => r.x + r.w));
   const y0 = Math.min(...b.map((r) => r.y)), y1 = Math.max(...b.map((r) => r.y + r.d));
   const dx = bed[0] / 2 - (x0 + x1) / 2, dy = bed[1] / 2 - (y0 + y1) / 2, h = spacing / 2;
   const ok = (mx, my) => b.every((r) => {
     const s = { x: r.x + mx, y: r.y + my, w: r.w, d: r.d };
-    return s.x >= EDGE - 1e-9 && s.y >= EDGE - 1e-9 && s.x + s.w <= bed[0] - EDGE + 1e-9 && s.y + s.d <= bed[1] - EDGE + 1e-9
+    return s.x >= EDGE - 1e-9 && s.y >= front - 1e-9 && s.x + s.w <= bed[0] - EDGE + 1e-9 && s.y + s.d <= bed[1] - EDGE + 1e-9
       && !exclude.some((e) => meets(s, { x: e.x - h, y: e.y - h, w: e.w + 2 * h, d: e.d + 2 * h }));
   });
   for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) if (ok(mx, my)) { for (const p of pl.parts) { p.x = round(p.x + mx); p.y = round(p.y + my); } return; }
