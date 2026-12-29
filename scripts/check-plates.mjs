@@ -24,7 +24,12 @@
 //      not find those plates;
 //   9. a project outside the home folder does not find the plynth.json above it, takes one from a parent someone
 //      else owns, or, naming a printer and process that cannot be applied, gets a plate all the same from plynth
-//      plates, which then exits 0.
+//      plates, which then exits 0;
+//  10. a part's brim is not counted: brims that meet are not said so, packing puts them closer than the spacing or
+//      over the bed's edge, or an automatic brim is not given to a tall thin part, or given to a squat one;
+//  11. on an X1 a part is packed over the lines it draws at the front of the bed, or one placed there is not said so;
+//      or another printer loses that strip too;
+//  12. a part the project placed is moved, whatever its brim or the strip.
 // Plain Node, no dependencies.
 import fs from "node:fs";
 import os from "node:os";
@@ -153,6 +158,69 @@ check(plan.plates.length === 1 && plan.plates[0].parts.length === 5 && !plan.pla
     check(a && b && a.rot === b.rot && ((a.x === b.x && Math.abs(Math.abs(a.y - b.y) - a.d - 5) < 0.005)
       || (a.y === b.y && Math.abs(Math.abs(a.x - b.x) - a.w - 5) < 0.005)), "matching prints not paired");
   }
+}
+
+// ---------- 10 and 12: brims ----------
+{
+  const fpN = { a: box(40, 40, 5), b: box(40, 40, 5), thin: box(18, 9, 90), squat: box(40, 30, 8), wide: box(246, 40, 5) };
+  const f = (n) => P.footprintOf(fpN[n]);
+  const outer = { brim_type: "outer_only", brim_width: "8" };
+  const prs = (sa, sb) => [{ name: "a", file: "a.stl", settings: sa }, { name: "b", file: "b.stl", settings: sb }];
+  const run = (prints, parts, extra = {}) => P.planPlates({ prints, declared: parts ? [{ name: "Hand", parts }] : [], footprint: f, settings: { spacing: 6, ...extra } });
+  const none = { brim_type: "no_brim" };
+  const warned = (pl) => pl.plates[0].warnings.some((w) => /brim/i.test(w));
+  const at = (dx) => [{ print: "a", x: 80, y: 100 }, { print: "b", x: 80 + 40 + dx, y: 100 }];
+  const close = run(prs(outer, outer), at(6));
+  check(warned(close), `10: two 8 mm brims 6 mm apart are not said to meet: ${JSON.stringify(close.plates[0].warnings)}`);
+  check(close.plates[0].parts.map((x) => `${x.x},${x.y},${x.rot}`).join(" ") === "80,100,0 126,100,0", "12: a part placed by the project moved for its brim");
+  check(warned(run(prs(outer, none), at(8))), "10: a brim 8 mm wide, 8 mm from a part with none, is not said to be too close");
+  check(!run(prs(outer, none), at(15)).plates[0].warnings.length, "10: a brim 8 mm wide, 15 mm from a part with none, is flagged");
+  check(!run(prs(none, none), at(6)).plates[0].warnings.length && !run(prs({ brim_type: "inner_only" }, none), at(6)).plates[0].warnings.length,
+    "10: parts with no brim, or one inside only, 6 mm apart, are flagged");
+  check(!run(prs({}, {}), at(6), { brim: { brim_type: "no_brim" } }).plates[0].warnings.length, "10: the process's no_brim is not taken");
+  check(run(prs({}, {}), [{ print: "a", x: 21, y: 100 }], { brim: outer }).plates[0].warnings.some((w) => /off the bed/.test(w)),
+    "10: a brim over the bed's edge is not said to be off the bed");
+  const packed = run(prs(outer, outer)).plates[0].parts, [p, q] = packed;
+  check(packed.length === 2 && Math.max(Math.abs(p.x - q.x) - (p.w + q.w) / 2, Math.abs(p.y - q.y) - (p.d + q.d) / 2) >= 8.1 * 2 + 6 - 0.01,
+    `10: two parts with 8 mm brims are packed closer than their brims and the spacing: ${packed.map((x) => `${x.x},${x.y}`).join(" ")}`);
+  check(run([{ name: "wide", file: "w.stl", settings: outer }]).unplaced.some((u) => /brim/.test(u.why)), "10: a part whose brim does not fit the bed is not said so");
+  const auto = run([{ name: "thin", file: "t.stl" }, { name: "squat", file: "s.stl" }]);
+  const got = Object.fromEntries(auto.plates.flatMap((pl) => pl.parts).map((x) => [x.name, x.brim]));
+  check(got.thin > 8 && got.thin < 14 && got.squat === 0, `10: automatic brims: thin tall box ${got.thin} mm, squat box ${got.squat} mm`);
+}
+
+// ---------- 11 and 12: the X1's start lines, through the project's settings ----------
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "plynth-check-"));
+  const stl = (name, ...size) => {
+    const tri = box(...size);
+    let out = "solid b\n";
+    for (let i = 0; i < tri.length; i += 9) out += `facet normal 0 0 0\nouter loop\n${[0, 3, 6].map((k) => `vertex ${tri[i + k]} ${tri[i + k + 1]} ${tri[i + k + 2]}\n`).join("")}endloop\nendfacet\n`;
+    fs.writeFileSync(path.join(tmp, name + ".stl"), out + "endsolid b\n");
+  };
+  try {
+    stl("slab", 120, 236, 5); stl("deep", 245, 245, 5); stl("cube", 20, 20, 5);
+    fs.writeFileSync(path.join(tmp, "viewer.json"), JSON.stringify({ prints: ["slab", "deep", "cube"].map((name) => ({ name, file: name + ".stl" })) }));
+    const planFor = async (printer, extra = {}) => {
+      fs.writeFileSync(path.join(tmp, "plynth.json"), JSON.stringify({ printer, ...extra }));
+      return project.plan(tmp);
+    };
+    const front = (pl) => Math.min(...pl.plates.flatMap((q) => q.parts.filter((x) => q.name !== "Hand").map((x) => x.y - x.d / 2)));
+    const x1 = await planFor("Bambu Lab X1 Carbon 0.4 nozzle");
+    check(front(x1) >= 13 - 1e-6, `11: on an X1 Carbon a part is packed ${front(x1)} mm from the front`);
+    check(x1.unplaced.some((u) => u.name === "deep" && /start lines/.test(u.why)), "11: a part too deep for the bed behind the start lines is not said so");
+    check(x1.exclude.some(([[, y0], [x, y1]]) => y0 === 0 && x === 256 && y1 === 13), `11: the strip is not among the no-go areas: ${JSON.stringify(x1.exclude)}`);
+    check(front(await planFor("Bambu Lab X1 Carbon 0.4 nozzle", { exclude: [] })) >= 13 - 1e-6, "11: a project's own exclude gives up the start lines' strip");
+    const hand = { plates: [{ name: "Hand", parts: [{ print: "cube", x: 100, y: 15 }] }] };
+    const placed = await planFor("Bambu Lab X1 Carbon 0.4 nozzle", hand);
+    const pl = placed.plates.find((q) => q.name === "Hand"), c = pl.parts.find((x) => x.name === "cube");
+    check(c.x === 100 && c.y === 15 && pl.warnings.some((w) => /no-go/.test(w)), `12: a part placed on the start lines is moved (${c.x}, ${c.y}) or not said so`);
+    for (const other of ["Bambu Lab P1S 0.4 nozzle", "Bambu Lab A1 0.4 nozzle"]) {
+      const o = await planFor(other, hand);
+      check((other.includes("P1S") || !o.unplaced.some((u) => u.name === "deep")) && !o.plates.find((q) => q.name === "Hand").warnings.length
+        && !o.exclude.some(([, [x, y1]]) => x === 256 && y1 === 13), `11: ${other} loses the X1's strip`);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // ---------- 7: one filament a plate, and why each plate is its own ----------
